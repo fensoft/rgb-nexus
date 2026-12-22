@@ -1,0 +1,26 @@
+name: macOS installer
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: bash installer/mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RGB-Nexus-macOS-universal
+          path: |
+            dist/*-macos-universal.pkg
+            dist/*-macos-universal.pkg.sha256
+          if-no-files-found: error

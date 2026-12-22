@@ -1,0 +1,437 @@
+use rgb_hub::*;
+use serde_json::{json, Value};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::TcpStream,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+mod audio;
+mod canvas;
+mod inputs;
+mod native;
+mod store;
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+    #[test]
+    fn model_positions_round_trip() {
+        let mut p = Profile::default();
+        p.offsets[0] = (10, 0);
+        p.switch_model("full".into());
+        p.offsets[87] = (3, 1);
+        let mut q = Profile::parse(&p.encode());
+        assert_eq!(q.offsets[87], (3, 1));
+        q.switch_model("tkl".into());
+        assert_eq!(q.offsets[0], (10, 0));
+        q.switch_model("full".into());
+        assert_eq!(q.offsets[87], (3, 1));
+    }
+    #[test]
+    fn wled_is_independent_of_effect_and_locale() {
+        let p = Profile::parse(r#"{"mode":3,"effect":"aurora"}"#);
+        assert!(p.wled);
+        assert_eq!(p.mode, 0);
+        assert_eq!(EFFECTS[p.effect].id, "aurora");
+        let mut p = p;
+        p.mode = 1;
+        p.fixed = 0x70ff36;
+        p.language = "en".into();
+        p.keyboard = "00000409".into();
+        let saved = Profile::parse(&p.encode());
+        assert!(saved.wled);
+        assert_eq!(
+            (
+                saved.mode,
+                saved.fixed,
+                saved.language.as_str(),
+                saved.keyboard.as_str()
+            ),
+            (1, 0x70ff36, "en", "00000409")
+        );
+    }
+}
+mod market;
+mod models;
+mod ui;
+use rgb_hub::plugins;
+pub use ui::run;
+#[derive(Clone)]
+pub struct Profile {
+    pub effect: usize,
+    pub level: i32,
+    speed: i32,
+    pub offsets: [(i32, i32); 104],
+    snap: bool,
+    mode: usize,
+    script: String,
+    params: Value,
+    favorites: Vec<usize>,
+    fixed: u32,
+    model: String,
+    positions: Arc<Value>,
+    keyboard: String,
+    language: String,
+    wled: bool,
+    outputs: Value,
+    extra_favs: Vec<String>,
+}
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            effect: 20,
+            level: 55,
+            speed: 100,
+            offsets: [(0, 0); 104],
+            snap: true,
+            mode: 0,
+            script: String::new(),
+            params: json!({}),
+            favorites: vec![],
+            fixed: 0xffffff,
+            model: "tkl".into(),
+            positions: Arc::new(json!({})),
+            keyboard: "0000040c".into(),
+            language: "fr".into(),
+            wled: false,
+            outputs: json!({}),
+            extra_favs: vec![],
+        }
+    }
+}
+impl Profile {
+    pub fn encode(&self) -> String {
+        json!({"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+    }
+    pub fn parse(s: &str) -> Self {
+        let mut p = Self::default();
+        let Ok(v) = serde_json::from_str::<Value>(s) else {
+            return p;
+        };
+        if v["outputs"].is_object() {
+            p.outputs = v["outputs"].clone();
+        }
+        p.effect = EFFECTS
+            .iter()
+            .position(|e| v["effect"] == e.id)
+            .unwrap_or(p.effect);
+        p.level = v["level"].as_i64().unwrap_or(55).clamp(0, 100) as i32;
+        p.speed = v["speed"].as_i64().unwrap_or(100).clamp(10, 300) as i32;
+        p.snap = v["snap"].as_bool().unwrap_or(true);
+        p.mode = v["mode"].as_u64().unwrap_or(0).min(3) as usize;
+        p.fixed = v["fixed"].as_u64().unwrap_or(0xffffff).min(0xffffff) as u32;
+        p.wled = v["wled"] == true || p.mode == 3;
+        if p.mode == 3 {
+            p.mode = 0;
+        }
+        if let Some(id) = v["keyboard"].as_str() {
+            p.keyboard = id.into();
+        }
+        if let Some(id) = v["language"].as_str() {
+            p.language = id.into();
+        }
+        p.extra_favs = serde_json::from_value(v["extra_favs"].clone()).unwrap_or_default();
+        if v["params"].is_object() {
+            p.params = v["params"].clone();
+        }
+        p.script = v["script"].as_str().unwrap_or_default().to_string();
+        if let Some(a) = v["favorites"].as_array() {
+            p.favorites = EFFECTS
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| a.iter().any(|id| id == e.id))
+                .map(|(i, _)| i)
+                .collect();
+        }
+        if let Some(id) = v["model"].as_str() {
+            if models::items().iter().any(|r| r.0 == id) {
+                p.model = id.into();
+            }
+        }
+        if v["positions"].is_object() {
+            p.positions = Arc::new(v["positions"].clone());
+        }
+        p.restore_positions(&v["keys"]);
+        p
+    }
+    fn switch_model(&mut self, id: String) {
+        if self.model == id {
+            return;
+        }
+        Arc::make_mut(&mut self.positions)[&self.model] = json!(self.offsets.as_slice());
+        self.model = id;
+        let positions = self.positions.clone();
+        self.restore_positions(&positions[&self.model]);
+    }
+    fn restore_positions(&mut self, values: &Value) {
+        self.offsets = [(0, 0); 104];
+        for (i, k) in models::shape(&self.model, layout()).iter().enumerate() {
+            let o = &values[i];
+            self.offsets[i] = (
+                (o[0].as_i64().unwrap_or(0).clamp(-900, 900) as i32).clamp(-k.x, 840 - k.x - k.w),
+                (o[1].as_i64().unwrap_or(0).clamp(-300, 300) as i32).clamp(-k.y, 252 - k.y - k.h),
+            );
+        }
+    }
+    fn path() -> PathBuf {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+            .join("RgbHub/studio.json")
+    }
+    fn save(&self) -> std::io::Result<()> {
+        let path = Self::path();
+        fs::create_dir_all(path.parent().unwrap())?;
+        let tmp = path.with_extension("tmp");
+        fs::write(&tmp, self.encode())?;
+        fs::rename(tmp, path)
+    }
+}
+pub struct Key {
+    pub x: i32,
+    y: i32,
+    pub w: i32,
+    pub h: i32,
+    name: String,
+}
+pub fn layout() -> Vec<Key> {
+    let mut keys = vec![];
+    for (row, line) in [
+        "Éch F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Imp Déf Pause",
+        "² & é \" ' ( - è _ ç à ) = Retour Ins Début Pg↑",
+        "Tab A Z E R T Y U I O P ^ $ * Sup Fin Pg↓",
+        "Verr Q S D F G H J K L M ù Entrée",
+        "Maj W X C V B N , ; : ! Maj ↑",
+        "Ctrl Win Alt Espace AltGr Win Menu Ctrl ← ↓ →",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut x = 0;
+        for (j, name) in line.split_whitespace().enumerate() {
+            if row == 0 {
+                x = match j {
+                    1 => 77,
+                    5 => 288,
+                    9 => 499,
+                    _ => x,
+                };
+            }
+            if matches!((row, j), (0, 13) | (1, 14) | (2, 14) | (5, 8)) {
+                x = 700
+            }
+            if row == 4 && j == 12 {
+                x = 747
+            }
+            let width = match (row, j) {
+                (1, 13) => 90,
+                (2, 0) => 68,
+                (2, 13) => 67,
+                (3, 0) => 82,
+                (3, 12) => 98,
+                (4, 0) => 102,
+                (4, 11) => 123,
+                (5, 3) => 315,
+                (5, _) if j < 8 => 51,
+                _ => 45,
+            };
+            keys.push(Key {
+                x,
+                y: row as i32 * 40 + if row > 0 { 12 } else { 0 },
+                w: width - 4,
+                h: 36,
+                name: name.into(),
+            });
+            x += width;
+        }
+    }
+    keys
+}
+struct State {
+    p: Profile,
+    frame: models::Preview,
+    active: String,
+    game: String,
+    usb: bool,
+    detected: Vec<String>,
+    output_status: Value,
+    output_notes: Value,
+    output_errors: Value,
+    connected: bool,
+    receiving: bool,
+    render_error: Option<String>,
+    paused: bool,
+    tap: Option<[u16; 2]>,
+    visible: bool,
+    game_frame: Option<Frame>,
+    failures: u64,
+    delivered: u64,
+    wled_active: bool,
+    wled_bound: bool,
+}
+type Shared = Arc<Mutex<State>>;
+fn status() -> Option<Value> {
+    let timeout = Duration::from_millis(350);
+    let mut stream = TcpStream::connect_timeout(&"127.0.0.1:54235".parse().ok()?, timeout).ok()?;
+    stream.set_read_timeout(Some(timeout)).ok()?;
+    stream
+        .write_all(b"GET /rgbhub/status HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    let mut s = String::new();
+    stream.take(65536).read_to_string(&mut s).ok()?;
+    serde_json::from_str(s.split_once("\r\n\r\n")?.1).ok()
+}
+fn start() -> Shared {
+    let p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
+    let shared = Arc::new(Mutex::new(State {
+        p,
+        frame: [[0; 3]; 104],
+        active: String::new(),
+        game: String::new(),
+        usb: false,
+        detected: vec![],
+        output_status: Value::Null,
+        output_notes: Value::Null,
+        output_errors: Value::Null,
+        connected: false,
+        receiving: false,
+        render_error: None,
+        paused: false,
+        tap: None,
+        visible: true,
+        game_frame: None,
+        failures: 0,
+        delivered: 0,
+        wled_active: false,
+        wled_bound: false,
+    }));
+    let s = shared.clone();
+    thread::spawn(move || loop {
+        let wait = {
+            let v = status().unwrap_or_default();
+            let mut g = s.lock().unwrap();
+            g.usb = v["outputActive"] == true || v["usb"] == true;
+            g.detected = serde_json::from_value(v["detected"].clone()).unwrap_or_default();
+            g.output_status = v["outputs"].clone();
+            g.output_notes = v["outputNotes"].clone();
+            g.output_errors = v["outputErrors"].clone();
+            g.delivered = v["delivered"].as_u64().unwrap_or(0);
+            g.failures = v["failures"].as_u64().unwrap_or(0);
+            g.active = v["active"].as_str().unwrap_or("").into();
+            g.game = v["gameName"].as_str().unwrap_or("").into();
+            let game = !matches!(g.active.as_str(), "rust" | "desktop" | "");
+            g.game_frame = if game && v["gameRGB"].as_array().is_some_and(|a| a.len() == 396) {
+                Some(std::array::from_fn(|i| {
+                    std::array::from_fn(|c| {
+                        v["gameRGB"][CELLS[i] * 3 + c].as_u64().unwrap_or(0) as u8
+                    })
+                }))
+            } else {
+                None
+            };
+            if !g.visible {
+                2000
+            } else if game {
+                100
+            } else {
+                600
+            }
+        };
+        thread::sleep(Duration::from_millis(wait));
+    });
+    let s = shared.clone();
+    thread::spawn(move || {
+        let mut out = None;
+        let mut feed = None;
+        let mut udp = None;
+        let mut retry = Instant::now();
+        let mut mode = 0;
+        let mut script = String::new();
+        let mut frozen = None;
+        let mut model = String::new();
+        let mut keys = Vec::new();
+        let mut clock = 0.;
+        let mut last = Instant::now();
+        let mut next = last;
+        loop {
+            let (p, paused, tap) = {
+                let mut g = s.lock().unwrap();
+                (g.p.clone(), g.paused, g.tap.take())
+            };
+            let now = Instant::now();
+            if !paused {
+                clock += (now - last).as_secs_f32() * p.speed as f32 / 100.;
+            }
+            last = now;
+            if p.mode != mode || p.script != script {
+                script.clone_from(&p.script);
+                feed = None;
+                frozen = None;
+                mode = p.mode;
+            }
+            if mode >= 2 && feed.is_none() {
+                feed = inputs::Feed::configured(mode, &script, p.params[&script].clone()).ok();
+            }
+            if out.is_none() {
+                out = plugins::open(plugins::OUTPUTS, "hub").ok();
+            }
+            if !p.wled {
+                udp = None;
+            } else if udp.is_none() && now >= retry {
+                udp = inputs::Feed::open(3, "").ok();
+                retry = now + Duration::from_secs(1);
+            }
+            let live = udp.as_ref().and_then(|u| u.read());
+            if let (Some(input), Some(point)) = (feed.as_mut(), tap) {
+                input.tap(point);
+            }
+            if model != p.model {
+                model.clone_from(&p.model);
+                keys = models::shape(&model, layout());
+            }
+            let points = models::centers(&keys, &p);
+            let render_error = feed.as_ref().and_then(|f| f.update(&p, paused, points));
+            let external = feed.as_ref().and_then(|input| input.read());
+            if !paused || frozen.is_none() || p.mode == 2 {
+                frozen = external;
+            }
+            let mut f = if let Some(frame) = live.or(frozen) {
+                frame
+            } else if p.mode == 2 {
+                [[0; 3]; 104]
+            } else if p.mode == 1 {
+                [[(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8]; 104]
+            } else {
+                std::array::from_fn(|i| {
+                    let [x, y] = points[i];
+                    EFFECTS[p.effect].at(clock, i, x as f32 / 320., y as f32 / 200.)
+                })
+            };
+            for c in f.as_flattened_mut() {
+                *c = (*c as i32 * p.level / 100) as u8;
+            }
+            if let Some(send) = &mut out {
+                if send(f[..87].try_into().unwrap()).is_err() {
+                    out = None;
+                }
+            }
+            {
+                let mut g = s.lock().unwrap();
+                g.connected = out.is_some();
+                g.receiving = frozen.is_some();
+                g.render_error = render_error;
+                g.wled_active = live.is_some();
+                g.wled_bound = udp.is_some();
+                g.frame = f;
+            }
+            next += Duration::from_nanos(16_666_667);
+            if out.is_none() || (!p.wled && (paused || p.mode == 1)) {
+                next = now + Duration::from_millis(if out.is_none() { 500 } else { 80 });
+            }
+            next = next.max(Instant::now());
+            thread::sleep(next.saturating_duration_since(Instant::now()));
+        }
+    });
+    shared
+}

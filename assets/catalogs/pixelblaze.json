@@ -1,0 +1,2941 @@
+[
+ {
+  "title": "KITT",
+  "repo": "Pixelblaze",
+  "path": "xhyAAKfFDzaywiqDc",
+  "url": "https://patterns.electromage.com/pattern/xhyAAKfFDzaywiqDc",
+  "audio": false,
+  "sha256": "709a19d84f5ee53d2234100d6f3ec174ceca844fa2407e83a5c1d209fa7461e8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "FireFlies",
+  "repo": "Pixelblaze",
+  "path": "5bCF8ukXsFQfTBQgK",
+  "url": "https://patterns.electromage.com/pattern/5bCF8ukXsFQfTBQgK",
+  "audio": false,
+  "sha256": "8191e862eadd9594d6fddfc2ca53601c1d7f1992a5b9ef673b7f9718acdf64a3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sparkfire",
+  "repo": "Pixelblaze",
+  "path": "FBki9iXodqFM26SfH",
+  "url": "https://patterns.electromage.com/pattern/FBki9iXodqFM26SfH",
+  "audio": false,
+  "sha256": "94d5eea42dbeabb15036d47622fbe63c049b1062c17d28e6d921c71d78cd6062",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "scrolling text marquee 2D",
+  "repo": "Pixelblaze",
+  "path": "zsKxPZHLmNkpjqWvL",
+  "url": "https://patterns.electromage.com/pattern/zsKxPZHLmNkpjqWvL",
+  "audio": false,
+  "sha256": "6f3245e50ee3f586cee050615ac6443fcac37033ea7c4fb566be8b02222a1ed3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Edgeburst",
+  "repo": "Pixelblaze",
+  "path": "va5hZpMQ2ni3BNJ7b",
+  "url": "https://patterns.electromage.com/pattern/va5hZpMQ2ni3BNJ7b",
+  "audio": false,
+  "sha256": "ed67c6f6a98174634070c289e589ff879d776a50aae7e2ba0f906731ece92aa3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Perlin/Simplex Noise 2D",
+  "repo": "Pixelblaze",
+  "path": "RtREWXYigJ2RPQNqw",
+  "url": "https://patterns.electromage.com/pattern/RtREWXYigJ2RPQNqw",
+  "audio": true,
+  "sha256": "5a8a8b6bacdc6f2d5cdc63fe11559d61b0c72b0ef9eee03336d64c0b95dd5f8a",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Halloween color twinkles",
+  "repo": "Pixelblaze",
+  "path": "u4KXyCHxo3Rga9Ns5",
+  "url": "https://patterns.electromage.com/pattern/u4KXyCHxo3Rga9Ns5",
+  "audio": false,
+  "sha256": "45ae79a408fb7a8bb4744365c61f7d091dd6bd936e8133245e8c1be9e8dbc9cf",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Oasis",
+  "repo": "Pixelblaze",
+  "path": "tDydtqqnzaRZYKjLx",
+  "url": "https://patterns.electromage.com/pattern/tDydtqqnzaRZYKjLx",
+  "audio": false,
+  "sha256": "035373c800f321f70a9fb603a9ca38a77a420d870c823ffd15cb6487d4fd0124",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "lightning ZAP!",
+  "repo": "Pixelblaze",
+  "path": "AvayCBDKbhHvM3RJG",
+  "url": "https://patterns.electromage.com/pattern/AvayCBDKbhHvM3RJG",
+  "audio": false,
+  "sha256": "ee8f0867df3634d6e5ed6ca9e1b20a0a94c3a7caefea72f86a65f0a6b3ef5c0f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Angry Xmass 3D",
+  "repo": "Pixelblaze",
+  "path": "dPtrN7Qk2bC3LSa7L",
+  "url": "https://patterns.electromage.com/pattern/dPtrN7Qk2bC3LSa7L",
+  "audio": false,
+  "sha256": "39ebe9c8328bdf83f9d43b5ddf7cf2cfc5b17a0373f03494cd3dfdbf77757b65",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "An Intro to Pixelblaze Code",
+  "repo": "Pixelblaze",
+  "path": "vkpGsR88dcJmXfevp",
+  "url": "https://patterns.electromage.com/pattern/vkpGsR88dcJmXfevp",
+  "audio": false,
+  "sha256": "407dd2334fee59c1526da8e1730b4e84bcd85fc21315ebda243b847f487e0715",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Christmas Candy Cane",
+  "repo": "Pixelblaze",
+  "path": "MfbKaxpjBR7B6x73k",
+  "url": "https://patterns.electromage.com/pattern/MfbKaxpjBR7B6x73k",
+  "audio": false,
+  "sha256": "31529810142cffcacec66d45b9becdbab78e6b4aeaf453b21d2f740db09009d2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Music Sequencer - for V3 ONLY",
+  "repo": "Pixelblaze",
+  "path": "7MuJmcy4FZbs9jGbB",
+  "url": "https://patterns.electromage.com/pattern/7MuJmcy4FZbs9jGbB",
+  "audio": true,
+  "sha256": "180c3054454cebf9f49b93d12cb745b537c5caa0767e3d124dd34f189b1054fe",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "regenbogendrogen",
+  "repo": "Pixelblaze",
+  "path": "7dj5kyBumrzqADX4E",
+  "url": "https://patterns.electromage.com/pattern/7dj5kyBumrzqADX4E",
+  "audio": false,
+  "sha256": "42a91fbe40ed63c08e3c2a6bb8321a540c0c7084ed344fdbfbb2cd202fe66c43",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "policeLights",
+  "repo": "Pixelblaze",
+  "path": "2riJoFnGwt5TmWSet",
+  "url": "https://patterns.electromage.com/pattern/2riJoFnGwt5TmWSet",
+  "audio": false,
+  "sha256": "63e4062d04b9e2594e09a115b7d3b89cc80f985f31ef686e18cc9ce190afc7b0",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "fire - red",
+  "repo": "Pixelblaze",
+  "path": "DPuWouS2HrqSZ5uXj",
+  "url": "https://patterns.electromage.com/pattern/DPuWouS2HrqSZ5uXj",
+  "audio": false,
+  "sha256": "fffb5326116866ea8ecc25146a42eb5d0c6c77cdbcee29f1120a50faf7dc4f3f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Coronal Mass Ejection",
+  "repo": "Pixelblaze",
+  "path": "dueoKmMJLRwQb6ZN3",
+  "url": "https://patterns.electromage.com/pattern/dueoKmMJLRwQb6ZN3",
+  "audio": false,
+  "sha256": "ddc2f16200f0d550bfa6025d350267a584441e10576d57f1693919d7e94ff3d4",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Line Dancer 2D",
+  "repo": "Pixelblaze",
+  "path": "b6QB2wwGTmxrDJMBd",
+  "url": "https://patterns.electromage.com/pattern/b6QB2wwGTmxrDJMBd",
+  "audio": false,
+  "sha256": "5dccbd1d0ed23d32e476b49f96b604c30a63a5e8416343c007dbe0c4f691fcda",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "1D Aurora Borealis",
+  "repo": "Pixelblaze",
+  "path": "FyTq6qcpz7SbRLjHY",
+  "url": "https://patterns.electromage.com/pattern/FyTq6qcpz7SbRLjHY",
+  "audio": false,
+  "sha256": "2e079794abfae5849e44d90ba9ab46f3dff981456d13fd52735472a493fc31fe",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Lightning clouds",
+  "repo": "Pixelblaze",
+  "path": "S6u3qPhozw43c7Af9",
+  "url": "https://patterns.electromage.com/pattern/S6u3qPhozw43c7Af9",
+  "audio": false,
+  "sha256": "d40de425eeab0ea20614affb8bc884dc9a8c191ad7a05379577ef10df30560aa",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Single Color Picker - wide or spot",
+  "repo": "Pixelblaze",
+  "path": "qzpL3CLaMP3cqae2R",
+  "url": "https://patterns.electromage.com/pattern/qzpL3CLaMP3cqae2R",
+  "audio": false,
+  "sha256": "73f4763acd174c33081417ffa0710d2eb8e119dd08720508f5bd49d83420936f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "1-USFLAG_BLINK",
+  "repo": "Pixelblaze",
+  "path": "S2GRkFEY8WdqeH5kd",
+  "url": "https://patterns.electromage.com/pattern/S2GRkFEY8WdqeH5kd",
+  "audio": false,
+  "sha256": "b451716794cfde6f38ba9dc36b32305877cf618f839d9906218205505a691bd2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Autumn Colors",
+  "repo": "Pixelblaze",
+  "path": "WqPXx7uBwDsYwwJmx",
+  "url": "https://patterns.electromage.com/pattern/WqPXx7uBwDsYwwJmx",
+  "audio": false,
+  "sha256": "084e2d99bf48af4733db999f3b6f8bc6013f9d19deb55c4ca19f7caf76c5056c",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Flash Posterize + Music Sequencer framework",
+  "repo": "Pixelblaze",
+  "path": "4mCHB4BL4xPCENk5J",
+  "url": "https://patterns.electromage.com/pattern/4mCHB4BL4xPCENk5J",
+  "audio": true,
+  "sha256": "629fff9a2cb47d7ce201f44854f5e487b4d5a4a0874862738363927b9bb55503",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "The Grinch",
+  "repo": "Pixelblaze",
+  "path": "f33kvC94M7yLBDtvc",
+  "url": "https://patterns.electromage.com/pattern/f33kvC94M7yLBDtvc",
+  "audio": false,
+  "sha256": "d001bcfbcc86b7c4886a3bdb28485d58e79e2a55bccb34fded90b8a81b214f37",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Coral Plasma",
+  "repo": "Pixelblaze",
+  "path": "TnnAcAX9a5Xze4YqF",
+  "url": "https://patterns.electromage.com/pattern/TnnAcAX9a5Xze4YqF",
+  "audio": false,
+  "sha256": "3d68e41b70b7488616e6f72e3d33d4502f1a51880d7b5465b11e65cc41bbf0af",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Perlin Kaleidoscope 2D",
+  "repo": "Pixelblaze",
+  "path": "bEdTMdnYZvoHonkmm",
+  "url": "https://patterns.electromage.com/pattern/bEdTMdnYZvoHonkmm",
+  "audio": false,
+  "sha256": "f885527a946c142e62bbbf0a4274de2bd29c4f8e369a7c62dac3e589967746e6",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Synchronized Random Numbers",
+  "repo": "Pixelblaze",
+  "path": "YNWSzjo7urZx5JQGB",
+  "url": "https://patterns.electromage.com/pattern/YNWSzjo7urZx5JQGB",
+  "audio": false,
+  "sha256": "3a8409f72c787aaaeaf084107b396d68c5757555d5618fc8bde8cfaafde18d31",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Pride Progress",
+  "repo": "Pixelblaze",
+  "path": "p8gaewjSwJsXt68Ky",
+  "url": "https://patterns.electromage.com/pattern/p8gaewjSwJsXt68Ky",
+  "audio": false,
+  "sha256": "e3873baef71f28888b46cfc5a529d6e7aa373b7ba477a05c687924cff72251cf",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Example: Smooth Speed Slider",
+  "repo": "Pixelblaze",
+  "path": "wixQKX4HfCFzT85Bu",
+  "url": "https://patterns.electromage.com/pattern/wixQKX4HfCFzT85Bu",
+  "audio": false,
+  "sha256": "0d5394d25ec5a68920524db1fdb8f2a2a86d04714525857fdb0026d9ade57436",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "xorcery 2D/3D",
+  "repo": "Pixelblaze",
+  "path": "bPNT39LCkskbosCH7",
+  "url": "https://patterns.electromage.com/pattern/bPNT39LCkskbosCH7",
+  "audio": false,
+  "sha256": "d95f23cea2b3809c94b68a6a633fbad057eb3d3bc3a7429480cf3a114b3258d1",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Bouncing RGB Balls - 2D",
+  "repo": "Pixelblaze",
+  "path": "uDifoaigT7KzmgYWE",
+  "url": "https://patterns.electromage.com/pattern/uDifoaigT7KzmgYWE",
+  "audio": false,
+  "sha256": "fed7978cc62c47591b8eba0c33f5b878bca54dd600d1855f96f6b56acb160eb0",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Voronoi Mix 2D",
+  "repo": "Pixelblaze",
+  "path": "RKuhMbPBfavML737t",
+  "url": "https://patterns.electromage.com/pattern/RKuhMbPBfavML737t",
+  "audio": false,
+  "sha256": "01e0f7660d0ab00a2539208e019905d695ebc6c964908033749d12851a8828d9",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Utility: Palettes",
+  "repo": "Pixelblaze",
+  "path": "X7BZzv8EbcxHHKZ3m",
+  "url": "https://patterns.electromage.com/pattern/X7BZzv8EbcxHHKZ3m",
+  "audio": false,
+  "sha256": "64642dfcf84f6b4cba85260c9aa296536f052f960cafa7775455848969faf94a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "rainbow melt",
+  "repo": "Pixelblaze",
+  "path": "wDn9FrZh8zZfKweL4",
+  "url": "https://patterns.electromage.com/pattern/wDn9FrZh8zZfKweL4",
+  "audio": false,
+  "sha256": "28b9eb9ce10c831106ca804b8d092f31ad0a652cf94c0a863fb06346e4282664",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Sun rays through trees",
+  "repo": "Pixelblaze",
+  "path": "4ioyjcWvw3Mtvi6km",
+  "url": "https://patterns.electromage.com/pattern/4ioyjcWvw3Mtvi6km",
+  "audio": false,
+  "sha256": "3d968bf3d0181b20887f8f2580b6cb37879c08d0005311edbe60d496b0a49b68",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Eye of Sauron",
+  "repo": "Pixelblaze",
+  "path": "rYGzPKSFYTpESDKzu",
+  "url": "https://patterns.electromage.com/pattern/rYGzPKSFYTpESDKzu",
+  "audio": false,
+  "sha256": "3782a85260348486268a43848aec10da5a1217e00de6e8c064127dbc3ade7020",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Doom Fire (v2.0) 2D",
+  "repo": "Pixelblaze",
+  "path": "iQwYYKEYjnx4yFPZ5",
+  "url": "https://patterns.electromage.com/pattern/iQwYYKEYjnx4yFPZ5",
+  "audio": false,
+  "sha256": "97aa797f6eeaa5743f15cf6fd738522a3cacb48aea39684b8dc1ccaa299fcf2a",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "2D Spiral Twirls",
+  "repo": "Pixelblaze",
+  "path": "4NSkQiZFaDbwGwgsT",
+  "url": "https://patterns.electromage.com/pattern/4NSkQiZFaDbwGwgsT",
+  "audio": false,
+  "sha256": "9002a952f80bf970865f3bbf1fbf8a1167817c97fc26b0a847c5ffb8f17aae61",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "DAFTPUNK",
+  "repo": "Pixelblaze",
+  "path": "TJGzDkMzjJEaR5KD9",
+  "url": "https://patterns.electromage.com/pattern/TJGzDkMzjJEaR5KD9",
+  "audio": false,
+  "sha256": "445b24637a469a73cfdf7880e404036039e7d47628dfd165709e3362f3de4f4d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Real World Lights",
+  "repo": "Pixelblaze",
+  "path": "MRbBTYfptRQ2zesqv",
+  "url": "https://patterns.electromage.com/pattern/MRbBTYfptRQ2zesqv",
+  "audio": false,
+  "sha256": "da04f8dc2b2c82153c78b1bc3cfbc3b7b9b0ff5a157459e4c2413bac27c7007f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Bouncer3D",
+  "repo": "Pixelblaze",
+  "path": "EhA8fr9WHBPTf92rZ",
+  "url": "https://patterns.electromage.com/pattern/EhA8fr9WHBPTf92rZ",
+  "audio": false,
+  "sha256": "cc1008527fc6f7048bab3e1a79b7e9c3aa6b85402a13f98a29aea9fbe5f0ebd8",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Perlin/Simplex Noise 1D",
+  "repo": "Pixelblaze",
+  "path": "Bagy7kMSPPRhQLfG7",
+  "url": "https://patterns.electromage.com/pattern/Bagy7kMSPPRhQLfG7",
+  "audio": true,
+  "sha256": "d0ecc6175b4e02521d18924db08d1d1f16355dd8a903f1c5fdb225ac572f9d41",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "fire - blue",
+  "repo": "Pixelblaze",
+  "path": "duZeHjkKSnHXF5Tp8",
+  "url": "https://patterns.electromage.com/pattern/duZeHjkKSnHXF5Tp8",
+  "audio": false,
+  "sha256": "a2239b9e92fc4d64a1c8e9cfdc874b5e1c26723cc4af67d08bd37e8727612dc0",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Wavy Bands",
+  "repo": "Pixelblaze",
+  "path": "bG3g3fjrxqxPtqi9d",
+  "url": "https://patterns.electromage.com/pattern/bG3g3fjrxqxPtqi9d",
+  "audio": false,
+  "sha256": "6beb78e4a0ea8b5bf5a186c4979f3c1345d94f2ee52367a02ed2803f4140601e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "ChristmasLights",
+  "repo": "Pixelblaze",
+  "path": "mJf7XLtvd8RvfTjpX",
+  "url": "https://patterns.electromage.com/pattern/mJf7XLtvd8RvfTjpX",
+  "audio": false,
+  "sha256": "976e25681287e0a4916afe942047396d8fcf5c1945e3d508fb492edfcf1df9fa",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "sinpulse 3D",
+  "repo": "Pixelblaze",
+  "path": "Ba7cdYcigxF27EW64",
+  "url": "https://patterns.electromage.com/pattern/Ba7cdYcigxF27EW64",
+  "audio": false,
+  "sha256": "b085104024e59c1e87b907f67dcc2c99a4608bf909d5baaa356616308ba9cd26",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "perlin fire wind tunnel",
+  "repo": "Pixelblaze",
+  "path": "gHXWPveywRt8Eo2fF",
+  "url": "https://patterns.electromage.com/pattern/gHXWPveywRt8Eo2fF",
+  "audio": false,
+  "sha256": "028111058fee4bab06687d5de839ebacb7e93806089248777ce206ce096e6ec3",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Fast Palette Blending",
+  "repo": "Pixelblaze",
+  "path": "jp7dq47XpcYq2JztT",
+  "url": "https://patterns.electromage.com/pattern/jp7dq47XpcYq2JztT",
+  "audio": false,
+  "sha256": "a360ddf81d79d07ea31b9500bd3857184e340de94b642691a04c027bfea0cca7",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "2D Bouncing Additive Primaries",
+  "repo": "Pixelblaze",
+  "path": "kLnxBack5F9En5ZR4",
+  "url": "https://patterns.electromage.com/pattern/kLnxBack5F9En5ZR4",
+  "audio": false,
+  "sha256": "c2ba3ab9ff1ed2450b35a0b4bb7b4765eaaea98909697d80a7593fe00ecd9cbc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Stacker",
+  "repo": "Pixelblaze",
+  "path": "jgwzRXPmfyPz8jYJa",
+  "url": "https://patterns.electromage.com/pattern/jgwzRXPmfyPz8jYJa",
+  "audio": false,
+  "sha256": "1b6ce9d6a60fbfe9eeea76c9d58dd99a07b2b2ba47f937eadb26fa3f0f894806",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Ice Floes 2D",
+  "repo": "Pixelblaze",
+  "path": "w2BcxzPJYEmuwoimz",
+  "url": "https://patterns.electromage.com/pattern/w2BcxzPJYEmuwoimz",
+  "audio": false,
+  "sha256": "babb236ea92b28e445d2de137e16b20cb6c6f572e4e2ebca2ff8d0b1705630f4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Multisegment Demo",
+  "repo": "Pixelblaze",
+  "path": "yfyrMr8XribsGinBf",
+  "url": "https://patterns.electromage.com/pattern/yfyrMr8XribsGinBf",
+  "audio": false,
+  "sha256": "adabb0536acdffb678b1e42a5567e46fc0659a9efd988594cd189354dca71df3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Utility: Scheduled Percent-On Demo",
+  "repo": "Pixelblaze",
+  "path": "FA9RGndR2ckrJmE8r",
+  "url": "https://patterns.electromage.com/pattern/FA9RGndR2ckrJmE8r",
+  "audio": false,
+  "sha256": "eec4461433f4f667fe1a5f62d5ccb206a738ca7af7352d4186ae2f871021bbd8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "fast pulse 3d",
+  "repo": "Pixelblaze",
+  "path": "5ogsMbJSD55kDP9mF",
+  "url": "https://patterns.electromage.com/pattern/5ogsMbJSD55kDP9mF",
+  "audio": false,
+  "sha256": "215663600ac4b16e9adbc368d2afa80935c1528aed19fc5a5080402739fe2bac",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Pew-Pew-Pew!",
+  "repo": "Pixelblaze",
+  "path": "hRKrNtdnFHfEpLAyp",
+  "url": "https://patterns.electromage.com/pattern/hRKrNtdnFHfEpLAyp",
+  "audio": false,
+  "sha256": "019b0f0e6adfaf12173ac76d283d619a1b791d7907e80020b1cf6b64451d6c6d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "ChristmasPewPew",
+  "repo": "Pixelblaze",
+  "path": "2n93mJRCoquZQddnB",
+  "url": "https://patterns.electromage.com/pattern/2n93mJRCoquZQddnB",
+  "audio": false,
+  "sha256": "aeba8d2e541f8e4ae4a9b9c87a619690dac4b4fa61367ddde508c466f8c90122",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Easing Library v1.01",
+  "repo": "Pixelblaze",
+  "path": "8jFuGXr68mpJsRkvg",
+  "url": "https://patterns.electromage.com/pattern/8jFuGXr68mpJsRkvg",
+  "audio": false,
+  "sha256": "e3e58c0d234a5db6efd4b55b41e9568e67af79525c652ba948ed92cdcfe32e4a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Scanner",
+  "repo": "Pixelblaze",
+  "path": "dE8XEG3wdfu9CeHyR",
+  "url": "https://patterns.electromage.com/pattern/dE8XEG3wdfu9CeHyR",
+  "audio": false,
+  "sha256": "0ebe7d23d8d41f7b528ce1c71f0a215e3c60fd540680c587714cdf2f5b3e35fa",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Mandelbrot 2D",
+  "repo": "Pixelblaze",
+  "path": "zt7EPKbLDtvowhLcT",
+  "url": "https://patterns.electromage.com/pattern/zt7EPKbLDtvowhLcT",
+  "audio": false,
+  "sha256": "ce547e5db73ef29546938f4581903898c38418c1b5609bb06fe984e7da3f01bc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Utility: Perceptual hue",
+  "repo": "Pixelblaze",
+  "path": "dBynuWSboDHGQFiwv",
+  "url": "https://patterns.electromage.com/pattern/dBynuWSboDHGQFiwv",
+  "audio": false,
+  "sha256": "7d6c5c16c7d547c464e71491e28d41c60b04126f1aae276daea856106fdf9dcf",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "slow color shift",
+  "repo": "Pixelblaze",
+  "path": "7XT2JNLkLaXc3erFX",
+  "url": "https://patterns.electromage.com/pattern/7XT2JNLkLaXc3erFX",
+  "audio": false,
+  "sha256": "1792c7f117d7fa71208c7797f68b5bac2cd5f1473e4624cbabc691630735aa32",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Gradient blue  purple pink",
+  "repo": "Pixelblaze",
+  "path": "H8DJAngXe4TA9k4p6",
+  "url": "https://patterns.electromage.com/pattern/H8DJAngXe4TA9k4p6",
+  "audio": false,
+  "sha256": "f5a7e2012b0f6dde1f518c44c6112f15e9443f191f6e98089d7ead59bde38bc1",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "rainbow",
+  "repo": "Pixelblaze",
+  "path": "aaaaaaaaaaaaaaaaa",
+  "url": "https://patterns.electromage.com/pattern/aaaaaaaaaaaaaaaaa",
+  "audio": false,
+  "sha256": "916e28187e57badc605a0d104b8d4b3e9e5e3da7fb680b9c7f51fcce789b006e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Newfire",
+  "repo": "Pixelblaze",
+  "path": "9JMfKDQh58XeXFweR",
+  "url": "https://patterns.electromage.com/pattern/9JMfKDQh58XeXFweR",
+  "audio": false,
+  "sha256": "4bb3ce6adb5c55d7b60450c9b46bea1ec10d255acfd61da3d8c497b6124da4b5",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Sound Reactive Color Fade",
+  "repo": "Pixelblaze",
+  "path": "QhsaiD6Kbq2LnZ54p",
+  "url": "https://patterns.electromage.com/pattern/QhsaiD6Kbq2LnZ54p",
+  "audio": true,
+  "sha256": "d650b5360926fe464649bf78dfac61e69ab2732f147a7d30215c2791f75801c8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Christmas Lights",
+  "repo": "Pixelblaze",
+  "path": "imomNYcvmaCGqSrdy",
+  "url": "https://patterns.electromage.com/pattern/imomNYcvmaCGqSrdy",
+  "audio": false,
+  "sha256": "93602beacf06339ed0a7949a0d4351212247dda2d88a9540251bf31725909551",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "spotlights / rotation 3D",
+  "repo": "Pixelblaze",
+  "path": "Fvhhj7uo6xaDciS46",
+  "url": "https://patterns.electromage.com/pattern/Fvhhj7uo6xaDciS46",
+  "audio": false,
+  "sha256": "c5e2e29f2b9932df97faefefc9388d65d941cda18f47d07e90f1b47072ce6df1",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "heart",
+  "repo": "Pixelblaze",
+  "path": "ssi9FdRrLyh2LiHfH",
+  "url": "https://patterns.electromage.com/pattern/ssi9FdRrLyh2LiHfH",
+  "audio": false,
+  "sha256": "82aa3b1b432cb0bfba46d6052604cf7d04feb4a2b71121b22ea3fa1fc1902cd2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rock sparks",
+  "repo": "Pixelblaze",
+  "path": "yvWNCFdYT82BFFxom",
+  "url": "https://patterns.electromage.com/pattern/yvWNCFdYT82BFFxom",
+  "audio": false,
+  "sha256": "991290e056ed5f1b10cddbbe60b14a2d485970f3e0ed7d31060c1d13ffd7c1a8",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Sunrise",
+  "repo": "Pixelblaze",
+  "path": "GCwuPigteHfPT4nAT",
+  "url": "https://patterns.electromage.com/pattern/GCwuPigteHfPT4nAT",
+  "audio": false,
+  "sha256": "1bc7246e5fc5214258961bc5a5e549a39d41390e52d62f16b658245b5b25aa50",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "GlowFlow (3D coord transform API port)",
+  "repo": "Pixelblaze",
+  "path": "5rpavhGiY4BgXaZ8o",
+  "url": "https://patterns.electromage.com/pattern/5rpavhGiY4BgXaZ8o",
+  "audio": true,
+  "sha256": "8f19742c15222fbca3efcc5dd060dda477f33a680792d52011931b2520825879",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Sound & Music Spectrum Visualizer",
+  "repo": "Pixelblaze",
+  "path": "c9zzTbPSHHPzcQy4H",
+  "url": "https://patterns.electromage.com/pattern/c9zzTbPSHHPzcQy4H",
+  "audio": true,
+  "sha256": "b06c574a7cac0da7f54f5a824ebd3a3471fc99b896330d3d4c1274718f7ef06e",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Rainbow rocket sparks",
+  "repo": "Pixelblaze",
+  "path": "FxwNyX6zQZAusmaKc",
+  "url": "https://patterns.electromage.com/pattern/FxwNyX6zQZAusmaKc",
+  "audio": false,
+  "sha256": "3065433c91808616e37b7ca7f7b3f46092570be084ceb7955ba34b5ba9c6ebf6",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "colourful fireflies",
+  "repo": "Pixelblaze",
+  "path": "T4CqCKQs3TahbCapL",
+  "url": "https://patterns.electromage.com/pattern/T4CqCKQs3TahbCapL",
+  "audio": false,
+  "sha256": "eaefbb9fccc1974bbc64b8c353854899d6a9645b8ea843e2e9c324ebc0fd43e5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "StarGen polar 2D",
+  "repo": "Pixelblaze",
+  "path": "EWLQn3iqPKzqHBtRt",
+  "url": "https://patterns.electromage.com/pattern/EWLQn3iqPKzqHBtRt",
+  "audio": false,
+  "sha256": "3f1dde260feef9c72570c9099f83b4d23fea67e2d989bc5268a3de3817163ec6",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "firework nova",
+  "repo": "Pixelblaze",
+  "path": "gmGKD4SeqvNqWg3nT",
+  "url": "https://patterns.electromage.com/pattern/gmGKD4SeqvNqWg3nT",
+  "audio": false,
+  "sha256": "5a0b11c5f38f3a6218c5d40074c2b909392465a82c5a70dec9cec3f83b31717d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Crossfading",
+  "repo": "Pixelblaze",
+  "path": "ojKd3TwkYk6C9JLob",
+  "url": "https://patterns.electromage.com/pattern/ojKd3TwkYk6C9JLob",
+  "audio": false,
+  "sha256": "53c2021549500e3a274f1f2dd4954752e58c6cd8422e104e711437d4b1156143",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "ChristmasStretch",
+  "repo": "Pixelblaze",
+  "path": "ZRe9SSgZwo8neirBD",
+  "url": "https://patterns.electromage.com/pattern/ZRe9SSgZwo8neirBD",
+  "audio": false,
+  "sha256": "b76c8dab2c809d6b569cdf42d0af96d3c5264f052461e853898fabdba821ba8b",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "ChristmasLights",
+  "repo": "Pixelblaze",
+  "path": "xaek4MS4DtuTJxSWq",
+  "url": "https://patterns.electromage.com/pattern/xaek4MS4DtuTJxSWq",
+  "audio": false,
+  "sha256": "976e25681287e0a4916afe942047396d8fcf5c1945e3d508fb492edfcf1df9fa",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "XmasFlies",
+  "repo": "Pixelblaze",
+  "path": "ms7LJhzhWFgDTcc2J",
+  "url": "https://patterns.electromage.com/pattern/ms7LJhzhWFgDTcc2J",
+  "audio": false,
+  "sha256": "c64f747c1c5b9e668afa42d525b3b02a9d01f4144c5e20f2d9a461e07abaca86",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "quiet blinkfade",
+  "repo": "Pixelblaze",
+  "path": "awPktwxHMZH5WYfd3",
+  "url": "https://patterns.electromage.com/pattern/awPktwxHMZH5WYfd3",
+  "audio": false,
+  "sha256": "59b398fd92f4e321465b6d8b2639bc6bf2c5ac62ee80eee2f55f5362f40db728",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "chill confetti",
+  "repo": "Pixelblaze",
+  "path": "vm9GxbDsrmnxedBKJ",
+  "url": "https://patterns.electromage.com/pattern/vm9GxbDsrmnxedBKJ",
+  "audio": false,
+  "sha256": "a8865a9a2673e06789a2c3088925353e57f4a0a9fdebd8ef53d2717f71f8d63c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "bouncing balls - rgb",
+  "repo": "Pixelblaze",
+  "path": "vbSQZCm7rbHWa4uNv",
+  "url": "https://patterns.electromage.com/pattern/vbSQZCm7rbHWa4uNv",
+  "audio": false,
+  "sha256": "0075213827cdf30b7d9a7abedd8e81ee913421c4e91871a2dae32dbb3ca08233",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "TwoColorHSVMix",
+  "repo": "Pixelblaze",
+  "path": "Ebr4WzbHRTaTibx2j",
+  "url": "https://patterns.electromage.com/pattern/Ebr4WzbHRTaTibx2j",
+  "audio": false,
+  "sha256": "4e2777c6edb2ef5e618ad0caee862ccec132c153d1bb755758a7fca619494e42",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Color Blend",
+  "repo": "Pixelblaze",
+  "path": "vqP8NKjgXe8YSm8jP",
+  "url": "https://patterns.electromage.com/pattern/vqP8NKjgXe8YSm8jP",
+  "audio": false,
+  "sha256": "c05bd57c9def469ff481d684e3cb26abe977235b0b2a2daa0cba53741f6536b6",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Halloween Wavy Bands",
+  "repo": "Pixelblaze",
+  "path": "7caR9QAmgKTdFtNTF",
+  "url": "https://patterns.electromage.com/pattern/7caR9QAmgKTdFtNTF",
+  "audio": false,
+  "sha256": "65f1d99bcf9af6c1dcb0d2ce9b9ab3cba5fd398f5fad75dcc27c6452e97f1af4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "KITT (w/ color picker)",
+  "repo": "Pixelblaze",
+  "path": "BxgkrQTHPkhcM6a24",
+  "url": "https://patterns.electromage.com/pattern/BxgkrQTHPkhcM6a24",
+  "audio": false,
+  "sha256": "01d02159ed11043787ad2c51ea2d1ad7a9a2e0e42783e90ad0f324c6822d2f43",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Blue Holiday Candle 2D",
+  "repo": "Pixelblaze",
+  "path": "9RaWKrtdaqsTMN8to",
+  "url": "https://patterns.electromage.com/pattern/9RaWKrtdaqsTMN8to",
+  "audio": false,
+  "sha256": "02064e18b527b8ec616367a294f76d01ea91275e704b518a34ab01df76fda19b",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Perlin fire",
+  "repo": "Pixelblaze",
+  "path": "nqTQrm9MMG5Ge3WSg",
+  "url": "https://patterns.electromage.com/pattern/nqTQrm9MMG5Ge3WSg",
+  "audio": false,
+  "sha256": "d6de4e767a8cdad8280524c5e11ed4832e0f3da151f126d0369c71985f0e6347",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Stairmaster 2D",
+  "repo": "Pixelblaze",
+  "path": "qQbHfjbMeCXZCx7Cg",
+  "url": "https://patterns.electromage.com/pattern/qQbHfjbMeCXZCx7Cg",
+  "audio": false,
+  "sha256": "9bc052d4148aa5d760c9cc7137b3e3518571a8c739cf6ce2462a25cd95dd9b0a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2D sinc(theta)/theta",
+  "repo": "Pixelblaze",
+  "path": "LLTDH3C9FCoGf9tM2",
+  "url": "https://patterns.electromage.com/pattern/LLTDH3C9FCoGf9tM2",
+  "audio": false,
+  "sha256": "b1257b9255d14ade580a8c38fb81bd5b9b2e49e459938845da3fe4317831b191",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "All Lasers Fire",
+  "repo": "Pixelblaze",
+  "path": "CFkpPy9cxyAQjtzuN",
+  "url": "https://patterns.electromage.com/pattern/CFkpPy9cxyAQjtzuN",
+  "audio": false,
+  "sha256": "0a0aedf3abe4141e34f377caef9fc8c1c6b5259d4620da91b2c58487f46a2795",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Custom Sequences",
+  "repo": "Pixelblaze",
+  "path": "M82AkZabqsnH7rc7J",
+  "url": "https://patterns.electromage.com/pattern/M82AkZabqsnH7rc7J",
+  "audio": false,
+  "sha256": "ce9ef073f3b663aba1e46f460dfe821ee028e4a2354fb4e7e977823712c791ae",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Doom Fire",
+  "repo": "Pixelblaze",
+  "path": "pHgJjpwd2XwzHrzqm",
+  "url": "https://patterns.electromage.com/pattern/pHgJjpwd2XwzHrzqm",
+  "audio": false,
+  "sha256": "daabd3c29a2d9f9af559e5d0fecac3373ccb75162ac21a1c46aea590725811bc",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "fractal flower",
+  "repo": "Pixelblaze",
+  "path": "Z5EW5hegBqqfFCXhr",
+  "url": "https://patterns.electromage.com/pattern/Z5EW5hegBqqfFCXhr",
+  "audio": false,
+  "sha256": "e911af21b6d0bf094c3a3b22fe3abfa36a31eac97e6b919c22c0fcce740f7daa",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Sound - Spectrum Analyser",
+  "repo": "Pixelblaze",
+  "path": "7nLicYxSg6nLbZfD4",
+  "url": "https://patterns.electromage.com/pattern/7nLicYxSg6nLbZfD4",
+  "audio": true,
+  "sha256": "cc852a7cfdcdb4c3a49c3c6476914eeeac242ab8079fc013ba2ab0594881d2af",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Shimmer Crossfade 2D",
+  "repo": "Pixelblaze",
+  "path": "28J9KEWXqR62JJeyK",
+  "url": "https://patterns.electromage.com/pattern/28J9KEWXqR62JJeyK",
+  "audio": false,
+  "sha256": "d4ba7b85effabf6e6add33b94206a58b76d8bbf764110b274b9411b921226225",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "twinkly stars",
+  "repo": "Pixelblaze",
+  "path": "TWpdYdkQyqTLoZyaK",
+  "url": "https://patterns.electromage.com/pattern/TWpdYdkQyqTLoZyaK",
+  "audio": false,
+  "sha256": "c1033a829715100634b3ee34d1d98bf60b9eee9e63905d9bf243c0f92da7e52a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - spectromatrix agc",
+  "repo": "Pixelblaze",
+  "path": "mNoCeFheC4DPqPdGe",
+  "url": "https://patterns.electromage.com/pattern/mNoCeFheC4DPqPdGe",
+  "audio": true,
+  "sha256": "f85ae8796fea27d9f5fd3a2fbf1f1175f4afca50466742eb0392b30489c860ff",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sparks",
+  "repo": "Pixelblaze",
+  "path": "8gjB89jqQojktXgc4",
+  "url": "https://patterns.electromage.com/pattern/8gjB89jqQojktXgc4",
+  "audio": false,
+  "sha256": "7dc59bcef655dd85d3a5c0b0f7ed40c412d0e80ff80ade45af97fd7db037a55a",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "millipede",
+  "repo": "Pixelblaze",
+  "path": "SDRQ9sJxxWQjCHgu6",
+  "url": "https://patterns.electromage.com/pattern/SDRQ9sJxxWQjCHgu6",
+  "audio": false,
+  "sha256": "49ebaa5236b45ba496365d8526e2ce2548c49d9e6b084ed06bbb5a87b2fe72b8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rocket by Tony Hampton",
+  "repo": "Pixelblaze",
+  "path": "v6ndPCnzTtKL3SkLD",
+  "url": "https://patterns.electromage.com/pattern/v6ndPCnzTtKL3SkLD",
+  "audio": false,
+  "sha256": "501dde5f35b21966d57acb28c04a1ea8a0d1a9ae3570322d33724ee4c868e026",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "pixelClock",
+  "repo": "Pixelblaze",
+  "path": "Qn8EawSjEHBTmQAuK",
+  "url": "https://patterns.electromage.com/pattern/Qn8EawSjEHBTmQAuK",
+  "audio": false,
+  "sha256": "1ca589e1b0f044facd7a51ebbbd02e658e82c875bb3c7455c3cac4d4a778360d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "dimbypixel",
+  "repo": "Pixelblaze",
+  "path": "vyX4CCoTqJrZoBGh5",
+  "url": "https://patterns.electromage.com/pattern/vyX4CCoTqJrZoBGh5",
+  "audio": false,
+  "sha256": "43c40128965a5cd260e1970ac264070c91e6a260ccb9533c750843ad5505f989",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Accelerometer level example",
+  "repo": "Pixelblaze",
+  "path": "y6HuinPz2cQzFykDG",
+  "url": "https://patterns.electromage.com/pattern/y6HuinPz2cQzFykDG",
+  "audio": false,
+  "sha256": "52a190c90ef9d2ca0615fbfc1f1490c03fb0e1726931fc3c3645d4cc30c1603b",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Coronal Mass Ejection 2D sliders",
+  "repo": "Pixelblaze",
+  "path": "mq6zDHQaoDd3wqf72",
+  "url": "https://patterns.electromage.com/pattern/mq6zDHQaoDd3wqf72",
+  "audio": false,
+  "sha256": "bb0d7ac67b415c27357ef488eb5ae85e5ca22b7f7432ab1ba622fb12a5d7d936",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Bubble Column",
+  "repo": "Pixelblaze",
+  "path": "88jB89jqQojktXgc4",
+  "url": "https://patterns.electromage.com/pattern/88jB89jqQojktXgc4",
+  "audio": false,
+  "sha256": "3e7b48b617b79cca3dd910bf13ccbb7c0f399975aa231df487c8432b4fef32f9",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Christmas RG Fade",
+  "repo": "Pixelblaze",
+  "path": "JrF3tFojCMTpmAp3q",
+  "url": "https://patterns.electromage.com/pattern/JrF3tFojCMTpmAp3q",
+  "audio": false,
+  "sha256": "501d3727d5ee027a01d8c03113750f041dbde583637a945b89269990556929cf",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Crawling Spider 2D",
+  "repo": "Pixelblaze",
+  "path": "Pdvxh3xzAtvmanwLf",
+  "url": "https://patterns.electromage.com/pattern/Pdvxh3xzAtvmanwLf",
+  "audio": false,
+  "sha256": "45b16fbe4ced5587d1a4bd7fceb1f075eb3f19c18bff68c4f0b5f4e23c96721c",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Chasing Rainbows & HSLuv",
+  "repo": "Pixelblaze",
+  "path": "MXwTvKYeRnv5cS5oL",
+  "url": "https://patterns.electromage.com/pattern/MXwTvKYeRnv5cS5oL",
+  "audio": false,
+  "sha256": "a394dd457ac45c596cb33b49a126cf967e831fb71350bed4d723b5ec516eec1d",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "3 color rotation",
+  "repo": "Pixelblaze",
+  "path": "jbnv2oKd3XainEAqT",
+  "url": "https://patterns.electromage.com/pattern/jbnv2oKd3XainEAqT",
+  "audio": false,
+  "sha256": "3c997f7b1db003aeb059b99fefeb42aeab769b022d6c928dc9becea05d3b28f3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "spiral twirls star 2D",
+  "repo": "Pixelblaze",
+  "path": "X4S9zmtj3YaTuGixJ",
+  "url": "https://patterns.electromage.com/pattern/X4S9zmtj3YaTuGixJ",
+  "audio": false,
+  "sha256": "cac3b2aef41a9de2a3f1d8e81dbebac2f201b7f3fb54c334cbdd0f2a32f1c7fc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Lissajous curve tracer",
+  "repo": "Pixelblaze",
+  "path": "rw9wspkrLrPEkR7dX",
+  "url": "https://patterns.electromage.com/pattern/rw9wspkrLrPEkR7dX",
+  "audio": false,
+  "sha256": "5d7c841d58ecf866c33d7f5402accf34a50df385f8182dc1d0d16bf79ef479b8",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "matrix 2D pulse edit",
+  "repo": "Pixelblaze",
+  "path": "NTu3cbwyHP27AFvtv",
+  "url": "https://patterns.electromage.com/pattern/NTu3cbwyHP27AFvtv",
+  "audio": false,
+  "sha256": "9bb30491ad8cb7b71583e70b36794a005ab1b17494b6da4f10671997ca4af8ff",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Bessel Chaos",
+  "repo": "Pixelblaze",
+  "path": "SFawM7bofPWtYy8jy",
+  "url": "https://patterns.electromage.com/pattern/SFawM7bofPWtYy8jy",
+  "audio": false,
+  "sha256": "925e0a3a02ff9adf0b1b0d73e5d3918326d9d69f725a3fce369f3daa3ee8dec6",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "4th",
+  "repo": "Pixelblaze",
+  "path": "ghv6KpRCcSGQ6YcFy",
+  "url": "https://patterns.electromage.com/pattern/ghv6KpRCcSGQ6YcFy",
+  "audio": false,
+  "sha256": "0ce81a0f05d8d8f1b257a42c33dbd3f67fad006e5b16e3c090c7b3fceac68b18",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "rainbow pinwheel",
+  "repo": "Pixelblaze",
+  "path": "kSHy8gxWDjfHTL3Wt",
+  "url": "https://patterns.electromage.com/pattern/kSHy8gxWDjfHTL3Wt",
+  "audio": false,
+  "sha256": "44db09d0a66fa594872f8f02fa586b02de78a333efb01b0a0a89c4537d46221b",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGBclock 2D",
+  "repo": "Pixelblaze",
+  "path": "95QZQGENL4fYwtBHy",
+  "url": "https://patterns.electromage.com/pattern/95QZQGENL4fYwtBHy",
+  "audio": false,
+  "sha256": "0aeafeaea948a668fed307750a0d14be14547a56c9b17ffeb323ee859c1d8abc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Solid Rainbow",
+  "repo": "Pixelblaze",
+  "path": "EHxr7dBx5LtioSQbD",
+  "url": "https://patterns.electromage.com/pattern/EHxr7dBx5LtioSQbD",
+  "audio": false,
+  "sha256": "3be13b75620016c9a1b4e9320ba825b29ebbe6c46715e98d34fd785f416915f5",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "White Rainbows",
+  "repo": "Pixelblaze",
+  "path": "WAz3Qc8JWw8rW3P8u",
+  "url": "https://patterns.electromage.com/pattern/WAz3Qc8JWw8rW3P8u",
+  "audio": false,
+  "sha256": "625d96bae318f422fa434eae1277cd46637512f8a5088468ac662109b18fd279",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "MidpointDisplacement1D",
+  "repo": "Pixelblaze",
+  "path": "W54s33wayfPttiiEr",
+  "url": "https://patterns.electromage.com/pattern/W54s33wayfPttiiEr",
+  "audio": false,
+  "sha256": "3691af2aa5a17acd8513f76af970543dea90899b72abf2efa3ffc3db00f094bb",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "3D Rotation / Spotlights",
+  "repo": "Pixelblaze",
+  "path": "zHpFFNks32veypm69",
+  "url": "https://patterns.electromage.com/pattern/zHpFFNks32veypm69",
+  "audio": false,
+  "sha256": "909aceb5e3b95a692548ce3b40e1f66e87c1a35279b94b56c14273685ce8e6ab",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "static random colors",
+  "repo": "Pixelblaze",
+  "path": "vrijJKhMQdpCaCCtM",
+  "url": "https://patterns.electromage.com/pattern/vrijJKhMQdpCaCCtM",
+  "audio": false,
+  "sha256": "528b73ad495698aba5fc55cd32c58e9a2145cfc5378aa9d443fddf1858b0ac81",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Icicleblaze",
+  "repo": "Pixelblaze",
+  "path": "eAwwugh6A5jTRC7zp",
+  "url": "https://patterns.electromage.com/pattern/eAwwugh6A5jTRC7zp",
+  "audio": false,
+  "sha256": "b2dbce2ada4680b3a29922b6417e00caaa27962c54f4d830fc61b9e0feec875c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "matrix rain",
+  "repo": "Pixelblaze",
+  "path": "YaiTChR3s8oARvGQ9",
+  "url": "https://patterns.electromage.com/pattern/YaiTChR3s8oARvGQ9",
+  "audio": false,
+  "sha256": "aa73a0f25e302c2ebb83bc00ac87a18d637e9af8a9d0972aea3a9b35817012df",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGB-XYZ 3D Octants",
+  "repo": "Pixelblaze",
+  "path": "Dtyz7dXictnHp8yAf",
+  "url": "https://patterns.electromage.com/pattern/Dtyz7dXictnHp8yAf",
+  "audio": false,
+  "sha256": "57483486f54b3942c6a6fdd8bbf3ad0aa328e9bcd8e3f81d0d62f59afe7d8276",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGB-XYZ 3D Sweep",
+  "repo": "Pixelblaze",
+  "path": "FgC4c8TcEaQFYjHof",
+  "url": "https://patterns.electromage.com/pattern/FgC4c8TcEaQFYjHof",
+  "audio": false,
+  "sha256": "a9887d991c090ddea9dac61983a9508bf0b09aaa192d6785e07a9d1307463f94",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Example - Button w/ debounce",
+  "repo": "Pixelblaze",
+  "path": "cGFZd6F5W8m7jqYT4",
+  "url": "https://patterns.electromage.com/pattern/cGFZd6F5W8m7jqYT4",
+  "audio": false,
+  "sha256": "28eb3adffb14b7feabc34e1da2558f77e5c1bbf0ddff5709aeaf14c6d85eb790",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "color bands (buffered)",
+  "repo": "Pixelblaze",
+  "path": "MbWh4ZKPiJtPNyjxL",
+  "url": "https://patterns.electromage.com/pattern/MbWh4ZKPiJtPNyjxL",
+  "audio": false,
+  "sha256": "75d8102dcca885516ec3b10a1ca19b4624e769c2be8bddd02b52f0259a40554f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "glitch bands",
+  "repo": "Pixelblaze",
+  "path": "LR4KPE7qNStxaFMaA",
+  "url": "https://patterns.electromage.com/pattern/LR4KPE7qNStxaFMaA",
+  "audio": false,
+  "sha256": "fdf42bc1beddb1545879e4535e1a2448b8687bcb3c33e01e96f9cdb221bb1bf5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "blink fade",
+  "repo": "Pixelblaze",
+  "path": "Y7fwpHpoHkfaf4NdT",
+  "url": "https://patterns.electromage.com/pattern/Y7fwpHpoHkfaf4NdT",
+  "audio": false,
+  "sha256": "ff2a948b6c600cde2d5a69e7c85ca5807d54b62db5e1ae5b2f03e146f19a19c2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "perlin fire wind",
+  "repo": "Pixelblaze",
+  "path": "C7BgpG7f4zHx92hs6",
+  "url": "https://patterns.electromage.com/pattern/C7BgpG7f4zHx92hs6",
+  "audio": false,
+  "sha256": "10937dc8aba088624d217a76996ec7c3a8abcad538220da85b274776d81d3456",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "SkyPirate's Centered Spectrum",
+  "repo": "Pixelblaze",
+  "path": "gKCGaREm8cD8gfCuY",
+  "url": "https://patterns.electromage.com/pattern/gKCGaREm8cD8gfCuY",
+  "audio": true,
+  "sha256": "999a1837567a9b388a07aef6f6c45fdfc171f668a73a9f7842471bedaa505f14",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Static Christmas Lights - 4 Colors",
+  "repo": "Pixelblaze",
+  "path": "RGZGNin9LF6e9ByDB",
+  "url": "https://patterns.electromage.com/pattern/RGZGNin9LF6e9ByDB",
+  "audio": false,
+  "sha256": "21b6477742d8beed7f44d206e90921b4ab5fc46bbede9aa25f02efe5440a37d2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Christmas Lights",
+  "repo": "Pixelblaze",
+  "path": "sEnLA7DKfxKPdZS48",
+  "url": "https://patterns.electromage.com/pattern/sEnLA7DKfxKPdZS48",
+  "audio": false,
+  "sha256": "5781a27e4bb1ba75c53ddc64a2e90f0748d1be45e071dcd59864fb0a677a2233",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rainbow v2",
+  "repo": "Pixelblaze",
+  "path": "2rrBGNEDKi9xM3Gwb",
+  "url": "https://patterns.electromage.com/pattern/2rrBGNEDKi9xM3Gwb",
+  "audio": false,
+  "sha256": "4d8fddcf48e501c422c3b191e6ebf4fe830f245d02b6a05f748671f76e1fd48a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Audio Volume Meter",
+  "repo": "Pixelblaze",
+  "path": "mdfqFWvQz54YqdzQG",
+  "url": "https://patterns.electromage.com/pattern/mdfqFWvQz54YqdzQG",
+  "audio": true,
+  "sha256": "3ebd1d3f53e6e7b3c19a4cf2611cba546b0741326c8cd6e69987547d243d8827",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Blinky Eyes 2D",
+  "repo": "Pixelblaze",
+  "path": "PZgrLCEZcrup57cuB",
+  "url": "https://patterns.electromage.com/pattern/PZgrLCEZcrup57cuB",
+  "audio": false,
+  "sha256": "c8e7cd0746254e5d522a72de08f7462d8d6da0bfab309f1b593c7630514ee15c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Matrix 2 tone pulse",
+  "repo": "Pixelblaze",
+  "path": "5PeeJNhpnTDsgvCpT",
+  "url": "https://patterns.electromage.com/pattern/5PeeJNhpnTDsgvCpT",
+  "audio": false,
+  "sha256": "3721e692b4e83ca8c30a1c474cb25583057a6df33c50ed8d27a615c76145b420",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Music Sequencer for v2",
+  "repo": "Pixelblaze",
+  "path": "J9ooRXsnxuLDYvgDi",
+  "url": "https://patterns.electromage.com/pattern/J9ooRXsnxuLDYvgDi",
+  "audio": true,
+  "sha256": "ef0161ed8294d2218332271bea230bd4a9d46f4e93b2f77c8e44ca23b1894bab",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Tunnel of Squares 2D",
+  "repo": "Pixelblaze",
+  "path": "W9XaXuW9LFhNY7Bju",
+  "url": "https://patterns.electromage.com/pattern/W9XaXuW9LFhNY7Bju",
+  "audio": false,
+  "sha256": "9b20aaab8cbc236c55091dcb2463077f0eac7117eba5b08862f447266ae88e54",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Raindrops 2D",
+  "repo": "Pixelblaze",
+  "path": "RQp3pFEYDuRvwanPk",
+  "url": "https://patterns.electromage.com/pattern/RQp3pFEYDuRvwanPk",
+  "audio": false,
+  "sha256": "124c504cae7556627ed9be8373fb4eb0161b74fcea9e394f51472a75af88424c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Twinkling Classic Xmas Strands",
+  "repo": "Pixelblaze",
+  "path": "HmcfJWiJTtXFYhrsF",
+  "url": "https://patterns.electromage.com/pattern/HmcfJWiJTtXFYhrsF",
+  "audio": false,
+  "sha256": "15a03bcea2bd285f1262a67dfe6a4986da0e6492b740976431f02b506eef02af",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "tixy",
+  "repo": "Pixelblaze",
+  "path": "bCopiZS6v878jERyS",
+  "url": "https://patterns.electromage.com/pattern/bCopiZS6v878jERyS",
+  "audio": false,
+  "sha256": "ccd28d22be823b6e8af285c592b900364c5f69b9975fb2ea108d2ee486b45d9a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "twinkle",
+  "repo": "Pixelblaze",
+  "path": "mRZyfhf2YgGYP54wq",
+  "url": "https://patterns.electromage.com/pattern/mRZyfhf2YgGYP54wq",
+  "audio": true,
+  "sha256": "03aab6f83cde2ce7a6908240893653db3a66f4ad023af745e902c2312d5446e4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "UtilityColorTemp",
+  "repo": "Pixelblaze",
+  "path": "ZLA9jgkdWzMvjc3ya",
+  "url": "https://patterns.electromage.com/pattern/ZLA9jgkdWzMvjc3ya",
+  "audio": false,
+  "sha256": "428fcc66d9a023fb21049d2cd5ea2d1be41ade52897ea29a24ba6021bd2806de",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "SOUND - lavablob",
+  "repo": "Pixelblaze",
+  "path": "Df9Hy2gufFnaB48uq",
+  "url": "https://patterns.electromage.com/pattern/Df9Hy2gufFnaB48uq",
+  "audio": true,
+  "sha256": "d080b699ce8ffaf19c2ef7fab39464ce7b9ea809198d83ac69b21d70f973a0b5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - spectromatrix render2D",
+  "repo": "Pixelblaze",
+  "path": "WPPz4MX96ZyfRwXWd",
+  "url": "https://patterns.electromage.com/pattern/WPPz4MX96ZyfRwXWd",
+  "audio": true,
+  "sha256": "dabc94451b3708f0a8f1ee32bbed0ec97d4189b607a33d7e78e4ebb8fde67075",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "bouncing balls - hsv",
+  "repo": "Pixelblaze",
+  "path": "aHtDo3qMYoKHwuqMt",
+  "url": "https://patterns.electromage.com/pattern/aHtDo3qMYoKHwuqMt",
+  "audio": false,
+  "sha256": "8d3442a02ebad5d29aa11e44e1354191021503a77efd042241c72e50cfc50442",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - spectro kalidastrip",
+  "repo": "Pixelblaze",
+  "path": "TQMWygxoH8bnpZMWf",
+  "url": "https://patterns.electromage.com/pattern/TQMWygxoH8bnpZMWf",
+  "audio": true,
+  "sha256": "ccf233c94337cc34febf3bcaed49ca78c5b399c23322a08fc097552a4c3f6476",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - rays",
+  "repo": "Pixelblaze",
+  "path": "RFQ83888m35aJfJMZ",
+  "url": "https://patterns.electromage.com/pattern/RFQ83888m35aJfJMZ",
+  "audio": true,
+  "sha256": "375b2a0beab720a27d8b38cc81f96aa5e44e746112c642c1af9c78411d493e94",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - blinkfade",
+  "repo": "Pixelblaze",
+  "path": "qEKGgN4vJeESmjZsN",
+  "url": "https://patterns.electromage.com/pattern/qEKGgN4vJeESmjZsN",
+  "audio": true,
+  "sha256": "18afa1cd3b01ea9e5633ed10198534f1e8172a3a7b7aa29562d2227d488e9d28",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Sunset",
+  "repo": "Pixelblaze",
+  "path": "mYLx94kRyXN3hGtkq",
+  "url": "https://patterns.electromage.com/pattern/mYLx94kRyXN3hGtkq",
+  "audio": false,
+  "sha256": "d41fd76e29ee5a7e0695e680bab837661bd928183fd828251999809bb4bcc569",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "rainbow fonts",
+  "repo": "Pixelblaze",
+  "path": "9YNBonyhXfyFjpYzJ",
+  "url": "https://patterns.electromage.com/pattern/9YNBonyhXfyFjpYzJ",
+  "audio": false,
+  "sha256": "391fb5901a6d780fb2126031d6a3dcf81935322205d67cdd01dd6776ed0da734",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "fast pulse",
+  "repo": "Pixelblaze",
+  "path": "q8bkTDQcSskYMPWcK",
+  "url": "https://patterns.electromage.com/pattern/q8bkTDQcSskYMPWcK",
+  "audio": false,
+  "sha256": "a828f456c940bbce15a0ef15ee24e5b6800aca2cdebc6abf796410b1154e1b58",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "color bands",
+  "repo": "Pixelblaze",
+  "path": "vmCXgwbox8nCBqQig",
+  "url": "https://patterns.electromage.com/pattern/vmCXgwbox8nCBqQig",
+  "audio": false,
+  "sha256": "6ddd3c5e427a125539b7bb4a3307901e9d052a3f0ebd133760d770d93705c45e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "block reflections",
+  "repo": "Pixelblaze",
+  "path": "QqZqNsLmk2CAvheRR",
+  "url": "https://patterns.electromage.com/pattern/QqZqNsLmk2CAvheRR",
+  "audio": false,
+  "sha256": "2e35a42388888e1db766548466e2d48e8bab2544e300da80821a2ef5f4ff98c0",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Sunrise Alarm Clock",
+  "repo": "Pixelblaze",
+  "path": "5d3WQKjDJtPwJnyqr",
+  "url": "https://patterns.electromage.com/pattern/5d3WQKjDJtPwJnyqr",
+  "audio": false,
+  "sha256": "2f3a0062e9e18a6b81563324fded709bfd0174ca021d6eb2f0b3cb624c654b0b",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Light Organ -- sensor board",
+  "repo": "Pixelblaze",
+  "path": "YezrqhTE26wNmBRJy",
+  "url": "https://patterns.electromage.com/pattern/YezrqhTE26wNmBRJy",
+  "audio": true,
+  "sha256": "1815639a2d3ced03b50fac5751ba94355d787c996ba95388342fc7d008118a2b",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "distance function kaleidoscope 2",
+  "repo": "Pixelblaze",
+  "path": "oH4GhmMnYuhJKTY2u",
+  "url": "https://patterns.electromage.com/pattern/oH4GhmMnYuhJKTY2u",
+  "audio": false,
+  "sha256": "573725780e7b5da096074b40480ef21c3586d759e437fcbc0389cc7f2bb67d73",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "b_lightning_flashes",
+  "repo": "Pixelblaze",
+  "path": "9LN8AR5TjKJGfLfa3",
+  "url": "https://patterns.electromage.com/pattern/9LN8AR5TjKJGfLfa3",
+  "audio": false,
+  "sha256": "912cf8373465fcfcfa2aa161866f8cb82afaed0e7ca075789a1be9d84172192c",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Blue Holiday Star 2D",
+  "repo": "Pixelblaze",
+  "path": "SCwdLkm9BfNxFncaq",
+  "url": "https://patterns.electromage.com/pattern/SCwdLkm9BfNxFncaq",
+  "audio": false,
+  "sha256": "19b3f0f1ec5616ed37cd0a750e38c7e7af16a28d532eef85609976e07e271b42",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Orv - Christmas Tree",
+  "repo": "Pixelblaze",
+  "path": "FrKXKh3QmKNwHxBFT",
+  "url": "https://patterns.electromage.com/pattern/FrKXKh3QmKNwHxBFT",
+  "audio": false,
+  "sha256": "893d2ca4d79297a5ed9b76545ca4237e631e73e8fc7652bbedbd82bc0c5a865e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2 Colors",
+  "repo": "Pixelblaze",
+  "path": "XSK4WeAxNKutchHro",
+  "url": "https://patterns.electromage.com/pattern/XSK4WeAxNKutchHro",
+  "audio": false,
+  "sha256": "f0cd2ef0966627bc030ab30cfb7a0c539b458da5953452c6c37ac3a68807be31",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Geometry Morphing Demo 2D",
+  "repo": "Pixelblaze",
+  "path": "uqcF3zfyxBXz42Zmn",
+  "url": "https://patterns.electromage.com/pattern/uqcF3zfyxBXz42Zmn",
+  "audio": false,
+  "sha256": "88c35b110e852af595de6f1fd3ed3b68a84b0b0eb931a79d3142bc4be7dd29ec",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Breakout 2D",
+  "repo": "Pixelblaze",
+  "path": "92wsuZDBB8juyRDFZ",
+  "url": "https://patterns.electromage.com/pattern/92wsuZDBB8juyRDFZ",
+  "audio": false,
+  "sha256": "80b8411db845e7a3b8b4850f7523494f507d6d3b6a6ab04363ef84bac2da8b1c",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Rainbow Smiley",
+  "repo": "Pixelblaze",
+  "path": "JhAQ36GnEHxzEFcCb",
+  "url": "https://patterns.electromage.com/pattern/JhAQ36GnEHxzEFcCb",
+  "audio": false,
+  "sha256": "a329461a42eb9c258e00ad2f9f2e575c2cc42db94c508b234adeb7901e29c117",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Animated Asterisks 2D",
+  "repo": "Pixelblaze",
+  "path": "WCJNmCNAMuQb6yvAA",
+  "url": "https://patterns.electromage.com/pattern/WCJNmCNAMuQb6yvAA",
+  "audio": false,
+  "sha256": "aecedbe020c1b500acc1a7e429d652698fbbb6d769d0898150bc8ddba0e1c435",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Wichmann–Hill PRNG",
+  "repo": "Pixelblaze",
+  "path": "qxWPfHcPe9fgQzqbL",
+  "url": "https://patterns.electromage.com/pattern/qxWPfHcPe9fgQzqbL",
+  "audio": false,
+  "sha256": "db52da6e6756cb01974769f80545d477159a0961699622a6b79495d543ef9c16",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Infinity Flower 2D",
+  "repo": "Pixelblaze",
+  "path": "WFPiYhECcWdrBng6z",
+  "url": "https://patterns.electromage.com/pattern/WFPiYhECcWdrBng6z",
+  "audio": false,
+  "sha256": "44da2bd544c10ed61c380493d1f61260b96479e8b4d34ddd876d57bab669a70e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Cyclic Cellular Automata 2D",
+  "repo": "Pixelblaze",
+  "path": "eCZZDTeyo8dukuWrw",
+  "url": "https://patterns.electromage.com/pattern/eCZZDTeyo8dukuWrw",
+  "audio": false,
+  "sha256": "e931b84f9bae2f9593bdad3ccba293781a91df8b624cfd862f732cf7098a5a97",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Performance test framework",
+  "repo": "Pixelblaze",
+  "path": "H4eSpKjY97LtyPFFJ",
+  "url": "https://patterns.electromage.com/pattern/H4eSpKjY97LtyPFFJ",
+  "audio": false,
+  "sha256": "32a3973ebd8f0edd274c7a5e9635e04443a5dacdc6007549b0ea0c2aa6c0f910",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Polar mapping helper 2D / 3D",
+  "repo": "Pixelblaze",
+  "path": "6aQStYh4ATmw7473d",
+  "url": "https://patterns.electromage.com/pattern/6aQStYh4ATmw7473d",
+  "audio": false,
+  "sha256": "b401b68ef23b5c055616c528e360a05a59fe38dec451a9acbee5f507bb50d4b6",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - Starburst 2",
+  "repo": "Pixelblaze",
+  "path": "MNA8SCYvtgLmMa7zc",
+  "url": "https://patterns.electromage.com/pattern/MNA8SCYvtgLmMa7zc",
+  "audio": true,
+  "sha256": "ec34439c2667a3a446ec00d6d3c493d5e76d91e8768a0c32ed7db71cca5dd284",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Cellular Automata 1D",
+  "repo": "Pixelblaze",
+  "path": "gyf6DBnqCp2v83LDi",
+  "url": "https://patterns.electromage.com/pattern/gyf6DBnqCp2v83LDi",
+  "audio": false,
+  "sha256": "eefa375e30507efc0db3874eb2e05a694e1b8b4864da2079ba49a90eba4e4480",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sinus",
+  "repo": "Pixelblaze",
+  "path": "t92mezvhbR55x8Xvj",
+  "url": "https://patterns.electromage.com/pattern/t92mezvhbR55x8Xvj",
+  "audio": false,
+  "sha256": "9a64b1d7e8c21c03ffbceb579c2f69c1f8519786a6c8c92023ce75ca380cea84",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "cube fire 3D",
+  "repo": "Pixelblaze",
+  "path": "RXTXgjsj2usgsHApe",
+  "url": "https://patterns.electromage.com/pattern/RXTXgjsj2usgsHApe",
+  "audio": true,
+  "sha256": "4583ffacae31d1bdea6989002ed9110cf402de190e1921ea4b002fc6429d0d05",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "index walk",
+  "repo": "Pixelblaze",
+  "path": "5yKXqHANJYmuhpgXb",
+  "url": "https://patterns.electromage.com/pattern/5yKXqHANJYmuhpgXb",
+  "audio": false,
+  "sha256": "2a57128f0b7fc4d709fe75b9e71915b028b27ae5279e35a183ad6d58b9de53a5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "wanderers",
+  "repo": "Pixelblaze",
+  "path": "kjKedaEku25Napvnv",
+  "url": "https://patterns.electromage.com/pattern/kjKedaEku25Napvnv",
+  "audio": false,
+  "sha256": "83a1b760e601ac66b47126d9e1e3e4ff08834d2c3250f79f7af3d0871f03757c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rainbow Flag",
+  "repo": "Pixelblaze",
+  "path": "ypByS8HkerBZD74J8",
+  "url": "https://patterns.electromage.com/pattern/ypByS8HkerBZD74J8",
+  "audio": false,
+  "sha256": "93d577a677d0e7be396b1d9f28217bd60b68f24c82d74eef334df4f1fc5f5c2f",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - spectromatrix optim",
+  "repo": "Pixelblaze",
+  "path": "CtSeEcMSHMxAb6mgx",
+  "url": "https://patterns.electromage.com/pattern/CtSeEcMSHMxAb6mgx",
+  "audio": true,
+  "sha256": "6151cd70149755ed565dada0e324e378b99460dbed9b337b4eedc78237bd5240",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "opposites",
+  "repo": "Pixelblaze",
+  "path": "iYDPEfGzNLkCiHdnG",
+  "url": "https://patterns.electromage.com/pattern/iYDPEfGzNLkCiHdnG",
+  "audio": false,
+  "sha256": "ba7466cb672438e6c6277018d3d18ff8c561d7d98ce9a590c51e4201b16a5341",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "matrix 2D honeycomb",
+  "repo": "Pixelblaze",
+  "path": "f7jrdyj6MKHjGQsNZ",
+  "url": "https://patterns.electromage.com/pattern/f7jrdyj6MKHjGQsNZ",
+  "audio": false,
+  "sha256": "265b03caa6caafd215d541f2ccb7cd7ebaa5717c57c9dacb1f5a8dac30850b23",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "firework rocket sparks",
+  "repo": "Pixelblaze",
+  "path": "6BMLrB7TJjFnEojKG",
+  "url": "https://patterns.electromage.com/pattern/6BMLrB7TJjFnEojKG",
+  "audio": false,
+  "sha256": "326e89c0d5d12d8458066a445525c887e4ae50d8847b6939d89bcb092cce1f9a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Example: time and animation",
+  "repo": "Pixelblaze",
+  "path": "HMHMSME9qxS4CzbMv",
+  "url": "https://patterns.electromage.com/pattern/HMHMSME9qxS4CzbMv",
+  "audio": false,
+  "sha256": "88466ad069aa00f6fa3286df561df057d9c7568a5e22fc71f0cd9238b7a631c4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Example: modes and waveforms",
+  "repo": "Pixelblaze",
+  "path": "sCyaMqsmsrdM9JbJi",
+  "url": "https://patterns.electromage.com/pattern/sCyaMqsmsrdM9JbJi",
+  "audio": false,
+  "sha256": "33a9548052a1e62bb334ce90c048dd385b9439a75b3de11f83ffdd34d651edea",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Carrie's Holiday Star 2D",
+  "repo": "Pixelblaze",
+  "path": "3BLyowkuhmGXkQdRr",
+  "url": "https://patterns.electromage.com/pattern/3BLyowkuhmGXkQdRr",
+  "audio": false,
+  "sha256": "dda44aac5d7ed8d20b9057d2bf92bb5057a69ed3c9b16be21f6f65f3b43983e9",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Spring Colors",
+  "repo": "Pixelblaze",
+  "path": "9LtYRa82vwe8H3K5R",
+  "url": "https://patterns.electromage.com/pattern/9LtYRa82vwe8H3K5R",
+  "audio": false,
+  "sha256": "9061d624080f5afde236aed483f4c268f5650261939811609f1f620b343cb268",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Slime mold palette",
+  "repo": "Pixelblaze",
+  "path": "vYzzPfsKSJHPFgE7Q",
+  "url": "https://patterns.electromage.com/pattern/vYzzPfsKSJHPFgE7Q",
+  "audio": false,
+  "sha256": "458627e9376c9d62686ee0a970c24607697e879096491e197c15945ef19ee781",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "sound - spectrokalidamandala",
+  "repo": "Pixelblaze",
+  "path": "FRobn9vAtgoAqNCBo",
+  "url": "https://patterns.electromage.com/pattern/FRobn9vAtgoAqNCBo",
+  "audio": true,
+  "sha256": "4b63f5328e2721b43de8790357135775d39567d8fcffc1b0dc2699cc035745cd",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Thunderstorm",
+  "repo": "Pixelblaze",
+  "path": "zX935L9nsMdpug27m",
+  "url": "https://patterns.electromage.com/pattern/zX935L9nsMdpug27m",
+  "audio": false,
+  "sha256": "e249ebb093344a691b9caef2e88c18cc8f89fa94ae22b0f1971408036b3f2749",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "A Peak Integrator",
+  "repo": "Pixelblaze",
+  "path": "tno34uLKqLtBjuNRD",
+  "url": "https://patterns.electromage.com/pattern/tno34uLKqLtBjuNRD",
+  "audio": true,
+  "sha256": "ca4f4d2a95919079817e70d3c610ac08fcc15ddcf067a3a5958b7766b6e732aa",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Upward waves 3D using accelerometer",
+  "repo": "Pixelblaze",
+  "path": "dd32bgunSTTqNRzvQ",
+  "url": "https://patterns.electromage.com/pattern/dd32bgunSTTqNRzvQ",
+  "audio": false,
+  "sha256": "c991c18d3a4fe85fd2f68f77fcc4f4c2c780d2ad7b98bd933bc2369c7a52d118",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Metaballs of Fire 2D",
+  "repo": "Pixelblaze",
+  "path": "qqRRJY3MeyMZdgmGy",
+  "url": "https://patterns.electromage.com/pattern/qqRRJY3MeyMZdgmGy",
+  "audio": false,
+  "sha256": "7a4c9789a2ceca614cd2984c9f53f3b656eea33a34f754b2df31074cc8b4c03a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Sierpinski Rainbow 2D",
+  "repo": "Pixelblaze",
+  "path": "P3sWiAgjzRh3Djnjf",
+  "url": "https://patterns.electromage.com/pattern/P3sWiAgjzRh3Djnjf",
+  "audio": false,
+  "sha256": "3cddc2b7caffbd9fab13cd33399e40f6f8eac6ff6858133eb2b91cff06c9c305",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Complements 3D",
+  "repo": "Pixelblaze",
+  "path": "Eb5ieNq4Zit92SoQb",
+  "url": "https://patterns.electromage.com/pattern/Eb5ieNq4Zit92SoQb",
+  "audio": false,
+  "sha256": "9c8e6695436d1636639daf76122e8ffb117161539efb4b4e38b6f900bf9cb6b4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "mapped vertical line 2D",
+  "repo": "Pixelblaze",
+  "path": "NaTA5tfncXjkJDn4u",
+  "url": "https://patterns.electromage.com/pattern/NaTA5tfncXjkJDn4u",
+  "audio": false,
+  "sha256": "62a893b54cd11789daa5dc24c003beeb72f15f87bdc6f8dab667c1be1bb1802b",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "6 Green Fade",
+  "repo": "Pixelblaze",
+  "path": "GdWk2t6vCEYwW8aLv",
+  "url": "https://patterns.electromage.com/pattern/GdWk2t6vCEYwW8aLv",
+  "audio": false,
+  "sha256": "a8ea2ee934d785a0dd6d74c27a4d95bb10e8ccefa125f58b6ed318ef3963579d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Snake 2D",
+  "repo": "Pixelblaze",
+  "path": "wy96bdmQBtFu8vxev",
+  "url": "https://patterns.electromage.com/pattern/wy96bdmQBtFu8vxev",
+  "audio": false,
+  "sha256": "6f95bf5bb4561576094b9dd9917b02e2c79cf7db276b1036cea5e04b231ae9dd",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "millipede 1d/2d controls",
+  "repo": "Pixelblaze",
+  "path": "s9BZe6XgizFXt2EfE",
+  "url": "https://patterns.electromage.com/pattern/s9BZe6XgizFXt2EfE",
+  "audio": false,
+  "sha256": "518aa4ecf7209682320b4e85836b6fa698b901ef072da1106f6d189de9fd6af1",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Red-Green XY 2D Sweep",
+  "repo": "Pixelblaze",
+  "path": "c4r72Djj8BfndgpBo",
+  "url": "https://patterns.electromage.com/pattern/c4r72Djj8BfndgpBo",
+  "audio": false,
+  "sha256": "4cf445c15b6517c562b2ed3218b22e023b1df2bee8a3b0bd8e0e59342d816401",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2D Wandering Fireball",
+  "repo": "Pixelblaze",
+  "path": "3phupq8mRMWuvACxw",
+  "url": "https://patterns.electromage.com/pattern/3phupq8mRMWuvACxw",
+  "audio": false,
+  "sha256": "7cadc362fc82f6a80c6282f34ad9b862693965042c3a6d1b13e3a224c24ca167",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Cylon",
+  "repo": "Pixelblaze",
+  "path": "kRX9qpS55KLiyziWH",
+  "url": "https://patterns.electromage.com/pattern/kRX9qpS55KLiyziWH",
+  "audio": false,
+  "sha256": "a316ece35b22bd013c509f696b4f66019817fd6ed48567c89b949a72ca23cbbd",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Nyan Lights",
+  "repo": "Pixelblaze",
+  "path": "DAQPGJGEsCyjhwiCp",
+  "url": "https://patterns.electromage.com/pattern/DAQPGJGEsCyjhwiCp",
+  "audio": false,
+  "sha256": "ac2b8d6556262b78513644c1d83fdedbc4ad13b9b2b603607ef35d4a656306bb",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Christmas string lights",
+  "repo": "Pixelblaze",
+  "path": "eYrAmto2qZbDJ8zuG",
+  "url": "https://patterns.electromage.com/pattern/eYrAmto2qZbDJ8zuG",
+  "audio": false,
+  "sha256": "10f697a2d099f2892186d6ed12afba912f693a0800994cfbab850c8160ae3f6a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "plasma 3D",
+  "repo": "Pixelblaze",
+  "path": "u4Le9smNwsS8dCSAt",
+  "url": "https://patterns.electromage.com/pattern/u4Le9smNwsS8dCSAt",
+  "audio": false,
+  "sha256": "4ab67ef0f5f2d8b7b9ed58fb74ec5154b3c15f8a00f898802538fc8621354a96",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "honeycomb 3D",
+  "repo": "Pixelblaze",
+  "path": "PhuGPsCTDASAJpbDo",
+  "url": "https://patterns.electromage.com/pattern/PhuGPsCTDASAJpbDo",
+  "audio": false,
+  "sha256": "91b9b5db1c9dd9256d0093d517e0fac172342811bc8829a1f43e6c9fdf20fb68",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "marching rainbow (buffered)",
+  "repo": "Pixelblaze",
+  "path": "qkJxZBYN2w2zQh5eR",
+  "url": "https://patterns.electromage.com/pattern/qkJxZBYN2w2zQh5eR",
+  "audio": false,
+  "sha256": "ba808680524a7bd0026ea2675da09138923ad45369192327b417cade0f32dfdb",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "rainbow fonts 2",
+  "repo": "Pixelblaze",
+  "path": "Wcph3ddusCjpjwWkB",
+  "url": "https://patterns.electromage.com/pattern/Wcph3ddusCjpjwWkB",
+  "audio": false,
+  "sha256": "544cc1a7993b04c7412575568482dab3b3d02226c07745332781919dc3e6f2d3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "marching rainbow",
+  "repo": "Pixelblaze",
+  "path": "7Ju7GPHN7A6STrrxL",
+  "url": "https://patterns.electromage.com/pattern/7Ju7GPHN7A6STrrxL",
+  "audio": false,
+  "sha256": "794c1f69ffd19831fbf6b4300c0dc2ae51e769767b4751395de06bd37f4296e5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Example: color hues",
+  "repo": "Pixelblaze",
+  "path": "HrdcZhjotup8rx7L8",
+  "url": "https://patterns.electromage.com/pattern/HrdcZhjotup8rx7L8",
+  "audio": false,
+  "sha256": "e70b369cd61af7e48a291c1de64e8f5f19908801f4b4ef977a6f0288e17b46f3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "color twinkles",
+  "repo": "Pixelblaze",
+  "path": "aabwwBMMCEHQ8yLij",
+  "url": "https://patterns.electromage.com/pattern/aabwwBMMCEHQ8yLij",
+  "audio": false,
+  "sha256": "7ea9f9534c5a7fdbad78d045f53afbe697d0977085d65f7e92eafe798ff4d91e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "color fade pulse",
+  "repo": "Pixelblaze",
+  "path": "Q5WqRki8CanTF3n9s",
+  "url": "https://patterns.electromage.com/pattern/Q5WqRki8CanTF3n9s",
+  "audio": false,
+  "sha256": "5c64a83d957699ce5fe0d43db816f1d521b4987edb9d260d9d6121f382f0bf51",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "DBZBattleFinal",
+  "repo": "Pixelblaze",
+  "path": "6Y2XsvEn2Qn62hjJT",
+  "url": "https://patterns.electromage.com/pattern/6Y2XsvEn2Qn62hjJT",
+  "audio": false,
+  "sha256": "b57b443b8df22d804eae922d988947911a7f852e3229b3783c48366038362422",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "fireblobs",
+  "repo": "Pixelblaze",
+  "path": "wqyWAxFkD3RHBndoJ",
+  "url": "https://patterns.electromage.com/pattern/wqyWAxFkD3RHBndoJ",
+  "audio": false,
+  "sha256": "12b434d63bba72c18dc19226292c5d8851ceef287776bb81de33fe7459d1f1dc",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Bouncy Boxes",
+  "repo": "Pixelblaze",
+  "path": "JQd3rFSF9waCn843M",
+  "url": "https://patterns.electromage.com/pattern/JQd3rFSF9waCn843M",
+  "audio": false,
+  "sha256": "efc7e4ca1b60e977fae4c95c898ff0c631b6faf788e19e03c3ad59b6a76f107c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sound - rays Frequency-BPM Reactive 1",
+  "repo": "Pixelblaze",
+  "path": "npb7eQGfzNcXbQ37g",
+  "url": "https://patterns.electromage.com/pattern/npb7eQGfzNcXbQ37g",
+  "audio": true,
+  "sha256": "3413a447ba9641bce3d3642aabc23dc6bcdbe227c90a5f39ad60a004a7211472",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Light Organ - 2.0",
+  "repo": "Pixelblaze",
+  "path": "mPfzL6z2mf9nACtsM",
+  "url": "https://patterns.electromage.com/pattern/mPfzL6z2mf9nACtsM",
+  "audio": true,
+  "sha256": "6061b9899e5961c4bd9af04ae5ce8c3f99310d6598f6c830fa52ec6711489089",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Scary Pumpkin",
+  "repo": "Pixelblaze",
+  "path": "q8oKvkD7R57DBkGKj",
+  "url": "https://patterns.electromage.com/pattern/q8oKvkD7R57DBkGKj",
+  "audio": false,
+  "sha256": "2f31952a1862d0921283860e27e778d7fdc77446ecc47614c0e5b3cc4be037b2",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Lightbulb - Crank Hue to Complete",
+  "repo": "Pixelblaze",
+  "path": "pMMer2SYzSjZyi6mZ",
+  "url": "https://patterns.electromage.com/pattern/pMMer2SYzSjZyi6mZ",
+  "audio": false,
+  "sha256": "af6683b180d4ad48abbfde6bfaf1aebf3729857bd9bf7ff93ece713b61c5a588",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Holiday_Diagonal_Stripes",
+  "repo": "Pixelblaze",
+  "path": "3iTX69rZvzx39SA5r",
+  "url": "https://patterns.electromage.com/pattern/3iTX69rZvzx39SA5r",
+  "audio": false,
+  "sha256": "d1304a44b5a78493bb8e9a1cf304d8773a4a73981165a1e28fd3fc3eb7202574",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "radiant pulse 3",
+  "repo": "Pixelblaze",
+  "path": "TMdwmrwodDf6ad9XY",
+  "url": "https://patterns.electromage.com/pattern/TMdwmrwodDf6ad9XY",
+  "audio": false,
+  "sha256": "7b3efe5fa66679283940c208180b29f8b0041842be0e09926bf048a699474a91",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Butterfly 2D",
+  "repo": "Pixelblaze",
+  "path": "tjRYAHpNQgyp8Bfck",
+  "url": "https://patterns.electromage.com/pattern/tjRYAHpNQgyp8Bfck",
+  "audio": false,
+  "sha256": "224eaec3d13a2e1a8bd39da5eb2d913adda011a74700475f14e0391776d62c4a",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "M5Stack Hex panels",
+  "repo": "Pixelblaze",
+  "path": "ymFxCE3QLKB9hcxLb",
+  "url": "https://patterns.electromage.com/pattern/ymFxCE3QLKB9hcxLb",
+  "audio": false,
+  "sha256": "600b48ba4fa8c0b12b5410b74075914eee078e71707ae9036ec45a64b607e32e",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Twinkle",
+  "repo": "Pixelblaze",
+  "path": "JbvEwtvph5WWdvbM5",
+  "url": "https://patterns.electromage.com/pattern/JbvEwtvph5WWdvbM5",
+  "audio": false,
+  "sha256": "8a55cfde3f74990d34f25c87ad830ae2c44b9d8a9984a40b0b17ad6e44c1f4aa",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "SaberDeploy Tutorial",
+  "repo": "Pixelblaze",
+  "path": "nMZ7wMnmveDbFnsdc",
+  "url": "https://patterns.electromage.com/pattern/nMZ7wMnmveDbFnsdc",
+  "audio": false,
+  "sha256": "2bbb95044541beb5a8b75e6c81e446f76e0216ee46bd1f5a449215d785609d47",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "_Fairies",
+  "repo": "Pixelblaze",
+  "path": "Mbd5ms4DRX7wLCP8b",
+  "url": "https://patterns.electromage.com/pattern/Mbd5ms4DRX7wLCP8b",
+  "audio": false,
+  "sha256": "9c4abaea1a2ba031b76bbc488766ec7c8a3718f519a324820d9eb9bb1b82ad87",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Color Pick Fade",
+  "repo": "Pixelblaze",
+  "path": "PtdJSnDyxy9nWejeM",
+  "url": "https://patterns.electromage.com/pattern/PtdJSnDyxy9nWejeM",
+  "audio": false,
+  "sha256": "bfe89721bf367eee791853b242fd4ccc0fbbc6e256fed3c72e5a6bb06ffcd46c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "tree setup pattern",
+  "repo": "Pixelblaze",
+  "path": "2g6JZPLpq8XPFeP2s",
+  "url": "https://patterns.electromage.com/pattern/2g6JZPLpq8XPFeP2s",
+  "audio": false,
+  "sha256": "b1c79a8ba89512b5d424ab0c1a62d6945236db64ed6b49d87ffcaf0dee664de0",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Austin FC",
+  "repo": "Pixelblaze",
+  "path": "hxBrWSZMjftfaTaoW",
+  "url": "https://patterns.electromage.com/pattern/hxBrWSZMjftfaTaoW",
+  "audio": false,
+  "sha256": "54e2eb54afe6017378f7e7f17885fa7519a7910e25c5c4dcef0236ecba7e6aed",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGB Test Pattern",
+  "repo": "Pixelblaze",
+  "path": "to7TLGBX7qspLpHzz",
+  "url": "https://patterns.electromage.com/pattern/to7TLGBX7qspLpHzz",
+  "audio": false,
+  "sha256": "d90b03af3696949c736c6a64fa5e2ec00209edb69a39f79929299a1e3ba22a78",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Nano Orbital",
+  "repo": "Pixelblaze",
+  "path": "7YfuKn9oeMv6GuRx6",
+  "url": "https://patterns.electromage.com/pattern/7YfuKn9oeMv6GuRx6",
+  "audio": false,
+  "sha256": "842cad3cb0e0f7025b6e3032ccea162bcd25f08ae0e138dccf52d53d0714755e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Swirlpool 2D",
+  "repo": "Pixelblaze",
+  "path": "DCSAhmhRewGYKo2Ci",
+  "url": "https://patterns.electromage.com/pattern/DCSAhmhRewGYKo2Ci",
+  "audio": false,
+  "sha256": "430f16a4dd9281d19344658fe4f81aa9d155da43bf73f168174ee3ccb6da8e84",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Crosstown Traffic 2D",
+  "repo": "Pixelblaze",
+  "path": "53DZNdW54zdpBkAW3",
+  "url": "https://patterns.electromage.com/pattern/53DZNdW54zdpBkAW3",
+  "audio": false,
+  "sha256": "ab159d45fd9d4438181f98d80f48d8c63d3ddc1c176e2b7b74a7226529319c8e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "80s kid show",
+  "repo": "Pixelblaze",
+  "path": "YNbYB5x6h6BTAPexk",
+  "url": "https://patterns.electromage.com/pattern/YNbYB5x6h6BTAPexk",
+  "audio": false,
+  "sha256": "41b23f955396fcc4271b44dc05a0dd9fe24315d87d00d581fbafd2d0822bd1fc",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Frogger 2D",
+  "repo": "Pixelblaze",
+  "path": "RfPnGJiJuqeruAFXx",
+  "url": "https://patterns.electromage.com/pattern/RfPnGJiJuqeruAFXx",
+  "audio": false,
+  "sha256": "60f5cb9b24ce24b9cb87fbeec9c176c4e31108a31786eb01e0c2dbfff329b9a4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Time Flies 2D",
+  "repo": "Pixelblaze",
+  "path": "PhaWecgEjTT5yC2T9",
+  "url": "https://patterns.electromage.com/pattern/PhaWecgEjTT5yC2T9",
+  "audio": false,
+  "sha256": "a25ff4862970a078c9b0fce79fa21082fca716ac2357919edf3ded88c40875dc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "multimap simpledemo",
+  "repo": "Pixelblaze",
+  "path": "8SBk2ydut9EBoKHi7",
+  "url": "https://patterns.electromage.com/pattern/8SBk2ydut9EBoKHi7",
+  "audio": false,
+  "sha256": "7557cc0baf61fdcebf1a66f6b04d666d85be6d4b21c238d0211ac26923bc2e69",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Unstable Orbits",
+  "repo": "Pixelblaze",
+  "path": "wJBXRv3ExxS5wPsdq",
+  "url": "https://patterns.electromage.com/pattern/wJBXRv3ExxS5wPsdq",
+  "audio": false,
+  "sha256": "bcb1d0c6ea1cb81984129131f9d7dd13c53a737e652135d32f3f3205c10337e5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "8 Red Fade",
+  "repo": "Pixelblaze",
+  "path": "gAd5nfxi7QMD26yk8",
+  "url": "https://patterns.electromage.com/pattern/gAd5nfxi7QMD26yk8",
+  "audio": false,
+  "sha256": "0738c1249c5945c9c4b2afcf14854dd4d6d2ff0cae215d30eb29e846e8af36c4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "7 Yelllow Fade",
+  "repo": "Pixelblaze",
+  "path": "XBMGWi4Af5GvkLH4n",
+  "url": "https://patterns.electromage.com/pattern/XBMGWi4Af5GvkLH4n",
+  "audio": false,
+  "sha256": "869afc1ca9ed088a3d6283a32a9a1f82e3d78edb9baa678767bc77c6ba83aae3",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "5 Teal Fade",
+  "repo": "Pixelblaze",
+  "path": "s9Wjw8rmLrQYubFpW",
+  "url": "https://patterns.electromage.com/pattern/s9Wjw8rmLrQYubFpW",
+  "audio": false,
+  "sha256": "02958b4917fbe1d6ed53c78fcb87d3556688909cfb6ecfa4e1767ff0711c3ecc",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Continuous Cellular Automata",
+  "repo": "Pixelblaze",
+  "path": "NfQfmfQb8eG5zrYCt",
+  "url": "https://patterns.electromage.com/pattern/NfQfmfQb8eG5zrYCt",
+  "audio": false,
+  "sha256": "3d5cfd962df67db7a0cd377a06810bbc3e054f915a218f36c29a3e45777bec67",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "angle and radius from coordinates",
+  "repo": "Pixelblaze",
+  "path": "nRYA2Bxvuje4HAWsa",
+  "url": "https://patterns.electromage.com/pattern/nRYA2Bxvuje4HAWsa",
+  "audio": false,
+  "sha256": "a2d406f81dfde20885767701c7902b3d4ea52eec0ec9aa8fd6eec185c6d12c59",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Meteor Shower",
+  "repo": "Pixelblaze",
+  "path": "jGD8D4fYSJuhyfThm",
+  "url": "https://patterns.electromage.com/pattern/jGD8D4fYSJuhyfThm",
+  "audio": false,
+  "sha256": "22538721aee6c99ed6e862ddae1711f9259deeb51edc5e1feb537ec60aa445a8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rainbow Comet",
+  "repo": "Pixelblaze",
+  "path": "wvCvKzC3y24NsDvWP",
+  "url": "https://patterns.electromage.com/pattern/wvCvKzC3y24NsDvWP",
+  "audio": false,
+  "sha256": "f1efb83f48bbd5f47a013964ce73700a94fec6b7f40d26e09e1861174948c620",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "NaturalLightSync",
+  "repo": "Pixelblaze",
+  "path": "kRdHmgPMZBDSoh2zT",
+  "url": "https://patterns.electromage.com/pattern/kRdHmgPMZBDSoh2zT",
+  "audio": false,
+  "sha256": "8c557991a535d1de5af27f2186fa63ec3fd9b0e82a1b47ad844b8c7759217a12",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Three Red Pixels (mathy)",
+  "repo": "Pixelblaze",
+  "path": "Ksyp3sf2v4L8HRZZq",
+  "url": "https://patterns.electromage.com/pattern/Ksyp3sf2v4L8HRZZq",
+  "audio": false,
+  "sha256": "eec5b4c724c44dfcb001014f4f19a071a980b84e6ce9269907116a5d589d996e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGBW Mapping Tester",
+  "repo": "Pixelblaze",
+  "path": "TbuZ4tqfYNB2zDbwK",
+  "url": "https://patterns.electromage.com/pattern/TbuZ4tqfYNB2zDbwK",
+  "audio": false,
+  "sha256": "9d43178ba0157bc539ec2391e22ab7ee7e931c108212ea776b9727a6063e4f00",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "snake",
+  "repo": "Pixelblaze",
+  "path": "vXjyvKJm3x3oAztXv",
+  "url": "https://patterns.electromage.com/pattern/vXjyvKJm3x3oAztXv",
+  "audio": false,
+  "sha256": "f7ee20ffb5ad00e605c90f0172222becab94a2fe5f0d5f20ec01dfe9749029fe",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "matrix 2D pulse",
+  "repo": "Pixelblaze",
+  "path": "aE5YEvSnbXWsu5ob2",
+  "url": "https://patterns.electromage.com/pattern/aE5YEvSnbXWsu5ob2",
+  "audio": false,
+  "sha256": "82a0a943887472f6f1b9dd987e964f60f3009bfdfbbb7beeef0a9ec088110389",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "green ripple reflections",
+  "repo": "Pixelblaze",
+  "path": "Ktjben4j36Wqxnk8N",
+  "url": "https://patterns.electromage.com/pattern/Ktjben4j36Wqxnk8N",
+  "audio": false,
+  "sha256": "51f33514d53149cf3d8ab20f1022a14a4a7142b29710a65814b0fa399437b15b",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "firework dust",
+  "repo": "Pixelblaze",
+  "path": "HEn3sPAtZez2JRJcM",
+  "url": "https://patterns.electromage.com/pattern/HEn3sPAtZez2JRJcM",
+  "audio": false,
+  "sha256": "fc4f8dc4f7fd26f20ed8f8ef1e37077ef7b6051fc2a7b7db89e029ee93a053a7",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "color twinkle bounce",
+  "repo": "Pixelblaze",
+  "path": "p49GpaZRpfGHPNGuX",
+  "url": "https://patterns.electromage.com/pattern/p49GpaZRpfGHPNGuX",
+  "audio": false,
+  "sha256": "3ff32fbdcc0869c404f2e9500f737594eeb9f0c0ab9bcd1252d5db41ffd7b1ec",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Redline Machine 2D",
+  "repo": "Pixelblaze",
+  "path": "pxbNETgntKZhzRnL7",
+  "url": "https://patterns.electromage.com/pattern/pxbNETgntKZhzRnL7",
+  "audio": false,
+  "sha256": "9a5e1b65e9e34333860aff4ed506ab24174e0ff3ee07cc04ebb0f7019b6562f8",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Rainstorm",
+  "repo": "Pixelblaze",
+  "path": "3RHd7JN2E9Se8nSB8",
+  "url": "https://patterns.electromage.com/pattern/3RHd7JN2E9Se8nSB8",
+  "audio": false,
+  "sha256": "a331c3ab36ced0f8c24ced036785bc2fa95c73bb374c09990d38c6ee129ea933",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "aurorashivers",
+  "repo": "Pixelblaze",
+  "path": "b5AiMeg6knYbyHEuZ",
+  "url": "https://patterns.electromage.com/pattern/b5AiMeg6knYbyHEuZ",
+  "audio": false,
+  "sha256": "290f03515c64d21e724c30e647af9e91474a98a76bfc59ff205ec098e8ec191e",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "amoeba",
+  "repo": "Pixelblaze",
+  "path": "fPTCaBDjpCMX7uq4a",
+  "url": "https://patterns.electromage.com/pattern/fPTCaBDjpCMX7uq4a",
+  "audio": false,
+  "sha256": "d2b3ad3016a377340fd65f6e511cca93c55832a7fab069518adaa8ba89295c21",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "bustle",
+  "repo": "Pixelblaze",
+  "path": "btqgH98DPPhBRGd78",
+  "url": "https://patterns.electromage.com/pattern/btqgH98DPPhBRGd78",
+  "audio": false,
+  "sha256": "f395526d49698a8cbc8e8c96017fc37b65ed97c56f83a29612ef246b4be2cb87",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "heatshivers",
+  "repo": "Pixelblaze",
+  "path": "Nx7xbstETbKJ9X8TQ",
+  "url": "https://patterns.electromage.com/pattern/Nx7xbstETbKJ9X8TQ",
+  "audio": false,
+  "sha256": "a80f410386c2f7e25f9773f145d1a1d83989e40c29f1df2b6bb885ec0bd6770c",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "slowflies",
+  "repo": "Pixelblaze",
+  "path": "dC9GZCCeCRErJrp3i",
+  "url": "https://patterns.electromage.com/pattern/dC9GZCCeCRErJrp3i",
+  "audio": false,
+  "sha256": "c291bdc1e27d63e5b04dbc57b2e0c9f34b37ee9d82c74191f5aa56d4c712f733",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Iran - Solidarity",
+  "repo": "Pixelblaze",
+  "path": "6hMdH2Mo5jTS7ZF4L",
+  "url": "https://patterns.electromage.com/pattern/6hMdH2Mo5jTS7ZF4L",
+  "audio": false,
+  "sha256": "e420c062cda2c666e8b37f5b807087bdf22a976ce620e81d4c07fb755891aa49",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Traffic",
+  "repo": "Pixelblaze",
+  "path": "bGouHYhqSp5pnBhr2",
+  "url": "https://patterns.electromage.com/pattern/bGouHYhqSp5pnBhr2",
+  "audio": false,
+  "sha256": "e85035a3994f685d891ed7e6316c6553c057274b14adb75fb4ab870dff8a4115",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "zoom kaleidoscope",
+  "repo": "Pixelblaze",
+  "path": "RHFKxARdW4Aeq4X3r",
+  "url": "https://patterns.electromage.com/pattern/RHFKxARdW4Aeq4X3r",
+  "audio": false,
+  "sha256": "e567b748181d2c5d9954aad0fe691c8c6f8153d86328d53b2c0ec70cebefe36a",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "sound - spectroblots - pow fade",
+  "repo": "Pixelblaze",
+  "path": "vXGvYT7tqJCsCKfiD",
+  "url": "https://patterns.electromage.com/pattern/vXGvYT7tqJCsCKfiD",
+  "audio": true,
+  "sha256": "2ca5f38c6135e673ad10232e748c5b5b813bded8c6026342db4fd6553a79da56",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Map - Concentric",
+  "repo": "Pixelblaze",
+  "path": "dvm3pc4JxfBqXyzhy",
+  "url": "https://patterns.electromage.com/pattern/dvm3pc4JxfBqXyzhy",
+  "audio": false,
+  "sha256": "472a0b5e44a8ad656ea15594bbcda7dd311ab0bfc4969b0c1716f684afbbb79c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Matrix Green Waterfall 2D",
+  "repo": "Pixelblaze",
+  "path": "7M63KwCJafiLoMWFQ",
+  "url": "https://patterns.electromage.com/pattern/7M63KwCJafiLoMWFQ",
+  "audio": false,
+  "sha256": "277a8265ab6e30594d0820b4a2862c7abce820e494fb58c245b2115822a9870d",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Bouncing Balls 2D",
+  "repo": "Pixelblaze",
+  "path": "k6H5xvKpbuChrEcLo",
+  "url": "https://patterns.electromage.com/pattern/k6H5xvKpbuChrEcLo",
+  "audio": false,
+  "sha256": "64be23540e65800a102ad0dfe645caa8ef54b7db19d5e5b2b970a84a53d28c38",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Spinwheel 2D",
+  "repo": "Pixelblaze",
+  "path": "BLoNqhSoqdumsvibM",
+  "url": "https://patterns.electromage.com/pattern/BLoNqhSoqdumsvibM",
+  "audio": false,
+  "sha256": "8402a3e977420076f97d82ea51cf2e3ab34655582d08c91c16584ed7d1ceae02",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Easing Library v1.0",
+  "repo": "Pixelblaze",
+  "path": "rhMjHAeDazr6A9GNX",
+  "url": "https://patterns.electromage.com/pattern/rhMjHAeDazr6A9GNX",
+  "audio": false,
+  "sha256": "f29ea8e87430b963219d3f422abe2c462f006ed30e6f80361a38f4a1c13430e0",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Golden Tix",
+  "repo": "Pixelblaze",
+  "path": "b8SpTe9QJtgXscdZK",
+  "url": "https://patterns.electromage.com/pattern/b8SpTe9QJtgXscdZK",
+  "audio": false,
+  "sha256": "a43abdf3dfc0ebdb3759f55666250024ce6b6d54cbc75fe7401014af4aaed741",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "9 Pink Fade",
+  "repo": "Pixelblaze",
+  "path": "yFsA3Dm2cZMoBWsAs",
+  "url": "https://patterns.electromage.com/pattern/yFsA3Dm2cZMoBWsAs",
+  "audio": false,
+  "sha256": "43cf831a0585067cb2f5eb49c63270231242b3a2e9fa056ed1399fbc6c64556e",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2 Purple Fade",
+  "repo": "Pixelblaze",
+  "path": "Xp2eZ6cxX9hQTJ6op",
+  "url": "https://patterns.electromage.com/pattern/Xp2eZ6cxX9hQTJ6op",
+  "audio": false,
+  "sha256": "553872957f82ab47dcb0ea443b476c79a26f6ea45f3363d988afd5c693dc5652",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Sunrise 2D",
+  "repo": "Pixelblaze",
+  "path": "7c4HhXKqqW32BG7Z9",
+  "url": "https://patterns.electromage.com/pattern/7c4HhXKqqW32BG7Z9",
+  "audio": false,
+  "sha256": "6456de580f140a7253f6147d7dd9a0f6afa70d756957a1338a5b601dc1579020",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Three Red Pixels (array)",
+  "repo": "Pixelblaze",
+  "path": "dSW5GmKuNqBLiXB6L",
+  "url": "https://patterns.electromage.com/pattern/dSW5GmKuNqBLiXB6L",
+  "audio": false,
+  "sha256": "26ef02f5bce5ec1f34f8eae4c1b55c9231c952483623310dc77e481315e251c4",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RGBW Mapping Tester - HSV Version",
+  "repo": "Pixelblaze",
+  "path": "Fa7KYLvXbYi48hEMR",
+  "url": "https://patterns.electromage.com/pattern/Fa7KYLvXbYi48hEMR",
+  "audio": false,
+  "sha256": "4142933cdff6a0cac68a48e7651bdbb727e221c4c9e614da27fec1e67de54fe5",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "spin cycle",
+  "repo": "Pixelblaze",
+  "path": "D2xuondCcLLi2jvMr",
+  "url": "https://patterns.electromage.com/pattern/D2xuondCcLLi2jvMr",
+  "audio": false,
+  "sha256": "4d888a66d0995753300d506fb7e8e401de6df1ddcaece0ae640ee2a0a59e1f03",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "sparks center",
+  "repo": "Pixelblaze",
+  "path": "FaJD9BrFGvxoSQ2Rg",
+  "url": "https://patterns.electromage.com/pattern/FaJD9BrFGvxoSQ2Rg",
+  "audio": false,
+  "sha256": "e10fc8121c820e7df79a99e35d6de697267200097d28bb74f96bb440391004d1",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Happy Holiday Snowfall",
+  "repo": "Pixelblaze",
+  "path": "BGPnrRtNqzLT7d6Aw",
+  "url": "https://patterns.electromage.com/pattern/BGPnrRtNqzLT7d6Aw",
+  "audio": false,
+  "sha256": "9e03f088e579f051c0f8f90461fc663e5481cd6cae628070226c6a407290580a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Tempest",
+  "repo": "Pixelblaze",
+  "path": "ahgw85DE8PhXqEd7J",
+  "url": "https://patterns.electromage.com/pattern/ahgw85DE8PhXqEd7J",
+  "audio": false,
+  "sha256": "6de5007656dea3e249dd2228287162692a97507b457bf7dd7087e15406a57ad2",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Space Invaders",
+  "repo": "Pixelblaze",
+  "path": "V1b3C0d3dByG00Gle",
+  "url": "https://patterns.electromage.com/pattern/V1b3C0d3dByG00Gle",
+  "audio": false,
+  "sha256": "aae31f1e56bd866fc1a21e9efb8a34a8bb35118bf5390a5dfd9729a4a043366a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Tetris",
+  "repo": "Pixelblaze",
+  "path": "V1beCodedByGoogle",
+  "url": "https://patterns.electromage.com/pattern/V1beCodedByGoogle",
+  "audio": false,
+  "sha256": "1c75dcb2133d8df6a677b363c69b920ef9d7d2ebc5254a4babc8b135b4967e0c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Pong Wars",
+  "repo": "Pixelblaze",
+  "path": "VibeCodedByGoogle",
+  "url": "https://patterns.electromage.com/pattern/VibeCodedByGoogle",
+  "audio": false,
+  "sha256": "eed3ae7383bc0c90fac1ba3e2c238ecdb442f75378639be732123119392aac3a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "JUMP !",
+  "repo": "Pixelblaze",
+  "path": "Y8stDDYXraEiDYaHr",
+  "url": "https://patterns.electromage.com/pattern/Y8stDDYXraEiDYaHr",
+  "audio": true,
+  "sha256": "aae25782a34e0a793cccfcae63651d28059592dda6ba5374b4c80f5d45e66692",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Candy Corn",
+  "repo": "Pixelblaze",
+  "path": "FJGY7KA4RmW3J5Ets",
+  "url": "https://patterns.electromage.com/pattern/FJGY7KA4RmW3J5Ets",
+  "audio": false,
+  "sha256": "877ce1069c40deb1265241cbd54dda071a269e07c3af4088e73dc54c6287fc1c",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Coronal Mass Ejection PXLBLZ remix",
+  "repo": "Pixelblaze",
+  "path": "pxbCqRGBwrkfgrHTa",
+  "url": "https://patterns.electromage.com/pattern/pxbCqRGBwrkfgrHTa",
+  "audio": false,
+  "sha256": "868acf0bc237df04631e4ced0f868a3cb6a78000e566599564309434cfecd419",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Sunrise Alarm Clock 1.3",
+  "repo": "Pixelblaze",
+  "path": "ZdiR5RtHTS83MocMX",
+  "url": "https://patterns.electromage.com/pattern/ZdiR5RtHTS83MocMX",
+  "audio": false,
+  "sha256": "332c246adac1978cfa9be1637ba24420d98ee16bb26ef9cf33025239f3f60516",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Glittering Jewels",
+  "repo": "Pixelblaze",
+  "path": "5b3a4tQBuAKfRfgbk",
+  "url": "https://patterns.electromage.com/pattern/5b3a4tQBuAKfRfgbk",
+  "audio": false,
+  "sha256": "30a6a14aa6475bfef1a382abbd870c5c665bc6725198e74f0c71493a2942b532",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "coolaura",
+  "repo": "Pixelblaze",
+  "path": "zg2nzjth5jF3JmnPu",
+  "url": "https://patterns.electromage.com/pattern/zg2nzjth5jF3JmnPu",
+  "audio": false,
+  "sha256": "9f991c1e711591e390bb22a7772bbd85d50a7554f6fbba96e4a702b8b56a5f54",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "neutronorbit",
+  "repo": "Pixelblaze",
+  "path": "AJxfoqDaC9avSPTH9",
+  "url": "https://patterns.electromage.com/pattern/AJxfoqDaC9avSPTH9",
+  "audio": false,
+  "sha256": "bc46f15b9bde3b95772b7511f45d2d2ca088ecd6afc23a98b2e29719e84347c0",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "novas",
+  "repo": "Pixelblaze",
+  "path": "vPpuaSCSFeCLpgNbd",
+  "url": "https://patterns.electromage.com/pattern/vPpuaSCSFeCLpgNbd",
+  "audio": false,
+  "sha256": "5a61de733472f5a01d1dc61b030927854bde9ee31230bc71d0892dedbdb785d2",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "portal",
+  "repo": "Pixelblaze",
+  "path": "WM5MrfsWzjGP2rYbH",
+  "url": "https://patterns.electromage.com/pattern/WM5MrfsWzjGP2rYbH",
+  "audio": false,
+  "sha256": "5c3bca5fbcd2adc20f1e78e3fb5e1562266da277eab3b9517cfbed999814e701",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "scrolls",
+  "repo": "Pixelblaze",
+  "path": "R6HanC4zso3YcNRJj",
+  "url": "https://patterns.electromage.com/pattern/R6HanC4zso3YcNRJj",
+  "audio": false,
+  "sha256": "dbe78d6b405e1767fd58125398922f344c9542e8be8cbf23fb9ddcc5147a76ed",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "wanderedges",
+  "repo": "Pixelblaze",
+  "path": "GhHsivqRwd88Wvhfy",
+  "url": "https://patterns.electromage.com/pattern/GhHsivqRwd88Wvhfy",
+  "audio": false,
+  "sha256": "157da79c39ab5efea058bd47947a6e8c2269d6713987cf32a177fb463866b980",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Emoji Animation #2",
+  "repo": "Pixelblaze",
+  "path": "dYx8hx5965T6smBq8",
+  "url": "https://patterns.electromage.com/pattern/dYx8hx5965T6smBq8",
+  "audio": false,
+  "sha256": "701fdb26bad286e1d8a9d514ec0339960e21df1f1962506a135f53be252aae01",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "Mapping Helper Single and 10x",
+  "repo": "Pixelblaze",
+  "path": "isSk3S3hPJnT4drmj",
+  "url": "https://patterns.electromage.com/pattern/isSk3S3hPJnT4drmj",
+  "audio": false,
+  "sha256": "42cc34470142375792d766c5712c173aa8f971fa960b682038909b20a4f8fc8f",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Dire Spider 2D",
+  "repo": "Pixelblaze",
+  "path": "7bqSEZdvPK42pCNyA",
+  "url": "https://patterns.electromage.com/pattern/7bqSEZdvPK42pCNyA",
+  "audio": false,
+  "sha256": "bf3f435c54173663065ab2f653c417eef37cfb1ff606a7c2f878968313022883",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ },
+ {
+  "title": "Eye of Sauron with movement",
+  "repo": "Pixelblaze",
+  "path": "BpYvATFvRH8LbBFv3",
+  "url": "https://patterns.electromage.com/pattern/BpYvATFvRH8LbBFv3",
+  "audio": false,
+  "sha256": "05f381bce2da55ca37551c082847f6aa7b67bb12af001f0a87a35085208e5ca8",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "Automap",
+  "repo": "Pixelblaze",
+  "path": "yyd4PrwLsai8u83Dc",
+  "url": "https://patterns.electromage.com/pattern/yyd4PrwLsai8u83Dc",
+  "audio": false,
+  "sha256": "febff1695aff445f45df4e1db34435bfb4fd1072e117db9aeb2fbc3a4a306844",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "2d Clock with Hand Color Pickers",
+  "repo": "Pixelblaze",
+  "path": "LKxjLSFNKYE2YWzQg",
+  "url": "https://patterns.electromage.com/pattern/LKxjLSFNKYE2YWzQg",
+  "audio": false,
+  "sha256": "7bc953bbc2b76069b27f212ab2e3f678476bc1bb930b543fd779182271faee43",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "RYB colors",
+  "repo": "Pixelblaze",
+  "path": "bQLnSWhcA4PNjuLtK",
+  "url": "https://patterns.electromage.com/pattern/bQLnSWhcA4PNjuLtK",
+  "audio": false,
+  "sha256": "b2ac34918f2fd9af92ab82d66697bb55c8233ad9374fc81eb0cf37a5668e3655",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2D Fireworks Fade",
+  "repo": "Pixelblaze",
+  "path": "tMc8n9TTToG2pweJz",
+  "url": "https://patterns.electromage.com/pattern/tMc8n9TTToG2pweJz",
+  "audio": false,
+  "sha256": "8136c3aa34e05efdf704ca31486d2d8c2cd9c8e4196a99355a339d31e259b873",
+  "license": "Pixelblaze JS",
+  "unsupported": true,
+  "helpers": true
+ },
+ {
+  "title": "4 Blue Fade",
+  "repo": "Pixelblaze",
+  "path": "xMcPGtXHZfPJHHTGS",
+  "url": "https://patterns.electromage.com/pattern/xMcPGtXHZfPJHHTGS",
+  "audio": false,
+  "sha256": "2fd5361940cc8bb4c3ba2f3e02c864a08e6a02706f6e2063e6816410d9a8944a",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "3 Violet Fade",
+  "repo": "Pixelblaze",
+  "path": "u9eAo7YHQ4iYqZhQH",
+  "url": "https://patterns.electromage.com/pattern/u9eAo7YHQ4iYqZhQH",
+  "audio": false,
+  "sha256": "0e24239b5dd2c2e02440cede8ceb76c1b394485762811cf8fd5c23f2f4b71f96",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "1 White Fade",
+  "repo": "Pixelblaze",
+  "path": "L8gw7T2xnNrELb3m5",
+  "url": "https://patterns.electromage.com/pattern/L8gw7T2xnNrELb3m5",
+  "audio": false,
+  "sha256": "f62c6631286849005841582e81292eb82680c51de8652e6c64a0ef7fb159a581",
+  "license": "Pixelblaze JS"
+ },
+ {
+  "title": "2D canvas example",
+  "repo": "Pixelblaze",
+  "path": "xhGuirrqE6LBLaD5o",
+  "url": "https://patterns.electromage.com/pattern/xhGuirrqE6LBLaD5o",
+  "audio": false,
+  "sha256": "e8de5e1c08a20fcd44d7a33c2f473ec12e72b0fb7e8287b156e8ee051d629ae8",
+  "license": "Pixelblaze JS",
+  "helpers": true
+ }
+]

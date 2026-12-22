@@ -1,0 +1,80 @@
+use std::{cell::RefCell, collections::HashMap, sync::OnceLock};
+type Pack = HashMap<&'static str, &'static str>;
+fn packs() -> &'static HashMap<&'static str, Pack> {
+    static DATA: OnceLock<HashMap<&str, Pack>> = OnceLock::new();
+    DATA.get_or_init(||{
+ let mut lines=include_str!("../../../../assets/locales/translations.txt").lines();
+ let keys:Vec<_>=lines.next().unwrap().split('|').skip(1).collect();
+ let mut all=HashMap::new();
+ for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
+ for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
+ all.get_mut("en").unwrap().extend([
+ ("Pixelblaze · API non prise en charge","Pixelblaze · Unsupported runtime"),("Adaptation non disponible","No local adaptation"),("Non compatible","Unsupported"),("Capture d’écran SignalRGB requise","Requires SignalRGB screen capture"),("Module externe manquant : /src/main.ts","Missing external module: /src/main.ts"),("API SignalRGB Vision requise","Requires SignalRGB Vision API"),("Télémétrie iRacing requise","Requires iRacing telemetry"),
+ ("Entrées / Jeux","Inputs / Games"),("Port indisponible","Port unavailable"),("■ Fixe","■ Solid"),("♫ Lightscript audio","♫ Audio Lightscript"),("◈ Lightscript visuel","◈ Visual Lightscript"),
+ ("En attente de l’ESP","Waiting for ESP"),("Échec de l’installation ou du rendu","Install or render failed"),("Dégradé non pris en charge","Unsupported gradient"),("Téléchargement impossible","Download failed"),("Délai de rendu dépassé","Render timed out"),("Révision modifiée sur GitHub","Source revision changed"),("Moteur d’installation indisponible","Installer unavailable"),
+ ("Couleur","Color"),("Couleur fixe","Solid color"),("Priorité : jeu actif, puis WLED UDP, puis effet sélectionné.","Priority: active game, then WLED UDP, then the selected effect."),("Pont USB déconnecté","USB bridge disconnected"),("Clique sur l’étoile d’un effet pour l’ajouter aux favoris.","Click the star on an effect to add it to your favorites."),
+ ("Glisse une touche pour déplacer son point lumineux. Ctrl + clic pour grouper les touches.","Drag a key to move its light. Ctrl + click to group keys."),
+ ("Grille de 5 px","5 px grid"),("Aligner en ligne","Align row"),("Aligner en colonne","Align column"),("Les positions sont enregistrées automatiquement.","Positions are saved automatically."),
+ ("Un jeu prend la priorité sur l’effet du bureau jusqu’à sa fermeture.","Games take priority over the desktop effect until they close."),
+ ("En direct","Live"),("En attente","Waiting"),("Éclairage du bureau","Desktop lighting"),("Effets Rust","Rust effects"),("Blanc fixe","Solid white"),
+ ("Entrée DRGB : 127.0.0.1:21324 · 87 LED. Sans signal, reprise de l’effet sélectionné.","DRGB input: 127.0.0.1:21324 · 87 LEDs. Falls back to the selected effect."),
+ ("Lightscripts lance le moteur HTML et l’audio uniquement à la demande.","Lightscripts starts the HTML renderer and audio only when needed."),
+ ("Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir.","Closing this window keeps lighting active. Double-click the tray icon to return."),
+ ("Quitter RGB Nexus","Quit RGB Nexus"),("Échec de sauvegarde","Save failed"),("En attente de l’ESP","Waiting for ESP"),("Bureau   /   Blanc fixe","Desktop   /   Solid white"),("Bureau   /   Pause","Desktop   /   Paused"),
+ ("Connexion au pont…","Connecting to bridge…"),("Ouvrir RGB Nexus","Open RGB Nexus"),("Effet suivant","Next effect"),
+ ("Rechercher un effet ou un dépôt","Search effects or repositories"),("Sans audio","No audio"),("Sélectionné","Selected"),("Test en cours…","Testing…"),("Réessayer","Retry"),
+ ("Désinstaller","Uninstall"),("Sans paramètres","No parameters"),("Vérification et test hors ligne en cours…","Verifying and testing offline…"),("Installer vérifie le fichier et teste son rendu avant l’installation.","Install verifies the file and tests rendering before installation."),
+ ("Recherche par nom ou code","Search by name or code"),("Aucun résultat","No results"),("Aucun résultat. Essaie un autre nom ou change de filtre.","No results. Try a different name or filter."),
+ ("Changer","Change"),("Périphérique","Device"),("Trames envoyées","Frames sent"),("Erreurs USB","USB errors"),("Source active","Active source"),("Touches sélectionnées","Selected keys"),("Interface partielle","Partial interface"),("Anglais par défaut","English fallback"),("Interface complète","Full interface"),
+ ("Aucune LED allumée lors du test","No LEDs lit during test"),("Capteurs SignalRGB indisponibles","SignalRGB sensors unavailable"),("API SignalRGB indisponible","SignalRGB API unavailable"),("licence non précisée","unspecified license"),
+ ("résultats","results"),("dépôts GitHub","GitHub repositories"),("installés","installed"),("Éch","Esc"),("Maj","Shift"),("Verr","Caps"),("Espace","Space"),("Entrée","Enter"),("Retour","Backspace"),("Sup","Del"),("Début","Home"),("Fin","End"),("Imp","Prt"),("Déf","Scr"),
+ ("Lightscripts en attente   ·   effet de secours","Waiting for Lightscripts   ·   fallback"),("WLED en attente   ·   effet de secours","Waiting for WLED   ·   fallback")
+ ]);
+ all
+})
+}
+fn base(id: &str) -> &str {
+    match id {
+        "zh-TW" | "zh-HK" | "zh-MO" | "zh-Hant" => "zh-Hant",
+        _ => id.split('-').next().unwrap_or(id),
+    }
+}
+pub fn has_pack(id: &str) -> bool {
+    base(id) == "fr" || packs().contains_key(base(id))
+}
+pub fn coverage(id: &str) -> &'static str {
+    match base(id) {
+        "fr" | "en" => tr("Interface complète"),
+        _ if has_pack(id) => tr("Interface partielle"),
+        _ => tr("Anglais par défaut"),
+    }
+}
+thread_local! {static ACTIVE:RefCell<String>=RefCell::new("fr".into());}
+pub fn use_language(id: &str) {
+    ACTIVE.with(|a| *a.borrow_mut() = base(id).into());
+}
+pub fn tr(s: &str) -> &str {
+    ACTIVE.with(|a| {
+        let id = a.borrow();
+        if id.as_str() == "fr" {
+            return s;
+        }
+        let p = packs();
+        p.get(id.as_str())
+            .and_then(|d| d.get(s))
+            .or_else(|| p["en"].get(s))
+            .copied()
+            .unwrap_or(s)
+    })
+}
+#[test]
+fn check_packs() {
+    for pack in packs().values() {
+        assert!(pack.len() >= 24);
+    }
+    use_language("de-DE");
+    assert_eq!(tr("Sortie"), "Ausgabe");
+    use_language("aaa");
+    assert_eq!(tr("Sortie"), "Output");
+    use_language("fr");
+}

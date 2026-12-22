@@ -1,0 +1,1805 @@
+{
+  "effects": [
+    {
+      "title": "Aurore sonore",
+      "audio": true,
+      "sha256": "4a90d14e2c756bf0c31c0cdd70caa1648431030fa87001661a699f0e2bf5de3c",
+      "repo": "RGB Hub",
+      "url": "",
+      "path": "AudioSpectrum.html",
+      "license": "NOASSERTION",
+      "local": "AudioSpectrum.html"
+    },
+    {
+      "title": "Dual Fade Contrário",
+      "audio": false,
+      "sha256": "35163b7c3d9a60b8afbbaa050af17fbcf8820af865ece102d7c715a06ae82e77",
+      "repo": "L30k/signalrgb-dual-fade",
+      "path": "effects/DualFadeContrario.html",
+      "url": "https://github.com/L30k/signalrgb-dual-fade/blob/88f12fbbff78a30d15558ddf3c1649ccc1b8c875/effects/DualFadeContrario.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Dual Fade Counterflow",
+      "audio": false,
+      "sha256": "9799bd80399169e0b8724f8dcbbcbf778685fd85a893a23f856924cdad10ef9e",
+      "repo": "L30k/signalrgb-dual-fade",
+      "path": "effects/DualFadeCounterflow.html",
+      "url": "https://github.com/L30k/signalrgb-dual-fade/blob/88f12fbbff78a30d15558ddf3c1649ccc1b8c875/effects/DualFadeCounterflow.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Dual Sweep",
+      "audio": false,
+      "sha256": "a7be698236434e4fafa179081f0eeff85c2545d4eac430276948b6045f917e6d",
+      "repo": "YoSteveGitHub/dual-sweep",
+      "path": "Dual Sweep.html",
+      "url": "https://github.com/YoSteveGitHub/dual-sweep/blob/eeef177487438e129afc62c6f1982c361efb3bd9/Dual%20Sweep.html",
+      "license": "Apache-2.0"
+    },
+    {
+      "title": "Gradient Rotating Ball",
+      "audio": false,
+      "sha256": "205ce8e411f824d15175d775d627abf007ab85a3ca7b9625712ba568df1badbb",
+      "repo": "stronk-dev/SignalRGB_Effects",
+      "path": "gradientBall.html",
+      "url": "https://github.com/stronk-dev/SignalRGB_Effects/blob/03ffcfbd283cb3bb71452991af82722413ca6863/gradientBall.html",
+      "license": "Unlicense"
+    },
+    {
+      "title": "Gradient Rotating Line",
+      "audio": false,
+      "sha256": "ea1e27dba6e264c490c334c21aedfbd236bd64363935737dad89a0988d1ec2b1",
+      "repo": "Raruu/SignalRGB_LightScripts",
+      "path": "GradientLine.html",
+      "url": "https://github.com/Raruu/SignalRGB_LightScripts/blob/3fe160c96a7ac1075eabf02d92c4522e656086a5/GradientLine.html",
+      "license": "Unlicense"
+    },
+    {
+      "title": "Gradient Rotating Line",
+      "audio": false,
+      "sha256": "90cc027c64b390e593c538ce0c4445f6709d75d3146f8f253b155f076f599302",
+      "repo": "stronk-dev/SignalRGB_Effects",
+      "path": "gradientLine.html",
+      "url": "https://github.com/stronk-dev/SignalRGB_Effects/blob/03ffcfbd283cb3bb71452991af82722413ca6863/gradientLine.html",
+      "license": "Unlicense"
+    },
+    {
+      "title": "Keyboard Visualizer Port",
+      "audio": true,
+      "sha256": "28135c72dd03f4f5f943a8bd9ed04b0a7195460aa362da80e23962b542438292",
+      "repo": "kolbenhans/signalrgb-effects-customAudioVisualizer",
+      "path": "CustomAudioBars.html",
+      "url": "https://github.com/kolbenhans/signalrgb-effects-customAudioVisualizer/blob/8149bf3ec23bc161f244d317588578851c714b76/CustomAudioBars.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Orb",
+      "audio": false,
+      "sha256": "82e9f9034a8de88a77e03cfd8c91b0e3fc54ff5cda4b54cde53cae95af556bd5",
+      "repo": "Raruu/SignalRGB_LightScripts",
+      "path": "Orb.html",
+      "url": "https://github.com/Raruu/SignalRGB_LightScripts/blob/3fe160c96a7ac1075eabf02d92c4522e656086a5/Orb.html",
+      "license": "Unlicense"
+    },
+    {
+      "title": "Psy Ambient Drift",
+      "audio": true,
+      "sha256": "4a67f8690509b1bc7af4fe0039c0c46f4a8ddd057f9cc21ff949c2c4f51e7667",
+      "repo": "akostkasmith/signalrgb-effects",
+      "path": "effects/PsyAmbientDrift.html",
+      "url": "https://github.com/akostkasmith/signalrgb-effects/blob/48db4101b6ca214fd3eee7bbf353b056feae79be/effects/PsyAmbientDrift.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Aetheria Ambient Studio",
+      "audio": false,
+      "sha256": "99ebc0a744f9b21566bf305f6da6bc497700b3ef99e78d327da2a5d0aedd7436",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Aetheria Ambient Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Aetheria%20Ambient%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Aetheria%20Ambient%20Studio.html"
+      ]
+    },
+    {
+      "title": "Ambient",
+      "audio": false,
+      "sha256": "fefe37ca98eb813f7411e62e800dc95b63562bdb4cddc15c098353ec3a0ca9b0",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Ambient.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Ambient.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio - Cercle",
+      "audio": true,
+      "sha256": "479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "AUDIO/AudioCercle.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/AUDIO/AudioCercle.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Audio - Shockwave",
+      "audio": true,
+      "sha256": "92c5b8c9709286a6826fa84c76b026483760e5d330dd4587be4dd7a36c78cd19",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "AUDIO/AudioShockwave.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/AUDIO/AudioShockwave.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Audio - Spectre",
+      "audio": true,
+      "sha256": "b20e548fb08019522dbead4898d90aa71820ceb2597c977dba0a6409b3b21212",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "AUDIO/AudioSpectre.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/AUDIO/AudioSpectre.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Audio Bars",
+      "audio": true,
+      "sha256": "4d3ae7ba6c7fb4530a2a1b9099d2d279767033444b1d53ad0ba33a25f4fd1817",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/audio-bars.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/audio-bars.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio Bubbles",
+      "audio": true,
+      "sha256": "6104829ad77657c9a80a48e7e6735b2eaff755b8b5c716d91983c5ecf806a3f8",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioBubbles.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioBubbles.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio Eclipse",
+      "audio": true,
+      "sha256": "6eeceae657195672890cc68be83c9cf5d7f9ca4209183ae7294b7303f591362e",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/audio_eclipse.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/audio_eclipse.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio Pack",
+      "audio": true,
+      "sha256": "d2fd1f38e0e8f61eace22f96a90f93fc97b19c61cd846adb618a867e479c7f70",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "AudioPack.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/AudioPack.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Audio Party",
+      "audio": true,
+      "sha256": "baa7eae21d1cec6f61e1a2b722a9a434b04099a55088ee76b354a3769d85f225",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioParty.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioParty.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio Pulse",
+      "audio": true,
+      "sha256": "412a2ef964c3ffa00f7d9ed4a2098e99499c308187673a431598fa6d70f6f1d3",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Audio_Pulse.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Audio_Pulse.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Audio Sine",
+      "audio": true,
+      "sha256": "1c882da5b02ab29eaa5e8e0599d780c814c15e49f1d828067a3b1746e4d0b025",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioSine.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioSine.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Audio Spectrum",
+      "audio": true,
+      "sha256": "684458b3029efd231525a4abce5d04b5e27f8c2f13944f114094563b4310a44a",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Audio_Spectrum.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Audio_Spectrum.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Audio Star",
+      "audio": true,
+      "sha256": "eefbf7887ae7877f3f635cc45218544a3d79e368fcf0ba42d2ba75c0594e17c7",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioStar.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioStar.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Aurora",
+      "audio": false,
+      "sha256": "500b8c101b0122e5cefe02bdfd9fdb40a2cf402c8760c8214c4031d3333ada48",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/aurora.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/aurora.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Better SignalRGB Screen Capture",
+      "audio": true,
+      "sha256": "7f136bb0acea15dcde874cb755571d0093f34455c7b9a07ffa4ebcd21de277fb",
+      "repo": "Fefedu973/Better-SignalRGB-Screen-Capture",
+      "path": "Better-SignalRGB-Screen-Capture-Effect.html",
+      "url": "https://github.com/Fefedu973/Better-SignalRGB-Screen-Capture/blob/main/Better-SignalRGB-Screen-Capture-Effect.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Bombing Run",
+      "audio": false,
+      "sha256": "29bead209a203176ee45467131604b47988e2c60031c62f3ea98bbeecc8dc984",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/BombingRun.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/BombingRun.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Breathing",
+      "audio": false,
+      "sha256": "b09688e8287f109f6462458f17cf37b8a915b2485b871fb35f0d6775b1b2ec05",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Breathing.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Breathing.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Breathing",
+      "audio": false,
+      "sha256": "40895d2c09a85031480a0e60dd6b2f137c427bfb979669ba33bfcb41c29a53b7",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/breathing.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/breathing.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Butterchurn SRGB",
+      "audio": false,
+      "sha256": "d28aefcb9addc7655952b370696f3d957291380193758b2117b1deb0e7915a5b",
+      "repo": "ferretwithaberet/butterchurn-srgb",
+      "path": "butterchurn-srgb.html",
+      "url": "https://github.com/ferretwithaberet/butterchurn-srgb/blob/c5ebf6ae765f2b126fdb28db9cd2e02c3169a659/butterchurn-srgb.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Camo Fade",
+      "audio": false,
+      "sha256": "12f91548c16e1f8d777e135fcc1d8eaae224a2ed31b09e10a41506e47b74dc25",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/CamoFade.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/CamoFade.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Carte de chaleur",
+      "audio": false,
+      "sha256": "1e91842b476fd3a8cc530ec76308a9cfadf8e599b41697de0ab8544c2a17fa14",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/CarteDeChaleur.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/CarteDeChaleur.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Celestial Orrery (Audio Visualizer)",
+      "audio": true,
+      "sha256": "4bbbb6e34ead03349c81ed6b6bfd47c567091a86875492bfe1c0bfea9a06c98b",
+      "repo": "pydn/signalrgb-effects",
+      "path": "OrreryAudio.html",
+      "url": "https://github.com/pydn/signalrgb-effects/blob/e3a91a3ee22319f27cef2b392048d8fd70b2fbe8/OrreryAudio.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Chase",
+      "audio": false,
+      "sha256": "a45a92ed01873a396019903e0e5ef3e5c9b28419ea4a6aaeef165a84e9a30ac1",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Chase/Chase.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Chase/Chase.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Clock",
+      "audio": false,
+      "sha256": "c10ef7605f5d51da6611e7eb3b72442b509a50b76b138a128c0862d2b9f0b386",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "faces/clock.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/faces/clock.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Color Fill Cycle",
+      "audio": false,
+      "sha256": "dca65a479b668161b76fcabd1f2c60ba3eaf795e1458a3cea9c34b3dcb524330",
+      "repo": "bruno-b-martins/signal_rgb_color_fill_cycle_effect",
+      "path": "color_fill_cycle.html",
+      "url": "https://github.com/bruno-b-martins/signal_rgb_color_fill_cycle_effect/blob/e4b49cf4cb702378ee33534e158566e8874d4212/color_fill_cycle.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Color Spiral",
+      "audio": false,
+      "sha256": "81ba44816b2b1e741f091fa096b5c986ae59da8b3b4d7a65ef926e3054e4ff7c",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Color_Spiral.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Color_Spiral.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Complementary Colors",
+      "audio": false,
+      "sha256": "f380e64095ceaf225db126e2bc1ec86c40179ec9b3f0389f5bcaa20c80018f9c",
+      "repo": "fu-raz/signalrgb-effect-satisfactory",
+      "path": "complementary_colors.html",
+      "url": "https://github.com/fu-raz/signalrgb-effect-satisfactory/blob/master/complementary_colors.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Concert Lasers",
+      "audio": true,
+      "sha256": "4ca051f80502a90f7c843e12dc85bba472e6455f771c22c6551ffc6638b32410",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/concertLasers.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/concertLasers.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Conic Spin",
+      "audio": false,
+      "sha256": "2b0f01243f42efc060fbcf249c49d583bf96a7b36d01a5e71f2ad90080779078",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/conic-spin.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/conic-spin.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Console Wars",
+      "audio": false,
+      "sha256": "19c69c74346cadfaa556e02f5935b99681a3783beba75c9140493511c37054ec",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Console Wars/ConsolesWars.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Console%20Wars/ConsolesWars.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Coordinate probe",
+      "audio": false,
+      "sha256": "18d21acbf77f5153f2841a0dc6773bb965ae6ef6e99d8bb08f7c26d2545d52b3",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "tools/device-probe/coords.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/tools/device-probe/coords.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Corsair LCD Style",
+      "audio": false,
+      "sha256": "f6f168aff53552b180e77ee262de26dc95000e943a7ee7f9fa4d4fd0736db739",
+      "repo": "fernandog555/lcd-style-project",
+      "path": "Corsair LCD Style.html",
+      "url": "https://github.com/fernandog555/lcd-style-project/blob/2d46642fa91bd4ed45245d88585d75ac49097886/Corsair%20LCD%20Style.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Cosmic Studio",
+      "audio": true,
+      "sha256": "71b3fed544d1fdf3465cab546b37e079ad275e94bc4faf1fddae40a301388066",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Cosmic Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Cosmic%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Cosmic%20Studio.html"
+      ]
+    },
+    {
+      "title": "Custom Color Cycle",
+      "audio": false,
+      "sha256": "b745446be6ac5d34b8babf13ae43b41a48e4dba62fe041051a07208e2dafb99c",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Custom Color Cycle/CustomColorCycle.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Custom%20Color%20Cycle/CustomColorCycle.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Custom Gradient",
+      "audio": false,
+      "sha256": "4b94bf620b9e7537b798c672d9196acd8214bca5c349e1e7817f67d13b585151",
+      "repo": "unlegitGurke/SignalRGB",
+      "path": "effect.html",
+      "url": "https://github.com/unlegitGurke/SignalRGB/blob/09fee802f74c78e9b8b2c8ad9287d28df1a96d78/effect.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "DNA",
+      "audio": false,
+      "sha256": "2be9633602a8cb36ee7f02fa4ed6a2e4b372fd27d34cd1025ee1c46030743736",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/DNA/DNA.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/DNA/DNA.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Encre",
+      "audio": false,
+      "sha256": "5b7499cfdf2fd8e62e5cc163db76e57354cfe553247761b6c30e7162eb1ad839",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/Encre.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/Encre.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Etincelles",
+      "audio": false,
+      "sha256": "ec49ba1c6d2058dddb31104c9c919e12272bb6dda25ab572edb09be3db573b87",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/Etincelles.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/Etincelles.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Explosion",
+      "audio": false,
+      "sha256": "b8dc8058c37eca95cb62667fd482b4607d5cbd9cf525c3ff878d136ace8c9225",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Explosion/Explosion.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Explosion/Explosion.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Fire",
+      "audio": false,
+      "sha256": "63af365d23dc61760efedc598ecd3462af4e309c7ebb4e6bd22b9bf099ab9629",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Fire.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Fire.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Fire",
+      "audio": false,
+      "sha256": "9909818ae26278a14a73e1ed676a2018233f6d3c8ca233eda5d8a6802d914fd6",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/fire.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/fire.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Fireflies",
+      "audio": false,
+      "sha256": "f34482bd5903e6b55ed4623f7ecfb1914857099343d66364ec88f6629cd9ea23",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Fireflies.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Fireflies.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Flags of our Users",
+      "audio": false,
+      "sha256": "2e62bed24ab5091cf294759fa4968f780b723ec359930b289467f1d7db1ec571",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/Flags.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/Flags.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Flags of the World",
+      "audio": true,
+      "sha256": "cf90a7b5afe1653d519bf99e22f0cba8058f5fde074ff59aa9c05fef1b660ee1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/PRFlag.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/PRFlag.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Floating Bubbles",
+      "audio": false,
+      "sha256": "e2f8fddbabdc877bc3f97a2ad6521ea781b2f6ce73010edcf69ef02edf4eebb8",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Floating Bubbles/FloatingBubbles.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Floating%20Bubbles/FloatingBubbles.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Foudre",
+      "audio": false,
+      "sha256": "56f26edb87b0a5fd7c18fef2723a97b0a9bb382b2c4647e84770e25a82d21b15",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/Foudre.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/Foudre.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Fractal Explorer",
+      "audio": true,
+      "sha256": "423603e30cf7ed18bd7a605f7a486eaa6597440ef19d809c397f79939f18c9d2",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/fractal_explorer.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/fractal_explorer.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Gamer Advantage",
+      "audio": false,
+      "sha256": "f8dc5ae722c511fc7534dc0d635df397814dcadb995a8e424d03145f1dc840df",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/GamerAdvantage.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/GamerAdvantage.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Gamer Dominance",
+      "audio": false,
+      "sha256": "657c23787fe8ffe275c450818c93ceed0172fe1bf03fc97bdba38fe6fa40328c",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "customeffects/GamerDominance.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/customeffects/GamerDominance.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Good Night!",
+      "audio": false,
+      "sha256": "af3f18766fc4420e451e44fd293eb77d2af541086755182633f609c492d4a039",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/GoodNight.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/GoodNight.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Gradient",
+      "audio": false,
+      "sha256": "4b40f9454d3317949942f0cfda85e43982e5953f6cbc221144111fc3d66e14f3",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Gradient.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Gradient.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Gradient Pinwheel",
+      "audio": false,
+      "sha256": "b0f4d9916570665c0cba21d824cc5be0e0f286cddef964437e4555f1e8eddf4b",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Gradient Pinwheel/GradientPinwheel.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Gradient%20Pinwheel/GradientPinwheel.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Gradient Rotating Line for Coolermaster Halo",
+      "audio": false,
+      "sha256": "7af8816e8c7b34e728c195e5c95246f8a21916f05049a8e0652ce93c360a447f",
+      "repo": "PREDAT0R-X/SignalRGB",
+      "path": "GradientLine_CoolermasterHalo.html",
+      "url": "https://github.com/PREDAT0R-X/SignalRGB/blob/a46b331dadb118fdb91d399f889f6aecaceb5529/GradientLine_CoolermasterHalo.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Gradient Visualizer",
+      "audio": true,
+      "sha256": "0dea2ee29441c3678792594e8c9ad4985fbc43466d8890258654a69ab2b72582",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Gradient Visualizer/GradientVisualizer.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Gradient%20Visualizer/GradientVisualizer.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Hardware Monitor",
+      "audio": false,
+      "sha256": "2874c3d9578aeb1136c152277012cffbc0679cfceba9ce97e33e1756e23185ed",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Hardware_Monitor.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Hardware_Monitor.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Infinity Spiral",
+      "audio": true,
+      "sha256": "9b8691fdd91dd92ccac7bf6a825198aee6bfbb9911a771934d7ead615a87350c",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/infinity_spiral.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/infinity_spiral.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Ink Drop",
+      "audio": false,
+      "sha256": "40f6bc09c87475edd8392d6e0d1fa4e56d57f65056484360ec7a2720ca5ce696",
+      "repo": "iAmChumby/canvas-rgb",
+      "path": "crates/canvas-daemon/stock-effects/ink-drop.html",
+      "url": "https://github.com/iAmChumby/canvas-rgb/blob/main/crates/canvas-daemon/stock-effects/ink-drop.html",
+      "license": "Apache-2.0"
+    },
+    {
+      "title": "iRacing Shift Lights",
+      "audio": false,
+      "sha256": "5ad36d1d4b74238edafc8a2dde14705a01c0950dbf4ac1c0687a9aaee1ae71ce",
+      "repo": "UniqueMax2005/iracing-shift-rgb",
+      "path": "signalrgb-effect/iRacing Shift Lights.html",
+      "url": "https://github.com/UniqueMax2005/iracing-shift-rgb/blob/40dee732d831eda086751de157f559dd39c16839/signalrgb-effect/iRacing%20Shift%20Lights.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Key Pack",
+      "audio": false,
+      "sha256": "40339ab7c0a8220ab01b0cf9a21cdf7db69f02afd09700de406c3e27ebeb1bb3",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KeyPack.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KeyPack.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Kinetic Studio",
+      "audio": true,
+      "sha256": "70a7c11ea6d4588b62b045d501eb166da4af1742d4047e0eb8f1a31941b82cf5",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Kinetic Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Kinetic%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Kinetic%20Studio.html"
+      ]
+    },
+    {
+      "title": "Kometen",
+      "audio": false,
+      "sha256": "7245f689f920ae486fe6cd8be99824d51c9e9df75c4c589dd756f8ce7aeb64df",
+      "repo": "AleB-Roni/AleRGB",
+      "path": "assets/effects/komet.html",
+      "url": "https://github.com/AleB-Roni/AleRGB/blob/c90b1554d24822bb8e2a7e37cd9cba08be32d2aa/assets/effects/komet.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Laser Shapes",
+      "audio": true,
+      "sha256": "d2e2bf1e31daedbf9a0d3f6036d20a7999abe9e455efceb7e395346c74eb9da9",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/laserShapes.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/laserShapes.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Lavalampe",
+      "audio": false,
+      "sha256": "e2bb5897318647aba4d680a2749f4c392fada34e9b176fea8f166522ad0a837e",
+      "repo": "AleB-Roni/AleRGB",
+      "path": "assets/effects/lavalampe.html",
+      "url": "https://github.com/AleB-Roni/AleRGB/blob/c90b1554d24822bb8e2a7e37cd9cba08be32d2aa/assets/effects/lavalampe.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Liquid Studio",
+      "audio": true,
+      "sha256": "00fa7fa69a8279e14423d74b83d12aad6f9d15674c471dae6932d047582ffcc7",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Liquid Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Liquid%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Liquid%20Studio.html"
+      ]
+    },
+    {
+      "title": "Lollipop",
+      "audio": false,
+      "sha256": "ec0904aab363058d0d0bfbc2c7e381f0108f59b4ebc996fc9a43ca7ba3d06622",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Lollipop/Lollipop.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Lollipop/Lollipop.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Lollipop Rainbow",
+      "audio": false,
+      "sha256": "260884ff85b703ddd853df7f6cd70f9d614aea2a54edc4bfa6f104693ce3e9d6",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Lollipop Rainbow/LollipopRainbow.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Lollipop%20Rainbow/LollipopRainbow.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Marquee Text",
+      "audio": false,
+      "sha256": "9fe99546f16c04c05f5a4cd1b3aeed1910d7dbb48bfe47479bbda3f818736420",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/marquee-text.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/marquee-text.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Multizone",
+      "audio": false,
+      "sha256": "2ce3d7280904a514919b8cd7f8d9897059439d718611c56bcd24b2f25c5751bc",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/Multizone.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/Multizone.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Music Studio",
+      "audio": true,
+      "sha256": "d436936cf58287acc40c296f55ed0fe74bb53197706ea601d287c061119327e1",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Music Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Music%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Music%20Studio.html"
+      ]
+    },
+    {
+      "title": "Nature Studio",
+      "audio": true,
+      "sha256": "190e5eb4c2ae9dfb92a6b86cb93d61bd43d29483625f7d80f016cd42b54e3db4",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Nature Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Nature%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Nature%20Studio.html"
+      ]
+    },
+    {
+      "title": "Neon-Tunnel",
+      "audio": true,
+      "sha256": "dbeb074e34d523b057998e9535d7508da59a9452c56e6289eb3b5d640dd1b476",
+      "repo": "AleB-Roni/AleRGB",
+      "path": "assets/effects/neon-tunnel.html",
+      "url": "https://github.com/AleB-Roni/AleRGB/blob/c90b1554d24822bb8e2a7e37cd9cba08be32d2aa/assets/effects/neon-tunnel.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "NeonHex",
+      "audio": true,
+      "sha256": "8bd0a5c3758577326174460e5e4812dd0bef7c8918373eb554331627bd37aa5e",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/NeonHex.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/NeonHex.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Nexus Spectrum",
+      "audio": true,
+      "sha256": "7b9824ff7ee67fb03fd1460ab9c9215d72a968901277890bc6cc675d9d645663",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Nexus Spectrum.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Nexus%20Spectrum.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Nexus%20Spectrum.html"
+      ]
+    },
+    {
+      "title": "NZXT Triple Gauge",
+      "audio": false,
+      "sha256": "e7366ff578800911790eea84eeef6cc0389f6a67990f2fe0a0bcda4d6a2020af",
+      "repo": "JoshUEL2/SignalRGB-NZXT-Triple-Gauge-Fix",
+      "path": "NZXT Triple Gauge.html",
+      "url": "https://github.com/JoshUEL2/SignalRGB-NZXT-Triple-Gauge-Fix/blob/a9f26cf17c594c5b119e87be745c6831c12c408f/NZXT%20Triple%20Gauge.html",
+      "license": "MIT"
+    },
+    {
+      "title": "OmniSpectrum Pro",
+      "audio": true,
+      "sha256": "78a2c97f59461b995f3326854ab8286065d4297c7503e9b551fa2ee836d9900f",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "OmniSpectrum Pro.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/OmniSpectrum%20Pro.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "OmniSpectrum Pro v1.0",
+      "audio": true,
+      "sha256": "f60a99fdecc9c22c47504fbfb70fb2adae35467d21458ffb6be733ed7e37379a",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "OmniSpectrum Pro v1.0.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/OmniSpectrum%20Pro%20v1.0.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/releases/v1.0/OmniSpectrum%20Pro%20v1.0.html"
+      ]
+    },
+    {
+      "title": "Orbital",
+      "audio": false,
+      "sha256": "6a9716b091c1e36ec592ce2e4a7a1b2f3cfeea094702cb292e146d8ecfb17e35",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Orbital/Orbital.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Orbital/Orbital.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "ORGB: Audio Sync",
+      "audio": true,
+      "sha256": "9bab860ac730b72d53b01dd8eb60212bc24e873fb9d5713319d7224f8fd035d7",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioSync.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioSync.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Audio Visualizer",
+      "audio": true,
+      "sha256": "7eda0b7f177594e7f0885dc09b24a24d124c62dff7fc484976db80d38261287c",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioVisualizer.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioVisualizer.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Audio VU Meter",
+      "audio": true,
+      "sha256": "5e0b7582a1e3988ce389f69741f64f74a1ebfbfb161923feaf22f1fc900d5fc1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/AudioVUMeter.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/AudioVUMeter.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Bloom",
+      "audio": false,
+      "sha256": "ed3aeab2dc7f29690bfebe0fcf1f313d49cd44ed676159d0d7b84d306ff092d7",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Bloom.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Bloom.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Bouncing Ball",
+      "audio": false,
+      "sha256": "ab182a1038c38880cdf3a0e83df5d0c54034bb48282aed56c42cd579b5749f81",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/BouncingBall.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/BouncingBall.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Breathing",
+      "audio": false,
+      "sha256": "cc15f6e2e1039083349d54d5e917c33469dadc382ed83c81bdb5c222cecb5216",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Breathing.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Breathing.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Breathing Circle",
+      "audio": false,
+      "sha256": "2aa7cd8f52b1c1e965c94b8c58ceb8f07db5cd0d030395639947f33239e93587",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/BreathingCircle.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/BreathingCircle.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Bubble Collision",
+      "audio": false,
+      "sha256": "8cf3e1cac3094e85beb916cd8bf2f389f327d6cc1c7af90d8012e246040d050c",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/BubbleCollision.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/BubbleCollision.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Bubbles",
+      "audio": false,
+      "sha256": "48f9c0134d2d86b4ea42e7d9aa8a991a658948bb9309af7e78f1d368f5cb985b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Bubbles.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Bubbles.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Clock",
+      "audio": false,
+      "sha256": "b5c272198c4c688392fff716a96f1cb66edf2a7778752c7aed8326e5f635dadf",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Clock.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Clock.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Color Wheel",
+      "audio": false,
+      "sha256": "5f7cf3d67fc41580e964de818cc76b6b9f2143fff1b151ee8af3bd42a5d44cc1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/ColorWheel.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/ColorWheel.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Comet",
+      "audio": false,
+      "sha256": "e8c8d16e5b8c83c18f16d0f588416db1c1094285fe3da6c2447f0c179ebaed80",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Comet.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Comet.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Crossing Beams",
+      "audio": false,
+      "sha256": "367d7fe9a751db2ac5dbe553d55481e3213ee6c3a1f5412593629fea633f3470",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/CrossingBeams.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/CrossingBeams.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Custom Blink",
+      "audio": false,
+      "sha256": "783ec13f7cc3418ce2335c94844f41fe73caf8bfde4f504165fb53c7d56cdfa8",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/CustomBlink.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/CustomBlink.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Custom Gradient Wave",
+      "audio": false,
+      "sha256": "1ecf8bb206fb0b66562e9d930120b1037e1afc4c4d642f4e88273d6c1f20c420",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/CustomGradientWave.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/CustomGradientWave.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Custom Marquee",
+      "audio": false,
+      "sha256": "c99b258f2cbb07d95a7a398d005ee38074257c18d3d3c19d2fb009d308931e9f",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/CustomMarque.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/CustomMarque.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Double Rotating Rainbow",
+      "audio": false,
+      "sha256": "7aac100e3c0ccdec34e38d0137d4496cff18581eebdcce81d7d9d3a215173dd3",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/DoubleRotatingRainbow.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/DoubleRotatingRainbow.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Fill",
+      "audio": false,
+      "sha256": "4dfa86828c166aee3d81b1a574737e9ee3980bf9298937900ec72d6e56b36f1b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Fill.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Fill.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Fractal Motion",
+      "audio": false,
+      "sha256": "51b9d202642c898f98bcbc3494ad9d4e1bcd64ba00524c2ef960fcd8b7a39e32",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/FractalMotion.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/FractalMotion.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Gradient Wave",
+      "audio": false,
+      "sha256": "46f25b2baf99e634cacd541fe5bb18aebd0da1af270550650a139137e3f6219b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/GradientWave.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/GradientWave.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Hypnotoad",
+      "audio": false,
+      "sha256": "a16bd610f5ac2b0211a656ef3bacb86e3bff2fe415fb7f7067c9a78c4c6db2a2",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Hypnotoad.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Hypnotoad.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Lightning",
+      "audio": false,
+      "sha256": "63fcb947f96c6301b83532b38acc6c3e72dc6d29c2fe4b39a024413552bfbc86",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Lightning.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Lightning.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Marquee",
+      "audio": false,
+      "sha256": "4aa8581aa3e1416e49083c8fa35b34cb825c756510ffcf4c750207a92ab81fd1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Marquee.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Marquee.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Mask",
+      "audio": false,
+      "sha256": "1f9810b0add2b6a6f953fe1a65154622deeb418ed37d3c25cb99d788620e8290",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Mask.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Mask.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Mosaic",
+      "audio": false,
+      "sha256": "32ae7786f3a4ba9dec00ff1070f9d0c704b877d24b5306be3d0591d83a4814f1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Mosaic.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Mosaic.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Mosaic",
+      "audio": false,
+      "sha256": "221684f31ab17386858999e2d9f088133cfd2f6e0fe3fcd948abbed1e8bab839",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/MotionMosaic.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/MotionMosaic.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Motion Points",
+      "audio": false,
+      "sha256": "2eb1348da2fb359b5a085f7015ea30204296a14db82e8f74e4e5a296fdfc7d1f",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/MotionPoints.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/MotionPoints.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Moving Panes",
+      "audio": false,
+      "sha256": "2c0547282467b526c1bb37e04120c30f36d14691edc79ccc6803157a0ac9c4c8",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/MovingPanes.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/MovingPanes.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Noise Map",
+      "audio": false,
+      "sha256": "30b980465f46acec0e36869515d3acfb64127787c3a27ffda8dec43ecbad8123",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/NoiseMap.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/NoiseMap.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Policing",
+      "audio": false,
+      "sha256": "0866ea400dfc9c3a146a9a2b8781bb41ee2242b7cb791996b7163ab55fb06e65",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Policing.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Policing.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Radial Rainbow",
+      "audio": false,
+      "sha256": "42080fe0d037356e405696ba46546e87a2dbe33a3adbac5102a5a98498956e70",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RadialRainbow.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RadialRainbow.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Rain",
+      "audio": false,
+      "sha256": "7762133f66fc740588088db3ce2305602ac09223ad3f5f3e2fd749aee13ca687",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Rain.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Rain.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Rainbow Wave",
+      "audio": false,
+      "sha256": "9483a3f2a4f22ee391c2684c092b02c06d10c0febed7ce0984c0fc68446d03a6",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RainbowWave.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RainbowWave.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Random Marquee",
+      "audio": false,
+      "sha256": "feb0f6e9087d6a35e055ba6c8ecccc1fc59b93f7a75369640ea57c0b8da44d87",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RandomMarquee.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RandomMarquee.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Random Spin",
+      "audio": false,
+      "sha256": "a55878361b3c5acb993cd24995349e1b717f3e346913d48590b02ad72e09a7ec",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RandomSpin.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RandomSpin.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Rotating Beam",
+      "audio": false,
+      "sha256": "48be670e63bfb463cc67a072e2c9b8dd1d0d55e499d639fbce999dcc34f2c7ff",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RotatingBeam.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RotatingBeam.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Rotating Rainbow",
+      "audio": false,
+      "sha256": "5dff9976a0d99f8e902d0ba503f31b1b9c724bfabbcfe1b50ba5af1330cff78b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RotatingRainbow.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RotatingRainbow.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Sequence",
+      "audio": false,
+      "sha256": "4359c65fef91110727a36b1d681b6102fce51c4e5460eff593c86c7a3814e535",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Sequence.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Sequence.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Smooth Blink",
+      "audio": false,
+      "sha256": "1eaf0de0402084d278c90752fce39a9e2e9375d5c3bf240d6d0bc68d97d7f743",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/SmoothBlink.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/SmoothBlink.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Sparkle Fade",
+      "audio": false,
+      "sha256": "3f7c1e96b9ce573c2d5ae03602b39349cd6b3e27f13554378fc4f3ee192bb36d",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/SparkleFade.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/SparkleFade.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Spectrum Cycling",
+      "audio": false,
+      "sha256": "8e963b38b5efe81f7b0ef6a070135b3788e047e98ddf7304ea35a24c3b8ed7e7",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/SpectrumCycling.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/SpectrumCycling.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Spectrum Cycling",
+      "audio": false,
+      "sha256": "24aeac9ad373c0be4797d17c69c0bd2c3d5eaa9b66b0014127c8f43806e71863",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Spiral.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Spiral.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Stack",
+      "audio": false,
+      "sha256": "86d723b8f0f49be7f3e05ae6d221bcd9c3a43e9ec9fb494d676d9b7ed08b770e",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Stack.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Stack.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Starry Night",
+      "audio": false,
+      "sha256": "54d2cbdb92c387ae2d82c267cac06f874f8e45f7892e73be1e3396ea63f9a614",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/StarryNight.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/StarryNight.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Sunrise",
+      "audio": false,
+      "sha256": "10366cdcfa70fd2f7f3bb957668774060d4d07763622229933b2ed6f67fe351a",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Sunrise.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Sunrise.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Swap",
+      "audio": false,
+      "sha256": "9713d3e724541f4efc9cab201b08264b75f25968d0d68f83052883be3b418e0b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Swap.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Swap.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Swirl Circles Audio",
+      "audio": true,
+      "sha256": "5a2df030ef6536ab38c5b5f1fbdc6819864395854a1cc6784e8e0ee1644f9aa2",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/SwirlCirclesAudio.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/SwirlCirclesAudio.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Visor",
+      "audio": false,
+      "sha256": "b94cb26c958b86ffa3ca62b4c7c995ad1f7071235ce1a17e8a5965a53992d6ca",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Visor.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Visor.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: Wavy",
+      "audio": false,
+      "sha256": "4c102e2b89d7a56a7d31ee7573883e8c055545b9d4ba9afa74ea8f90c1f49e25",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/Wavy.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/Wavy.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "ORGB: ZigZag",
+      "audio": false,
+      "sha256": "4f7e9878dff71d06d4ad2147b34386a7b3866912573914938131246ab419b3bd",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/ZigZag.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/ZigZag.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Pac-Man",
+      "audio": false,
+      "sha256": "f55ae64942eb660d1f258d1088a677faf1be875647dd7804b12c874205fa0636",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Pac-Man/Pac-Man.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Pac-Man/Pac-Man.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Palette Knife",
+      "audio": false,
+      "sha256": "5d8173f3a139ca14b2fb15b638f58ab2c7477ecc631e5ba29b23fdaf09fb6bb6",
+      "repo": "iAmChumby/canvas-rgb",
+      "path": "crates/canvas-daemon/stock-effects/palette-knife.html",
+      "url": "https://github.com/iAmChumby/canvas-rgb/blob/main/crates/canvas-daemon/stock-effects/palette-knife.html",
+      "license": "Apache-2.0"
+    },
+    {
+      "title": "PandaFlow Weather BETA",
+      "audio": true,
+      "sha256": "82811c34d4bb47184086583c67b21d04f4161bbcce13732d5e391fcc654b5364",
+      "repo": "iomatix/SignalRGB-Effects",
+      "path": "PandaFlow/PandaFlow Weather.html",
+      "url": "https://github.com/iomatix/SignalRGB-Effects/blob/af2a24177418c1ef928069aad4a087a1d0e9dc45/PandaFlow/PandaFlow%20Weather.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Particle EQ Bars",
+      "audio": true,
+      "sha256": "82e23cf32981e24dc6841c90f3cce8a7c2137502ed262dbcd024de3ce23b4dfb",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/particle_eq_bars.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/particle_eq_bars.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Particle Swarm",
+      "audio": true,
+      "sha256": "310da05b87cac7d8cc401ef80c29d20739c97996afa55341b109e1614ebd23c6",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/ParticleSwarm.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/ParticleSwarm.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Perlin Clouds",
+      "audio": false,
+      "sha256": "0edc3af7ab4382b1026ba498d9f0939255fc292e10be145ffc7ded228a06d7a2",
+      "repo": "Fatmoogle/SignalRGB_CustomScript",
+      "path": "perlinClouds.html",
+      "url": "https://github.com/Fatmoogle/SignalRGB_CustomScript/blob/2a356dd341f97d2ac06abb0e8b68c11885769f8e/perlinClouds.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Perlin Hue",
+      "audio": false,
+      "sha256": "050d0ccfa9d747a6be63411da1af12abf0fe8393a515327f705072767f7d40b4",
+      "repo": "Crafterchen2/SignalRGB-PerlinHue",
+      "path": "perlinHue.html",
+      "url": "https://github.com/Crafterchen2/SignalRGB-PerlinHue/blob/833ddbb6d20ac4a70bc7d1a179c4fa21f709fb2d/perlinHue.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Pixel Fill",
+      "audio": false,
+      "sha256": "f8d219dff60c967ddc88c3a33cbc64da0cea400a71f7fd45774bd0f294fc6efa",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Pixel Fill/PixelFill.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Pixel%20Fill/PixelFill.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Pixel Fill",
+      "audio": false,
+      "sha256": "a998da08f7f0f1147dd28c4231852096bb6fbc43a4bd800e9ba442d6566c6b30",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/PixelFill.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/PixelFill.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Plasma",
+      "audio": false,
+      "sha256": "c9ae501dd59f945ca3d1a19207a116f5f5785746dec7add90d424cc5af07fe96",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Plasma.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Plasma.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Plasma",
+      "audio": false,
+      "sha256": "9242955114171ecb09b6139d66cef546f34b42f28085adb0cd42c92f2744bbc1",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/plasma.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/plasma.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Psychedelic Dream",
+      "audio": false,
+      "sha256": "48fae2de500cec27bf60ab4bbae3229af26d6323d8964eae0993bfb45c74319b",
+      "repo": "W141-ID/SignalRGBCustomEffectsLib",
+      "path": "originaleffects/PsychedelicDream.html",
+      "url": "https://github.com/W141-ID/SignalRGBCustomEffectsLib/blob/f096cbf06f40619e7eaa3ad3f9288e2275b2f13f/originaleffects/PsychedelicDream.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Rainbow Wave",
+      "audio": false,
+      "sha256": "ee56701adc66afee22867f429d13aa6d8296b46ae001a07b279f14ef60dd65fe",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Rainbow_Wave.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Rainbow_Wave.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Rainbow Wave",
+      "audio": false,
+      "sha256": "62cecd0528c22adf51a8540f4a6ff0dbc07da3025b190eb948203a4117ceb02a",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/rainbow-wave.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/rainbow-wave.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Random Breathing Effect",
+      "audio": false,
+      "sha256": "806b0450a44ee39b844aacb054b56e2b733846715ba6c738857691ee28060efd",
+      "repo": "kenzokhome/signalRGB-random-breathing",
+      "path": "random_breathing.html",
+      "url": "https://github.com/kenzokhome/signalRGB-random-breathing/blob/b4781403c36918a5e8a939799c24c4ed1f9e3306/random_breathing.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Random Pack",
+      "audio": false,
+      "sha256": "da3f5c18c13a252c9c02e075b176f236bf387104c341aa798123c380433ff0b9",
+      "repo": "Quazzy23/SignalRGB-Effects",
+      "path": "Effects/Random_Pack/RandomPack.html",
+      "url": "https://github.com/Quazzy23/SignalRGB-Effects/blob/c445bb8e7c1a682daa23bc90b189e25385c26964/Effects/Random_Pack/RandomPack.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Retro Wave",
+      "audio": true,
+      "sha256": "35a49302ef69e49316e84cfce9d87377786f82a31a759921bf00eef8f1f5faa1",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/RetroWave.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/RetroWave.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Rocket Liftoff (Audio Visualizer)",
+      "audio": true,
+      "sha256": "e233fe23681eef8db1fccb154727c783c047bd3d421bffc50d7a7ce11108a1b4",
+      "repo": "pydn/signalrgb-effects",
+      "path": "RocketLiftOff.html",
+      "url": "https://github.com/pydn/signalrgb-effects/blob/e3a91a3ee22319f27cef2b392048d8fd70b2fbe8/RocketLiftOff.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Scanner",
+      "audio": false,
+      "sha256": "109a1ce28111c51bd94aeb9c3ef38d2bf93ee820e2e2ced02dc5db7ea28f406e",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Scanner.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Scanner.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Screen Ambience",
+      "audio": false,
+      "sha256": "34ea351b3f98f7e9abde6355f1fad96f86a94790b28462169386b7b5df24fa35",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Screen_Ambience.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Screen_Ambience.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Screen Ambience",
+      "audio": false,
+      "sha256": "0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/screen-ambience.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/screen-ambience.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Sensor",
+      "audio": false,
+      "sha256": "b2ba8a514088d205fc0fda1681c7f02240fb28a98a98e1f37a80913421f34554",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "faces/sensor.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/faces/sensor.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Shader Waves",
+      "audio": false,
+      "sha256": "ffb85c34bb6a6b4cab1f5a39284617dc283bad0f76470393dbceb2395e2aba9c",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/shader-waves.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/shader-waves.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Shockwave Keys",
+      "audio": false,
+      "sha256": "667efbf01b524ef03d8727fcbd1ac138c0ac9b733f149ebca640ee4d6d2221bd",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/ShockwaveKeys.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/ShockwaveKeys.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Sine Wave",
+      "audio": false,
+      "sha256": "da775870a4cc88be3f52d61feb87bd517111ed79814ae8bf91dc78e1dc6ee109",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Sine Wave/SineWave.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Sine%20Wave/SineWave.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Sine Wave Studio",
+      "audio": true,
+      "sha256": "32d8c37aae609910b57d65ea52d41e15d959882a583ea88afc3385facaed87b3",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "Sine Wave Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/Sine%20Wave%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/Sine%20Wave%20Studio.html"
+      ]
+    },
+    {
+      "title": "Solar System",
+      "audio": false,
+      "sha256": "59b160cc3e860f7a1dbdbfd3390c2fc3acd6553d70a5a3f2eaac382d3105708d",
+      "repo": "joseamirandavelez/SolarSystem",
+      "path": "SolarSystem.html",
+      "url": "https://github.com/joseamirandavelez/SolarSystem/blob/57eab83827564509655f25aacb7df15de83d541d/SolarSystem.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Solar System",
+      "audio": false,
+      "sha256": "5e7cb0bd1c726343876e69fca5d705588d70ab0371a681ce97ee3174c5c9871b",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/SolarSystem.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/SolarSystem.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Solid Color",
+      "audio": false,
+      "sha256": "9d49774cc94ddad106f39cfb64cd570bfbba51b77711f82da4f6737a5f62b660",
+      "repo": "Coral-coder/Cuttlefish",
+      "path": "effects/Solid_Color.html",
+      "url": "https://github.com/Coral-coder/Cuttlefish/blob/4dbc9f12bf7afe4d6144cd1fba13adc7e25aa177/effects/Solid_Color.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Solid Color",
+      "audio": false,
+      "sha256": "094c9e02aafc720eba8ece7bd9e55ef3549aa3e9913cbc241ed3d5d4b599baf4",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/solid-color.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/solid-color.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Solid colour",
+      "audio": false,
+      "sha256": "b5a0d038e3123b27cee4865cddbba73685ab04f9af600648777aa0f4f7a509b8",
+      "repo": "BackwardsUser/html-rgb-bridge",
+      "path": "effects/solid.html",
+      "url": "https://github.com/BackwardsUser/html-rgb-bridge/blob/c25cfde032777c7f8d33de5b941ef4afa8819687/effects/solid.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Sonar",
+      "audio": false,
+      "sha256": "53578defbcb5fa5f9d8f4a014d9ef887ab98d0b4e038bd639c67441df2c0c9cc",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "KEY_EFFECT/Sonar.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/KEY_EFFECT/Sonar.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Sound 3 colour reactor",
+      "audio": true,
+      "sha256": "6ca2309023b6c71a8a7f59f27c627156bbe0a8036c552d5065bcd219f9f0f581",
+      "repo": "kaasijo/carnaval-signalrgb",
+      "path": "Sound 3 colour reactor.html",
+      "url": "https://github.com/kaasijo/carnaval-signalrgb/blob/d16953e99c5483b08dc298cc6a64e4168767a885/Sound%203%20colour%20reactor.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "SpectraPulse Studio",
+      "audio": true,
+      "sha256": "0ed6d2d4c6c1921add5768cce360975653c06a5de3a2d031df3dacb0c84d38c5",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "SpectraPulse Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/SpectraPulse%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/SpectraPulse%20Studio.html"
+      ]
+    },
+    {
+      "title": "SpectraPulse Studio v1.0",
+      "audio": true,
+      "sha256": "18e2660a302967c7ba2b2291f28b65819b823a59f1c42514fa358cb601ebb99d",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "SpectraPulse Studio v1.0.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/SpectraPulse%20Studio%20v1.0.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/releases/v1.0/SpectraPulse%20Studio%20v1.0.html"
+      ]
+    },
+    {
+      "title": "Stack",
+      "audio": false,
+      "sha256": "69228e034978c894afa3b9d6e4c446f129183a08b3e4c2c6d026f72af07a3aa0",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Stack/Stack.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Stack/Stack.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Starfield",
+      "audio": false,
+      "sha256": "bd3b544fa2d67c50e7f3fa883f1e0720854dcc1405b6d47c7851fb59f3259fa2",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/starfield.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/starfield.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Static Pack",
+      "audio": false,
+      "sha256": "9e667332d02b491f40d3c735627a79a4990d78734e443bb8476cb0504d12287b",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "StaticPack.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/StaticPack.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Statique - Degrade",
+      "audio": false,
+      "sha256": "aab559e8faa30e30d1eb1e427ef7049d80b1dd6c8f88156827ce2be3eaf88592",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "STATIQUE/StatiqueDegrade.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/STATIQUE/StatiqueDegrade.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Statique - Respiration",
+      "audio": false,
+      "sha256": "caacc570eaeb47a6bda111da47bddf774ef6508cc910c57fb56f4635ea8ca54a",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "STATIQUE/StatiqueRespiration.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/STATIQUE/StatiqueRespiration.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Statique - Scanner",
+      "audio": false,
+      "sha256": "86b2fa76e49f212898676e80997e491cb1aedd8f6dae1067e9836a4a1fd50780",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "STATIQUE/StatiqueScanner.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/STATIQUE/StatiqueScanner.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Statique - Scintillement",
+      "audio": false,
+      "sha256": "3833e335eaabe39fb50b14d4e1ea185efcf5f821ed4a6acbe05af3d88c35323d",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "STATIQUE/StatiqueScintillement.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/STATIQUE/StatiqueScintillement.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Statique - Vague",
+      "audio": false,
+      "sha256": "c3356ef93f1ca5018dd191594f78a0ab08daf2af0d4d651add94562990e54905",
+      "repo": "WattoRex/Effects_SignalRGB",
+      "path": "STATIQUE/StatiqueVague.html",
+      "url": "https://github.com/WattoRex/Effects_SignalRGB/blob/636be1db04d6ad1c6cb89402c01d246f190abf37/STATIQUE/StatiqueVague.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Swirling Star Cloud Effect",
+      "audio": false,
+      "sha256": "2d634867bc9f13166b123f228bf4af860eab17c1ffe97be630c0830962f25d8e",
+      "repo": "AndreOlsen/signalrgb-lightscript",
+      "path": "lightscript.html",
+      "url": "https://github.com/AndreOlsen/signalrgb-lightscript/blob/934020b7568a281d4eb81912d8a63439f49e2b6e/lightscript.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Synthwave",
+      "audio": false,
+      "sha256": "a98581be679182d27c165db9b771f4809e6e5bacc3bdc2901f5a56efebd7d0dd",
+      "repo": "AleB-Roni/AleRGB",
+      "path": "assets/effects/synthwave.html",
+      "url": "https://github.com/AleB-Roni/AleRGB/blob/c90b1554d24822bb8e2a7e37cd9cba08be32d2aa/assets/effects/synthwave.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "SynthWave Studio",
+      "audio": true,
+      "sha256": "424afac407af8a04aed0c43cc30c322d17a028c68575d984e421d636cea34b5c",
+      "repo": "SKIZZOO/OmniSpectrum-Pro",
+      "path": "SynthWave Studio.html",
+      "url": "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/SynthWave%20Studio.html",
+      "license": "NOASSERTION",
+      "mirrors": [
+        "https://github.com/SKIZZOO/OmniSpectrum-Pro/blob/main/public/effects/SynthWave%20Studio.html"
+      ]
+    },
+    {
+      "title": "Test Pattern",
+      "audio": false,
+      "sha256": "6298863b5f5d3d3775bf74cf1dbc4be7d389cd4f117bb682b60018c50031af93",
+      "repo": "MrMoraleDev/Lightloom",
+      "path": "effects/test-pattern.html",
+      "url": "https://github.com/MrMoraleDev/Lightloom/blob/b8b482b6597fc03782ab4f804cede7dcf654c673/effects/test-pattern.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Tidepool",
+      "audio": false,
+      "sha256": "a080e623a694f131739d949f032e4c6e193bd41c652ade7be9af401dfc3d4f09",
+      "repo": "BackwardsUser/html-rgb-bridge",
+      "path": "effects/tidepool.html",
+      "url": "https://github.com/BackwardsUser/html-rgb-bridge/blob/c25cfde032777c7f8d33de5b941ef4afa8819687/effects/tidepool.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Vim Highlightling",
+      "audio": false,
+      "sha256": "9f74a80b18371c32d9fe1178070ad865b760edeedebe2e82885299abaa407720",
+      "repo": "Norskeaksel/SignalRGBKeyboardEffects",
+      "path": "VimHighlighting.html",
+      "url": "https://github.com/Norskeaksel/SignalRGBKeyboardEffects/blob/ba48e1f3beca927e493db4f69e6d36131fd81a58/VimHighlighting.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Voronoi",
+      "audio": false,
+      "sha256": "d08970eaed85351e67c2c6740bfa486e7b35b55a9c62c23aa3717cd073ea4b67",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Voronoi/Voronoi.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Voronoi/Voronoi.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Vortex Tunnel",
+      "audio": true,
+      "sha256": "ff14c08c672dc96c29f52ac7126f0f4f52ea500052bea67f3712c165d317ea3a",
+      "repo": "qiangqiang101/effectbuilder.github.io",
+      "path": "effects/tunnel.html",
+      "url": "https://github.com/qiangqiang101/effectbuilder.github.io/blob/78a108c68ff246d65db960a189311169bb4f56e7/effects/tunnel.html",
+      "license": "GPL-3.0"
+    },
+    {
+      "title": "Wet Smear",
+      "audio": false,
+      "sha256": "786e518266d61e7b64af51da5d81bdbfaeeedea3256dd8cc7b92ed5b32d25f5d",
+      "repo": "iAmChumby/canvas-rgb",
+      "path": "crates/canvas-daemon/stock-effects/wet-smear.html",
+      "url": "https://github.com/iAmChumby/canvas-rgb/blob/main/crates/canvas-daemon/stock-effects/wet-smear.html",
+      "license": "Apache-2.0"
+    },
+    {
+      "title": "Windows Sync",
+      "audio": false,
+      "sha256": "12ec5bde6449680aa2f6993d28de3e2555bfae7f05eb5823e66166c89183396f",
+      "repo": "Nooksd/Windows-Sync-SignalRGB",
+      "path": "WindowsSync.html",
+      "url": "https://github.com/Nooksd/Windows-Sync-SignalRGB/blob/3e949e0fbe762a18d462427a4245d35ca102b258/WindowsSync.html",
+      "license": "MIT"
+    },
+    {
+      "title": "Wipe",
+      "audio": false,
+      "sha256": "c2b811412a331ffc738280994b1319584c0d7fcf61c52fb7d1075a924f550491",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/Wipe/Wipe.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/Wipe/Wipe.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "WLED Black Hole",
+      "audio": false,
+      "sha256": "8967b5da189523e4e3d219f013e84cf2487031a7193c03f11cd884abfd2360a3",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/WLED Black Hole/WLEDBlackHole.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/WLED%20Black%20Hole/WLEDBlackHole.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "WLED Drift",
+      "audio": false,
+      "sha256": "3c0814e33a1a5d5d745c373dc8ebd5e5e470b682cd6d6137b58f3b2dc871312f",
+      "repo": "Derek4aty1/signalrgb-extras",
+      "path": "Effects/WLED Drift/WLEDDrift.html",
+      "url": "https://github.com/Derek4aty1/signalrgb-extras/blob/main/Effects/WLED%20Drift/WLEDDrift.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "Xmas Red and Green",
+      "audio": false,
+      "sha256": "24b3ee37e29e45b6e19bd521fe61cdbe9ed14fbc11dda71577a1befab6b4f9a8",
+      "repo": "3wcircus/signalrgb-effects",
+      "path": "effects/Xmas Red Green.html",
+      "url": "https://github.com/3wcircus/signalrgb-effects/blob/a1ffd33403db1dffc971d1684af924e100ae24d2/effects/Xmas%20Red%20Green.html",
+      "license": "NOASSERTION"
+    },
+    {
+      "title": "深海潮汐",
+      "audio": false,
+      "sha256": "5980049311a1dee560791328c146a15752b7e26e9ba697f7b52319d58ecbcadb",
+      "repo": "669A/signalrgb-lightscripts",
+      "path": "深海潮汐.html",
+      "url": "https://github.com/669A/signalrgb-lightscripts/blob/48419374183343da75e950359095039164794168/%E6%B7%B1%E6%B5%B7%E6%BD%AE%E6%B1%90.html",
+      "license": "GPL-3.0"
+    }
+  ]
+}

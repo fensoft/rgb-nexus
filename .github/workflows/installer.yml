@@ -1,0 +1,45 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}\service\.tools
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Configure Rust and Windows SDK
+        shell: pwsh
+        run: |
+          rustup default stable-x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) { throw 'Rust setup failed' }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\rc.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (!$sdk) { throw 'Windows resource compiler missing' }
+          $sdk.DirectoryName >> $env:GITHUB_PATH
+      - name: Test, build and package
+        shell: pwsh
+        run: ./installer/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RGB-Nexus-windows-x64
+          path: |
+            dist/*-setup.exe
+            dist/*-setup.exe.sha256
+            dist/*-portable.zip
+            dist/*-portable.zip.sha256
+          if-no-files-found: error
+          compression-level: 0

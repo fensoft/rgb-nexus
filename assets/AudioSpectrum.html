@@ -1,0 +1,57 @@
+﻿<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Aurore sonore</title>
+<meta publisher="RGB Hub">
+<meta property="bassColor" label="Graves" type="color" default="#ff386b">
+<meta property="trebleColor" label="Aigus" type="color" default="#23eada">
+<meta property="sensitivity" label="Sensibilité" type="number" min="10" max="250" default="135">
+<meta property="decay" label="Persistance" type="number" min="50" max="900" default="260">
+</head>
+<body style="margin:0;background:#06051a">
+<canvas width="320" height="200"></canvas>
+<script>
+(() => {
+  const ctx = document.querySelector('canvas').getContext('2d')
+  const heights = new Float32Array(22)
+  const gradient = ctx.createLinearGradient(0,0,320,0)
+  gradient.addColorStop(0, window.bassColor || '#ff386b')
+  gradient.addColorStop(.52, '#995bff')
+  gradient.addColorStop(1, window.trebleColor || '#23eada')
+  let previous = 0
+  function draw(now) {
+    const spectrum = window.engine?.audio?.freq
+    const release = Math.exp(-(now-previous)/(window.decay || 260))
+    previous = now
+    ctx.globalAlpha = 1
+    ctx.fillStyle = '#06051a'
+    ctx.fillRect(0,0,320,200)
+    ctx.fillStyle = gradient
+    for (let i=0; i<22; ++i) {
+      let peak = 0
+      for (let k=Math.floor(i*200/22); k<Math.floor((i+1)*200/22); ++k)
+        peak = Math.max(peak, spectrum?.[k] || 0)
+      const target = Math.min(1, peak*(window.sensitivity || 135)/25500)
+      const h = heights[i] = Math.max(target, heights[i]*release)
+      const x = (i+.5)*320/22
+      ctx.globalAlpha = .06 + .18*h
+      ctx.fillRect(x-7.5,0,15,200)
+      ctx.globalAlpha = .24 + .76*h
+      const radius = 3 + 97*h
+      ctx.beginPath()
+      ctx.roundRect(x-6,100-radius,12,2*radius,3)
+      ctx.fill()
+      ctx.globalAlpha = .65*h
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(x-5,100-radius,10,2)
+      ctx.fillRect(x-5,98+radius,10,2)
+      ctx.fillStyle = gradient
+    }
+    requestAnimationFrame(draw)
+  }
+  requestAnimationFrame(draw)
+})()
+</script>
+</body>
+</html>

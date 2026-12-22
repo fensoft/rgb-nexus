@@ -1,0 +1,135 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+use rgb_hub::CELLS;
+use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    io::{self, Read, Write},
+    sync::{LazyLock, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
+#[cfg(any(test, target_os = "macos"))]
+#[path = "hub/mac.rs"]
+mod mac;
+#[path = "hub/outputs.rs"]
+mod outputs;
+#[cfg(target_os = "macos")]
+#[path = "hub/keys.rs"]
+mod pipes;
+#[cfg(windows)]
+#[path = "hub/pipes.rs"]
+mod pipes;
+#[cfg(windows)]
+#[path = "hub/rest.rs"]
+mod rest;
+type Grid = [[u8; 3]; 132];
+const BLACK: Grid = [[0; 3]; 132];
+#[derive(Default)]
+struct State {
+    sources: Vec<(String, Grid)>,
+    cells: Vec<usize>,
+    detected: std::collections::HashSet<&'static str>,
+    outputs: HashMap<&'static str, usize>,
+    output_notes: HashMap<&'static str, &'static str>,
+    errors: HashMap<&'static str, String>,
+    broker: bool,
+    delivered: u64,
+    failures: u64,
+    names: HashMap<String, String>,
+    gauges: Value,
+    resumes: u64,
+    suspended: bool,
+}
+impl State {
+    fn set(&mut self, id: &str, g: Option<Grid>) {
+        if let Some(g) = g {
+            if let Some(v) = self.sources.iter_mut().find(|x| x.0 == id) {
+                v.1 = g
+            } else {
+                self.sources.push((id.into(), g))
+            }
+        } else {
+            self.sources.retain(|v| v.0 != id)
+        }
+    }
+    fn winner(&self) -> Option<&(String, Grid)> {
+        self.sources.iter().min_by_key(|v| match v.0.as_str() {
+            "sdk" => 0,
+            "rust" => 2,
+            "desktop" => 3,
+            _ => 1,
+        })
+    }
+    fn status(&self) -> Value {
+        let w = self.winner();
+        let a = w.map(|v| v.0.as_str());
+        json!({"active":a,"gameRGB":w.filter(|v|v.0!="desktop").map(|v|v.1.as_flattened()),"gameName":a.and_then(|k|self.names.get(k)).map(String::as_str).unwrap_or(""),"gauges":if a==Some("ambient"){self.gauges.clone()}else{json!({})},"sources":self.sources.iter().map(|v|&v.0).collect::<Vec<_>>(),"usb":self.outputs.keys().any(|id|!outputs::lighting::remote(id)),"outputActive":!self.outputs.is_empty(),"detected":self.detected,"outputs":self.outputs,"outputNotes":self.output_notes,"outputErrors":self.errors,"cells":self.cells,"broker":self.broker,"delivered":self.delivered,"failures":self.failures,"suspended":self.suspended,"resumes":self.resumes})
+    }
+}
+static HUB: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
+fn state() -> std::sync::MutexGuard<'static, State> {
+    HUB.lock().unwrap()
+}
+fn wait(ms: u64) {
+    thread::sleep(Duration::from_millis(ms))
+}
+fn word(b: &[u8]) -> u32 {
+    u32::from_le_bytes(b[..4].try_into().unwrap())
+}
+fn rgb(v: u32) -> [u8; 3] {
+    [v as u8, (v >> 8) as u8, (v >> 16) as u8]
+}
+unsafe extern "system" fn power(
+    _: *const std::ffi::c_void,
+    event: u32,
+    _: *const std::ffi::c_void,
+) -> u32 {
+    let mut s = state();
+    match event {
+        4 => s.suspended = true,
+        7 | 18 => {
+            if s.suspended || event == 18 {
+                s.resumes += 1;
+            }
+            s.suspended = false
+        }
+        _ => {}
+    }
+    0
+}
+#[cfg(windows)]
+fn main() {
+    use win::Win32::System::Power::*;
+    let mut callback = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
+        Callback: Some(power),
+        Context: std::ptr::null_mut(),
+    };
+    let mut handle = std::ptr::null_mut();
+    unsafe {
+        PowerRegisterSuspendResumeNotification(
+            2,
+            (&mut callback as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS).cast(),
+            &mut handle,
+        );
+    }
+
+    let Ok(server) = tiny_http::Server::http("127.0.0.1:54235") else {
+        return;
+    };
+    pipes::start();
+    thread::spawn(rest::ambient);
+    thread::spawn(move || rest::serve(server));
+    outputs::run()
+}
+#[test]
+fn priority() {
+    let mut s = State::default();
+    for k in ["desktop", "rust", "msi", "icue", "sdk"] {
+        s.set(k, Some(BLACK))
+    }
+    for k in ["sdk", "msi", "icue", "rust", "desktop"] {
+        assert_eq!(s.winner().unwrap().0, k);
+        s.set(k, None)
+    }
+    assert!(s.winner().is_none())
+}

@@ -1,0 +1,27 @@
+fr|Éclairage|Disposition|Jeux|Réglages|Marketplace|Sortie|Langue|Clavier|Effets|★  Favoris|Luminosité|Vitesse|Rechercher|Annuler|Appliquer|Installer|Réinitialiser|Quitter|Pause|Reprendre|Connecté|Déconnecté|Tous|Installés
+en|Lighting|Layout|Games|Settings|Marketplace|Output|Language|Keyboard|Effects|★  Favorites|Brightness|Speed|Search|Cancel|Apply|Install|Reset|Quit|Pause|Resume|Connected|Disconnected|All|Installed
+de|Beleuchtung|Layout|Spiele|Einstellungen|Marktplatz|Ausgabe|Sprache|Tastatur|Effekte|★  Favoriten|Helligkeit|Tempo|Suchen|Abbrechen|Anwenden|Installieren|Zurücksetzen|Beenden|Pause|Fortsetzen|Verbunden|Getrennt|Alle|Installiert
+es|Iluminación|Distribución|Juegos|Ajustes|Tienda|Salida|Idioma|Teclado|Efectos|★  Favoritos|Brillo|Velocidad|Buscar|Cancelar|Aplicar|Instalar|Restablecer|Salir|Pausa|Reanudar|Conectado|Desconectado|Todos|Instalados
+it|Illuminazione|Layout|Giochi|Impostazioni|Negozio|Uscita|Lingua|Tastiera|Effetti|★  Preferiti|Luminosità|Velocità|Cerca|Annulla|Applica|Installa|Ripristina|Esci|Pausa|Riprendi|Connesso|Disconnesso|Tutti|Installati
+pt|Iluminação|Layout|Jogos|Definições|Loja|Saída|Idioma|Teclado|Efeitos|★  Favoritos|Brilho|Velocidade|Pesquisar|Cancelar|Aplicar|Instalar|Redefinir|Sair|Pausa|Retomar|Ligado|Desligado|Todos|Instalados
+nl|Verlichting|Indeling|Games|Instellingen|Marktplaats|Uitvoer|Taal|Toetsenbord|Effecten|★  Favorieten|Helderheid|Snelheid|Zoeken|Annuleren|Toepassen|Installeren|Herstellen|Afsluiten|Pauze|Hervatten|Verbonden|Niet verbonden|Alle|Geïnstalleerd
+zh|灯光|布局|游戏|设置|市场|输出|语言|键盘|效果|★  收藏|亮度|速度|搜索|取消|应用|安装|重置|退出|暂停|继续|已连接|未连接|全部|已安装
+zh-Hant|燈光|配置|遊戲|設定|市集|輸出|語言|鍵盤|效果|★  收藏|亮度|速度|搜尋|取消|套用|安裝|重設|結束|暫停|繼續|已連線|未連線|全部|已安裝
+ja|ライティング|配列|ゲーム|設定|ストア|出力|言語|キーボード|エフェクト|★  お気に入り|明るさ|速度|検索|キャンセル|適用|インストール|リセット|終了|一時停止|再開|接続済み|未接続|すべて|導入済み
+ko|조명|배열|게임|설정|마켓|출력|언어|키보드|효과|★  즐겨찾기|밝기|속도|검색|취소|적용|설치|초기화|종료|일시 정지|계속|연결됨|연결 끊김|전체|설치됨
+ru|Подсветка|Раскладка|Игры|Настройки|Магазин|Вывод|Язык|Клавиатура|Эффекты|★  Избранное|Яркость|Скорость|Поиск|Отмена|Применить|Установить|Сбросить|Выход|Пауза|Продолжить|Подключено|Отключено|Все|Установлено
+uk|Освітлення|Розкладка|Ігри|Параметри|Крамниця|Вивід|Мова|Клавіатура|Ефекти|★  Обране|Яскравість|Швидкість|Пошук|Скасувати|Застосувати|Встановити|Скинути|Вийти|Пауза|Продовжити|Підключено|Відключено|Усі|Встановлені
+ar|الإضاءة|التخطيط|الألعاب|الإعدادات|المتجر|الإخراج|اللغة|لوحة المفاتيح|التأثيرات|★  المفضلة|السطوع|السرعة|بحث|إلغاء|تطبيق|تثبيت|إعادة الضبط|خروج|إيقاف مؤقت|استئناف|متصل|غير متصل|الكل|المثبتة
+pl|Oświetlenie|Układ|Gry|Ustawienia|Sklep|Wyjście|Język|Klawiatura|Efekty|★  Ulubione|Jasność|Prędkość|Szukaj|Anuluj|Zastosuj|Zainstaluj|Resetuj|Zakończ|Pauza|Wznów|Połączono|Rozłączono|Wszystkie|Zainstalowane
+tr|Aydınlatma|Düzen|Oyunlar|Ayarlar|Mağaza|Çıkış|Dil|Klavye|Efektler|★  Favoriler|Parlaklık|Hız|Ara|İptal|Uygula|Yükle|Sıfırla|Kapat|Duraklat|Sürdür|Bağlı|Bağlı değil|Tümü|Yüklü
+sv|Belysning|Layout|Spel|Inställningar|Butik|Utgång|Språk|Tangentbord|Effekter|★  Favoriter|Ljusstyrka|Hastighet|Sök|Avbryt|Använd|Installera|Återställ|Avsluta|Paus|Fortsätt|Ansluten|Frånkopplad|Alla|Installerade
+da|Belysning|Layout|Spil|Indstillinger|Butik|Udgang|Sprog|Tastatur|Effekter|★  Favoritter|Lysstyrke|Hastighed|Søg|Annuller|Anvend|Installer|Nulstil|Afslut|Pause|Fortsæt|Tilsluttet|Afbrudt|Alle|Installeret
+fi|Valaistus|Asettelu|Pelit|Asetukset|Kauppa|Lähtö|Kieli|Näppäimistö|Tehosteet|★  Suosikit|Kirkkaus|Nopeus|Haku|Peruuta|Käytä|Asenna|Palauta|Lopeta|Tauko|Jatka|Yhdistetty|Ei yhteyttä|Kaikki|Asennetut
+cs|Osvětlení|Rozložení|Hry|Nastavení|Obchod|Výstup|Jazyk|Klávesnice|Efekty|★  Oblíbené|Jas|Rychlost|Hledat|Zrušit|Použít|Instalovat|Obnovit|Ukončit|Pauza|Pokračovat|Připojeno|Odpojeno|Vše|Nainstalované
+el|Φωτισμός|Διάταξη|Παιχνίδια|Ρυθμίσεις|Αγορά|Έξοδος|Γλώσσα|Πληκτρολόγιο|Εφέ|★  Αγαπημένα|Φωτεινότητα|Ταχύτητα|Αναζήτηση|Ακύρωση|Εφαρμογή|Εγκατάσταση|Επαναφορά|Κλείσιμο|Παύση|Συνέχεια|Συνδέθηκε|Αποσυνδέθηκε|Όλα|Εγκατεστημένα
+ro|Iluminare|Aspect|Jocuri|Setări|Magazin|Ieșire|Limbă|Tastatură|Efecte|★  Favorite|Luminozitate|Viteză|Caută|Anulează|Aplică|Instalează|Resetează|Ieși|Pauză|Reia|Conectat|Deconectat|Toate|Instalate
+hu|Világítás|Kiosztás|Játékok|Beállítások|Áruház|Kimenet|Nyelv|Billentyűzet|Effektek|★  Kedvencek|Fényerő|Sebesség|Keresés|Mégse|Alkalmaz|Telepítés|Visszaállítás|Kilépés|Szünet|Folytatás|Csatlakoztatva|Leválasztva|Összes|Telepítve
+hi|प्रकाश|लेआउट|गेम|सेटिंग्स|स्टोर|आउटपुट|भाषा|कीबोर्ड|प्रभाव|★  पसंदीदा|चमक|गति|खोजें|रद्द करें|लागू करें|इंस्टॉल करें|रीसेट करें|बाहर निकलें|रोकें|जारी रखें|जुड़ा हुआ|डिस्कनेक्ट|सभी|इंस्टॉल किए गए
+id|Pencahayaan|Tata letak|Permainan|Pengaturan|Toko|Keluaran|Bahasa|Papan ketik|Efek|★  Favorit|Kecerahan|Kecepatan|Cari|Batal|Terapkan|Pasang|Atur ulang|Keluar|Jeda|Lanjutkan|Terhubung|Terputus|Semua|Terpasang
+vi|Ánh sáng|Bố cục|Trò chơi|Cài đặt|Cửa hàng|Đầu ra|Ngôn ngữ|Bàn phím|Hiệu ứng|★  Yêu thích|Độ sáng|Tốc độ|Tìm kiếm|Hủy|Áp dụng|Cài đặt|Đặt lại|Thoát|Tạm dừng|Tiếp tục|Đã kết nối|Ngắt kết nối|Tất cả|Đã cài đặt
+he|תאורה|פריסה|משחקים|הגדרות|חנות|פלט|שפה|מקלדת|אפקטים|★  מועדפים|בהירות|מהירות|חיפוש|ביטול|החלה|התקנה|איפוס|יציאה|השהיה|המשך|מחובר|מנותק|הכול|מותקנים

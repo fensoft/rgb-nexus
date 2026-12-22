@@ -1,0 +1,3732 @@
+[
+ {
+  "repo": "WLED",
+  "title": "Solid",
+  "path": "STATIC",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=1",
+  "sha256": "e14f335eefea330e83f4ca8d9bec4b5a9cfca1b348fa8d231f359c75e70b9499"
+ },
+ {
+  "repo": "WLED",
+  "title": "Copy Segment",
+  "path": "COPY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "249c9605072dd6d1ab0660200493f04fba46ad43c6c07f5e59a6891a47197f62"
+ },
+ {
+  "repo": "WLED",
+  "title": "Blink",
+  "path": "BLINK",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t)<.5)",
+  "sha256": "b1dba28198980425fa5dfb2c885556e5e04e83c1067cb34372c362adf3e93f1f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Blink Rainbow",
+  "path": "BLINK_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(t)*.12;b=+(fract(t)<.5)",
+  "sha256": "8e02883c4f852b5f9c855ac4c5f4c9e6fb34056123fe14ce0cf8101edf87c474"
+ },
+ {
+  "repo": "WLED",
+  "title": "Strobe",
+  "path": "STROBE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t*5)<.2)",
+  "sha256": "a7ba14ea2b80ba722142cce82af0dfccca8cd73175c09293409e447b6d422298"
+ },
+ {
+  "repo": "WLED",
+  "title": "Strobe Rainbow",
+  "path": "STROBE_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t*5)<.2);h+=t",
+  "sha256": "96298c62714f84081a3b9769bf798b8d7f3820e950cd0cf428068e8db5e844e9"
+ },
+ {
+  "repo": "WLED",
+  "title": "Wipe",
+  "path": "COLOR_WIPE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(z<tri(t))",
+  "sha256": "7ec2cae4906a6f92aea0d469e90f60b8152fa2f7e7c2af899ec56c6d7f1e1d0e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sweep",
+  "path": "COLOR_SWEEP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(z-t)<.5)",
+  "sha256": "08fa1d442334127125b3766b72b840eb715fff7ae432a3170406006836f641fe"
+ },
+ {
+  "repo": "WLED",
+  "title": "Wipe Random",
+  "path": "COLOR_WIPE_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t));b=+(z<tri(t))",
+  "sha256": "58180ee9c5efd17b0352c5511187ed069e5cc8954480fbf4bda22af453458063"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sweep Random",
+  "path": "COLOR_SWEEP_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t-z));b=+(fract(z-t)<.5)",
+  "sha256": "6b032fbf4b05489324a90b4962ee71ea24b064ee37c4357fe78ce1eb388fdaad"
+ },
+ {
+  "repo": "WLED",
+  "title": "Random Colors",
+  "path": "RANDOM_COLOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t*2))",
+  "sha256": "1a091fc811278f193a1fffc218457802d0d17deef74320cd6cbe073884bf1774"
+ },
+ {
+  "repo": "WLED",
+  "title": "Dynamic",
+  "path": "DYNAMIC",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=j",
+  "sha256": "052bb98e08c757529c57ac529ce6890578db8f92ca9dd8b3663be8e910bd3ab6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Dynamic Smooth",
+  "path": "DYNAMIC_SMOOTH",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed+.25*sin(t*4+seed*9)",
+  "sha256": "c1bfaef0986e365103941cb40d4af68b575c520c79528b228892ff5e635a2476"
+ },
+ {
+  "repo": "WLED",
+  "title": "Breathe",
+  "path": "BREATH",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=.02+pow(wave(t),2)",
+  "sha256": "6c1cee18f2b83fceae45918d1ef3ed388a3d22f9848e6c626e5d6d12ece49096"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fade",
+  "path": "FADE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=tri(t)",
+  "sha256": "e232e97a20cf049dde75b090dc21dad22c43837ef0aa61c1bf2eef7674e6a910"
+ },
+ {
+  "repo": "WLED",
+  "title": "Scan",
+  "path": "SCAN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(z-tri(t),.16/k)",
+  "sha256": "4c7c13ea9bf678c8b318e83c1358dcbdc1f44e2b2510d7b402d5a145b9b94253"
+ },
+ {
+  "repo": "WLED",
+  "title": "Scan Dual",
+  "path": "DUAL_SCAN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(u)-tri(t)/2,.12/k)",
+  "sha256": "10365a3fc5fb484ffe8666b90c0e2739d6ad4e05022b5153f837cf363fbc57f3"
+ },
+ {
+  "repo": "WLED",
+  "title": "Colorloop",
+  "path": "RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=t*.5",
+  "sha256": "5d8512aca170e5d9a9224d438dddff5297231bb9c8b8004e17c8bbb33291e1ac"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rainbow",
+  "path": "RAINBOW_CYCLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t",
+  "sha256": "e02ccb308ac39abbba1eb127185134396bb2703e07db72593c4194ae1f99ca77"
+ },
+ {
+  "repo": "WLED",
+  "title": "Theater",
+  "path": "THEATER_CHASE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+((col+floor(t*8))%3===0)",
+  "sha256": "6d9d42d55b65db267410109a3f0428ddbf40c122b40d9b6520eaebd9519eade2"
+ },
+ {
+  "repo": "WLED",
+  "title": "Theater Rainbow",
+  "path": "THEATER_CHASE_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t;b=+((col+floor(t*8))%3===0)",
+  "sha256": "c3128b8923cb38ea11b2dd56032535fb5704d7a46c9b1259e9475c497364c395"
+ },
+ {
+  "repo": "WLED",
+  "title": "Running Dual",
+  "path": "RUNNING_DUAL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=row%2*.5;b=wave(q*3+t*(row%2?1:-1))",
+  "sha256": "f45f1c72e4f96f84141b103658b392622759042de751dbdc25cd4c5b423748ae"
+ },
+ {
+  "repo": "WLED",
+  "title": "Running",
+  "path": "RUNNING_LIGHTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(q*4-t*3)",
+  "sha256": "f42810c21f6df135046c6b171060a8bd6cc63a701730abc55da3d7bf7c6bc38e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Saw",
+  "path": "SAW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=fract(3*q-t)",
+  "sha256": "512ba793cb80c19316283f06f4dc6e1340fa321da27e087f484822c0b76bfea6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Twinkle",
+  "path": "TWINKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(t*(1+seed)+seed*30),12)",
+  "sha256": "8844ea3ff85fe50907c4d3e255fb824d0608fea57181eb1014c9a397480772f7"
+ },
+ {
+  "repo": "WLED",
+  "title": "Dissolve",
+  "path": "DISSOLVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(seed<tri(t))",
+  "sha256": "9d765cb3b3e58219b55cedffab54f00e2e9638bbaca8893ab40be804fc4fe0fa"
+ },
+ {
+  "repo": "WLED",
+  "title": "Dissolve Rnd",
+  "path": "DISSOLVE_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=+(seed<tri(t))",
+  "sha256": "0150cba37f7cf09fa4b061f9b2ef3ef31ef9f286ed1b2d99139544cba5220ad6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sparkle",
+  "path": "SPARKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(j>.94)",
+  "sha256": "3556343d62a64712ce5df8c2c794b5aa6289f4db457257c809103faf4cdfa942"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sparkle Dark",
+  "path": "FLASH_SPARKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(j<.08)",
+  "sha256": "c41ada9c1ae16f9ce47c80b1239bf4e3e222d1d272ef8f25f5088e2809a14c83"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sparkle+",
+  "path": "HYPER_SPARKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=j>.85?1:.1",
+  "sha256": "01fc4f762511eb057f959dec157db28ba83edd01bac987491f59d10f8ccc51bd"
+ },
+ {
+  "repo": "WLED",
+  "title": "Strobe Mega",
+  "path": "MULTI_STROBE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t*6)<.2 && fract(t)<.6)",
+  "sha256": "6e3e1bf6217de61739903ff725f998ca737fa2e99ebb01fdd0cf59667a91c662"
+ },
+ {
+  "repo": "WLED",
+  "title": "Android",
+  "path": "ANDROID",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q-t)<.12+.55*wave(t))",
+  "sha256": "f8d4d616af06ca8169810c62cb6d9da8a1a17d75ca0361585157cb0a7d68178f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase",
+  "path": "CHASE_COLOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*2-t*3)<.24)",
+  "sha256": "945eb88d30cab26013ff4e211ab43d0537ee80aabd3e3e191d3f81b28cba828b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase Random",
+  "path": "CHASE_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*3-t*3)<.26);h+=rand(floor(q*3-t*3))",
+  "sha256": "f4b6780fda727dcf8fc1f08e7c8956f312f3261589a9834fd3cc84524d2c5466"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase Rainbow",
+  "path": "CHASE_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t*.4;b=+(fract(q*3-t*3)<.3)",
+  "sha256": "2eb806fed9a43bf1d9f75fa0917028de253c66341cc5bac48c7d9b7f7b8427af"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rainbow Runner",
+  "path": "CHASE_RAINBOW_WHITE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=.2+.8*pulse(z-fract(t))",
+  "sha256": "c1c801eb49c25a974a3241100b6b1f185821bc00d089ce3a5294867cd8185bdb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Colorful",
+  "path": "COLORFUL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(q*8)*.21+t*.12",
+  "sha256": "12c29212bb658febceb40b157c98d5fe959311c26e330ba714282b63ee153400"
+ },
+ {
+  "repo": "WLED",
+  "title": "Traffic Light",
+  "path": "TRAFFIC_LIGHT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h=[0,.12,.34][col%3];b=col%3===floor(t*2)%3?1:.045",
+  "sha256": "9f3d0c9afaa218dd46a049a44140f565147fe149676fec621064bc1fdd2315ed"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase Flash",
+  "path": "CHASE_FLASH",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=fract(q*3-t*4)<.24?1:.1*beat",
+  "sha256": "8d08e38fa26c4b9dc9a5fcd140e0357e3e7c6fb289724fadb9fa5e57f989cc9c"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase Flash Rnd",
+  "path": "CHASE_FLASH_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t*2));b=fract(q*3-t*4)<.24?1:.1*beat",
+  "sha256": "107e1d1d3aa866cb03a160cdc968b94ffbf5a9c14586cf24b9728163be460152"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase 2",
+  "path": "RUNNING_COLOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.5*+(fract(q*2-t)<.5)",
+  "sha256": "6a7427f25fcaa01ce2b8af3b3d736ab7e8013804f1869bf42286f1fc05c76889"
+ },
+ {
+  "repo": "WLED",
+  "title": "Stream",
+  "path": "RUNNING_RANDOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(q*16-t*6))",
+  "sha256": "e194ad0e45fe1c3879528185c2cfaab69988d088aaad3ba03f0140ff6f3588fb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Scanner",
+  "path": "LARSON_SCANNER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(clamp(1-abs(z-tri(t))*k),5)",
+  "sha256": "672ec6680d0fe89fb2ef9c8a78f23baa0869c21ec6c6a5b272101d95f0e4bea6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Scanner Dual",
+  "path": "DUAL_LARSON_SCANNER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(clamp(1-abs(abs(u)-tri(t)/2)*2*k),4)",
+  "sha256": "d4295ce8d1a0dd642d4d9720d69761b948253f79f74f4ffcb855ee3a58bcc12c"
+ },
+ {
+  "repo": "WLED",
+  "title": "Lighthouse",
+  "path": "COMET",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(a-t),7*k)",
+  "sha256": "fb434a7977699ca2d32c7d27ff4e4018898e006e13b76cad606a4b2e335c2a31"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fireworks",
+  "path": "FIREWORKS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let n=floor(t);h+=rand(n);b=pulse(hypot(x-rand(n+2),y-rand(n+3))-fract(t)*.75,.15)*(1-fract(t))",
+  "sha256": "02cfb90bbe4b17157e0c4eb27c08c5d3ae3d5a118032a7c34423c63c41898fdf"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rain",
+  "path": "RAIN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.55;b=pow(fract(y+rand(col)*8-t*(1+rand(col))),6)",
+  "sha256": "a6648c40ff1297553d9f63b93db04dc30073f4c1bb453b343449ef3746fceae5"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fire Flicker",
+  "path": "FIRE_FLICKER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.06+j*.04;b=.38+j*.6",
+  "sha256": "342295a145d026c455eb03e7c2adb47503d2c8deb0ca56598dea0ffb836c05ea"
+ },
+ {
+  "repo": "WLED",
+  "title": "Gradient",
+  "path": "GRADIENT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=tri(q+t)*.46",
+  "sha256": "4a57ecec708c4b0e9312d006ee5aa6c203c8358cf7040d5bc4802291112e12ea"
+ },
+ {
+  "repo": "WLED",
+  "title": "Loading",
+  "path": "LOADING",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=fract(q-t*2)",
+  "sha256": "232f8d92cbbec1388d0e23ce0355ebedca02829d9cd9b77a8949a8bc010f278b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Two Dots",
+  "path": "TWO_DOTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(x-tri(t)),pulse(y-tri(t*1.3)))",
+  "sha256": "5e8e392ec4bcb0f4fa96b8b77dbcaa5adb330ff024ac1db357d5448c900d40d2"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fairy",
+  "path": "FAIRY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.13;s=.55;b=wave(t+seed*9)",
+  "sha256": "2903516b5121f626b950a6163a25cc4e2158e23519294bf8c72895356e2a5ebb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fairytwinkle",
+  "path": "FAIRYTWINKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed>.5?.34:0;b=pow(wave(t+seed*8),4)",
+  "sha256": "675faec2dcc0952cb3a10fcd422de0568985bbc8ece862a286190b0e601b53a8"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chase 3",
+  "path": "TRICOLOR_CHASE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(fract(q*2-t)*3)/3",
+  "sha256": "1efcf67845d7f28aeaebfb72eecffeb46c4553609e34a43bd133f80b34723c72"
+ },
+ {
+  "repo": "WLED",
+  "title": "ICU",
+  "path": "ICU",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(x-.25-tri(t)*.5)-.1,.055)*pulse(y-.5,.2)*+(fract(t*1.7)>.1)",
+  "sha256": "03a23582e57e76c585a8dba7acffc85a3464316fb2bc2b09b48558da09b5f68e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Tri Wipe",
+  "path": "TRICOLOR_WIPE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(fract(z-t)*3)/3",
+  "sha256": "274341e02570d1700a05607e0def0eafd654b99c30064a2a0c3a7e70c45af66b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Tri Fade",
+  "path": "TRICOLOR_FADE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(t*3)/3;b=tri(t*3)",
+  "sha256": "10a5546714597f95a7db1600fe11ac506852a3838afa9e293f9782fcc9789f2e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Multi Comet",
+  "path": "MULTI_COMET",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=row*.14;b=pow(fract(q-t*(1+row*.16)),5)",
+  "sha256": "72379012b4fc339677082bb7869c232ba40750e155d6d6abd8f67a6f482493b1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Stream 2",
+  "path": "RANDOM_CHASE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*5-t*2,0,1)",
+  "sha256": "1b758093febb04350cd736b08b989595e925576b97b672e0537986ecaa66a2fb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Oscillate",
+  "path": "OSCILLATE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t+y*.3),.2)",
+  "sha256": "db54992dc2b66ea4e6e85b87f4b1f19099892de443bd97997e4db6212bbe2034"
+ },
+ {
+  "repo": "WLED",
+  "title": "Lightning",
+  "path": "LIGHTNING",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "s=.15;b=+(rand(floor(t*12))>.83)*(.55+.45*j)",
+  "sha256": "f2704768f268fb436a0deda058b03c775583afa2e6a0d7af67630d29e79c033b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Pride 2015",
+  "path": "PRIDE_2015",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+.18*sin(9*q+5*t)+t*.27;b=.25+.75*wave(q*3-t)",
+  "sha256": "d93a2c5726471309fdb26c5d13551e662ceb7987df913f48fec967df175823a6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Colorwaves",
+  "path": "COLORWAVES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t*.22;b=wave(2*q+t)",
+  "sha256": "f7f79aa176bf4328df42cd348c03c8fcf80a3260e07219c84ca1e14b49036f73"
+ },
+ {
+  "repo": "WLED",
+  "title": "Juggle",
+  "path": "JUGGLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=0;for(let n=0;n<8;n++){let p=pulse(x-wave(t*(1+n*.09)),.06);if(p>b){b=p;h=hueFx/360+n/8}}",
+  "sha256": "d6a9a46dfa56851823b5c25df42154860fa284a78df32eae375dc35c9558c2d2"
+ },
+ {
+  "repo": "WLED",
+  "title": "Palette",
+  "path": "PALETTE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(fract(q+t)*8)/8",
+  "sha256": "23c482b3a323e88b705f4950bcffefa35ea152806fbf33c9fb38a16dd8a49824"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fire 2012",
+  "path": "FIRE_2012",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "c972c1d8ad7f4440773d4cb25346d9e300c86984bd4332e0b0a2d2b261343733"
+ },
+ {
+  "repo": "WLED",
+  "title": "Bpm",
+  "path": "BPM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t*.3;b=.15+.85*wave(t*3+q)",
+  "sha256": "9d8f08f4a17db8a4d5a6a24587cfb46c75141927210ac6aa95f93222aa4017c6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fill Noise",
+  "path": "FILLNOISE8",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(5*q,3*y,t)",
+  "sha256": "4e45c9de1bb9ac1bb4c64660952831f2e3cc42ad3b3886883de2d197b435bf6d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise 1",
+  "path": "NOISE16_1",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*3+t,0,0);b=wave(q+t)",
+  "sha256": "05097aef66f96afcab8519a818fa0448723cc598fd2215f34a230a628edcd501"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise 2",
+  "path": "NOISE16_2",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(noise(q*5,4*y,t)*9)/9",
+  "sha256": "fec4978c70c73a5870e286e93d3c2fa513edf56e245c6d8f3f605c8b73d57a83"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise 3",
+  "path": "NOISE16_3",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*11,y*4,t);b=noise(q*6,y*6,t*3)",
+  "sha256": "2a7045711886c6cdad523cc3d67bc47f1c8e341ab324d30462c40d66f159e0cd"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise 4",
+  "path": "NOISE16_4",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*8,y*4,t);h+=b*.48",
+  "sha256": "c44d89ab4ca3c4dc809531de792c7a3a2949679d14fb6c8c18c7e0a571ba6ba6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Colortwinkles",
+  "path": "COLORTWINKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=pow(tri(t*(.4+seed)+seed*17),5)",
+  "sha256": "064b3ed4e4201a6e3415a8a5cf63e9bfba1cee8b6c322a58ec53e0f2bd6551e2"
+ },
+ {
+  "repo": "WLED",
+  "title": "Lake",
+  "path": "LAKE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.49+.12*wave(y+q+t*.3);b=.28+.38*wave(q*3+t+y)+.32*wave(q*5-t*1.3)",
+  "sha256": "e1cf78ec0e8857469fd763b5b0027f084ad5228f30be7f3bbdce4ab384a93463"
+ },
+ {
+  "repo": "WLED",
+  "title": "Meteor",
+  "path": "METEOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(z-t),5*k)",
+  "sha256": "8c40c4d7626252ef7dd0b264512245f7186ea0bdc557122f618aad8f19a47417"
+ },
+ {
+  "repo": "WLED",
+  "title": "Railway",
+  "path": "RAILWAY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.5*((col+floor(t*5))%2);b=.3+.7*tri(t*5)",
+  "sha256": "f573409fbc20eb59b0c4ba80fd419abbe6a9f55ed726d5a60996b549ec852b09"
+ },
+ {
+  "repo": "WLED",
+  "title": "Ripple",
+  "path": "RIPPLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(r*4*k-t*2),4)",
+  "sha256": "041e8f51a7e47c889cd96f6c27c20c12415d7c213b663baa7688522191736588"
+ },
+ {
+  "repo": "WLED",
+  "title": "Ripple Rainbow",
+  "path": "RIPPLE_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=r-t;b=pow(wave(r*4*k-t*2),4)",
+  "sha256": "3ad72afa3f8bd959093fca76644759e98310898294a177bd8ae025794bf1f831"
+ },
+ {
+  "repo": "WLED",
+  "title": "Twinklefox",
+  "path": "TWINKLEFOX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=pow(tri(t*(.4+seed)+seed*17),5)",
+  "sha256": "2401f992f90571b9c4c42fed6f396fa9fbd209d4f78f57d9a7d5f86c705e6690"
+ },
+ {
+  "repo": "WLED",
+  "title": "Twinklecat",
+  "path": "TWINKLECAT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(seed*9+t*(1+seed)),9)",
+  "sha256": "ca140bc1728d9f285429573e451c73569cc013fe8a97d65efb12ca9a5ccb1cf4"
+ },
+ {
+  "repo": "WLED",
+  "title": "Halloween Eyes",
+  "path": "HALLOWEEN_EYES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(x-.25-tri(t)*.5)-.1,.055)*pulse(y-.5,.2)*+(fract(t*1.7)>.1)",
+  "sha256": "40bfd65a34e546d6edc62e81eac60e6bdabdd1e44d27e07861a7aaea0ab3e900"
+ },
+ {
+  "repo": "WLED",
+  "title": "Solid Pattern",
+  "path": "STATIC_PATTERN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(col%4<2)",
+  "sha256": "bac74ed1c29b923eb88be0ed3f439c160e8aae0e8bd86d9d9757b2b6299659e6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Solid Pattern Tri",
+  "path": "TRI_STATIC_PATTERN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=col%3/3",
+  "sha256": "9d878f88949723a1fd6211135be7720e49de2a8b2e9f45116ff2c7ba5c2a1f3d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Spots",
+  "path": "SPOTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*5)<.4)",
+  "sha256": "183576f176ea691aa883f0f49d2f4b4cbb70045c2bfd6c613a582f0fad924827"
+ },
+ {
+  "repo": "WLED",
+  "title": "Spots Fade",
+  "path": "SPOTS_FADE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(q*5),4)*beat",
+  "sha256": "3375426291da6ee5563100ae8d7f77f705dda3ea174bac0127aea8a476c860bf"
+ },
+ {
+  "repo": "WLED",
+  "title": "Bouncing Balls",
+  "path": "BOUNCINGBALLS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-pow(tri(t*(1+floor(q*4)*.1)),2),.2);h+=floor(q*4)*.17",
+  "sha256": "448e6f27763a7daa4acafd1a56ec0586b00dd7056cc16e4f5ebf63607d17d9ac"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rolling Balls",
+  "path": "ROLLINGBALLS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(hypot(x-tri(t),y-.64),.25)",
+  "sha256": "182f1ef2bed7eb3ef2c1d93e76259151c7e9310814918ea3f08ac9c06cd0656d"
+ },
+ {
+  "repo": "WLED",
+  "title": "PacMan",
+  "path": "PACMAN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.15;b=+(hypot(u,v)<.43&&abs(a-.5)>.15*beat)",
+  "sha256": "258be6f92a1a842996dbbbcdf1d487b28f73b8a9d56d672abb6e473396f11cdf"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sinelon",
+  "path": "SINELON",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t),.18)",
+  "sha256": "05cff4fe9b82ce4cc250f3dc9aa36b3129c972358749e1fa631b93e115e1453b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sinelon Dual",
+  "path": "SINELON_DUAL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(u)-abs(wave(t)-.5),.15)",
+  "sha256": "7cb7298b59a13b99e49f8587555c3f72f7ed1ed1c9ac562c51b68882e4a7c8b6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sinelon Rainbow",
+  "path": "SINELON_RAINBOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=pulse(x-wave(t),.18)",
+  "sha256": "362b12de427594af7ad57dc0e702ec1aed3cb353e6cd137d92958f37d724b84f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Glitter",
+  "path": "GLITTER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "s=+(j<.92);b=s?.36:1",
+  "sha256": "09d170efafa19f2c1713b43b84cea515586de7eea9df6cbb66c13d81861fe500"
+ },
+ {
+  "repo": "WLED",
+  "title": "Solid Glitter",
+  "path": "SOLID_GLITTER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "s=+(j<.92);b=s?.36:1",
+  "sha256": "7efe1a46a7bc1199350b098bce66f5ba376cb2f52eaab46d572732e99168f67d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Popcorn",
+  "path": "POPCORN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.1;b=pulse(y-pow(tri(t+rand(col)),2),.15)",
+  "sha256": "393a7d7b6381c042e21784c764cf7927e671ad111a219c9bb8618032152b55d9"
+ },
+ {
+  "repo": "WLED",
+  "title": "Candle",
+  "path": "CANDLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.085;b=.6+.35*rand(floor(t*9))",
+  "sha256": "243713ae73e261054bdda5c5d605730c86f0b751bb212ca4f6b6eb4ff32eed28"
+ },
+ {
+  "repo": "WLED",
+  "title": "Candle Multi",
+  "path": "CANDLE_MULTI",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.06+j*.04;b=.38+j*.6",
+  "sha256": "a160a8b94f19be828a6b36bd1bc9cdc9315528570fa6645d43fc9c8f3f35d97c"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fireworks Starburst",
+  "path": "STARBURST",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let n=floor(t);h+=rand(n);b=pulse(hypot(x-rand(n+2),y-rand(n+3))-fract(t)*.75,.15)*(1-fract(t))",
+  "sha256": "5e0be72dcf5810a6211b726e79bd8be432ce311838a49194863026af1a70b89e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Fireworks 1D",
+  "path": "EXPLODING_FIREWORKS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t));b=pulse(abs(u)-fract(t)*.5,.075)*(1-fract(t))",
+  "sha256": "c470dbb0bf451608f27ab384072a98a693f39a0fd11ebaeadfc16b5266956b5a"
+ },
+ {
+  "repo": "WLED",
+  "title": "Drip",
+  "path": "DRIP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-fract(t+rand(col))**2,.16)*+(rand(col)>.62)",
+  "sha256": "d617cf596b539d99e4a74940d4550195aae0c710191f5ac0f2e6d5c9f427654f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Tetrix",
+  "path": "TETRIX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=row*.08;b=+(y>1-fract(t*.27)||abs(y-fract(t*2))<.075)",
+  "sha256": "653b2e8455bc7c172e23b6a9f9e03fe64c4996cd7a946c6d11d6b9df8e3e2b0f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Plasma",
+  "path": "PLASMA",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=(sin(11*q+t*5)+cos(7*y-t*4)+sin(15*r-t*3))/6",
+  "sha256": "53480af89ac720d049ef5c56a99825723afe3fa7f290989eb179a507196a79b8"
+ },
+ {
+  "repo": "WLED",
+  "title": "Percent",
+  "path": "PERCENT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(x<clamp(k*.5))",
+  "sha256": "5398ba5da0615d0b859c81908c5cfd37d91b6065f268754bc6f9a5f4eae019e8"
+ },
+ {
+  "repo": "WLED",
+  "title": "Heartbeat",
+  "path": "HEARTBEAT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(fract(t)-.2,.08),.65*pulse(fract(t)-.42,.09))",
+  "sha256": "4521eb11e2cfab63fbb158560258bb60ec7c36ec81b52b219569887d66129968"
+ },
+ {
+  "repo": "WLED",
+  "title": "Pacifica",
+  "path": "PACIFICA",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.49+.12*wave(y+q+t*.3);b=.28+.38*wave(q*3+t+y)+.32*wave(q*5-t*1.3)",
+  "sha256": "3eade3a228b58f436ac0bfe28c569a383395fe48ea668d810fe39e26d4a37d72"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sunrise",
+  "path": "SUNRISE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=tri(t*.1);h+=.14*b;s=1-.6*b",
+  "sha256": "9ddf7137ebe94b254a65f7d6df9a39eb2e7b540aa4b8c72e11d8a1ed06afa00a"
+ },
+ {
+  "repo": "WLED",
+  "title": "Phased",
+  "path": "PHASED",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.25*wave(q+t);b=wave(4*q+t+wave(t))",
+  "sha256": "0c80526e51814b02c6940b0c3342ae184cb792fa224e8048ae530a242888196d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Phased Noise",
+  "path": "PHASEDNOISE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(q*3+t+noise(q,y,t))",
+  "sha256": "fd461329f47ec9f2388ac83b363afc997f669df53bce1547147f9dad0a5a6650"
+ },
+ {
+  "repo": "WLED",
+  "title": "Twinkleup",
+  "path": "TWINKLEUP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(t*2+seed),4);h+=z",
+  "sha256": "e27b5620773cf66dfa6ba2b6e6580b36f8e4d9e6e24ebcc4867292ef17ad5781"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise Pal",
+  "path": "NOISEPAL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*4,2*y,t)*.35+t*.2",
+  "sha256": "11ddc5b4a241a5b1a49f07058b79cdbeb5186f2319985ade491481336f91c8a9"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sine",
+  "path": "SINEWAVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(q*2-t)",
+  "sha256": "de99e8c9d44edb81ce580654a9fd0aeacf69aed36bc8ffa732dbe780eb547e17"
+ },
+ {
+  "repo": "WLED",
+  "title": "Flow",
+  "path": "FLOW",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t*(row%2?1:-1)",
+  "sha256": "4167889a4d4a8e4ac839c89e7b723038b1486070cd1a42bdd853b0f6553173f9"
+ },
+ {
+  "repo": "WLED",
+  "title": "Chunchun",
+  "path": "CHUNCHUN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-wave(t+q*2+rand(col)*.2),.2);h+=rand(col)",
+  "sha256": "e748b618d8fdf83ac6681352ec2f8ce195f0863d1be49ba8b64953b73479c254"
+ },
+ {
+  "repo": "WLED",
+  "title": "Dancing Shadows",
+  "path": "DANCING_SHADOWS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=1-pow(wave(q*3+t+y)*wave(q-t*2),.5)",
+  "sha256": "f4af4844432e71d083eb49263c9b3d6f703ad3206d65ee527c05474c0d2348bb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Washing Machine",
+  "path": "WASHING_MACHINE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+sin(t*3);b=wave(a*4+sin(t*4)*2)",
+  "sha256": "a5fe0111dab0d4f804fe063652601753bf3c950292cb12ff6f3d804d6c307098"
+ },
+ {
+  "repo": "WLED",
+  "title": "Image",
+  "path": "IMAGE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "ad0107684e3e1543a319fc857f43e5de147d8c79ca3eb2d7d291bc91be042b58"
+ },
+ {
+  "repo": "WLED",
+  "title": "Blends",
+  "path": "BLENDS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=mixHue();function mixHue(){return .3*wave(q+t)+.5*wave(q*3-t)}",
+  "sha256": "d688d27509c67afda45a8bf0fc539c6898bb2cce2103170952075d4214e337ab"
+ },
+ {
+  "repo": "WLED",
+  "title": "TV Simulator",
+  "path": "TV_SIMULATOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t*3))*.75;b=.3+.7*rand(floor(t*9))",
+  "sha256": "e69cbfd1b172f5512f18734c663ee4f1491be606ec66afbcb4d195db81877d90"
+ },
+ {
+  "repo": "WLED",
+  "title": "Aurora",
+  "path": "AURORA",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.3+.35*noise(q*4,y,t);b=pulse(y-.22-.55*wave(q+t*.3),.36)",
+  "sha256": "c17ad5bd7f5fca2aedaca32476dd211942b3488f4e5e9dca6d52d918e00e2381"
+ },
+ {
+  "repo": "WLED",
+  "title": "Color Clouds",
+  "path": "COLORCLOUDS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*3,y*3,t*.7);s=.65",
+  "sha256": "89554786ca9bd3abe87b6ad9c084ccb9fbb43301c1180767a31dabc69dc7cfb1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Perlin Move",
+  "path": "PERLINMOVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*5+t,y*2,t);h+=.3*b",
+  "sha256": "4dd6d912649b6742aa597fa93c515e49e16a338551a971fb915c970d80c6cc83"
+ },
+ {
+  "repo": "WLED",
+  "title": "Wavesins",
+  "path": "WAVESINS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(t+q)*.5;b=pulse(y-wave(2*q-t),.22)",
+  "sha256": "daadddc1a008eed7b37d2095211b3310eb9336e05b2f35fbc9e6abea8080a508"
+ },
+ {
+  "repo": "WLED",
+  "title": "Flow Stripe",
+  "path": "FLOWSTRIPE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(q*4+y-t),3)",
+  "sha256": "4cd4056304eb96f3cd648ad523bcca0b8ffc7db9c000c35686a566467fa05dac"
+ },
+ {
+  "repo": "WLED",
+  "title": "Morse Code",
+  "path": "MORSECODE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+('10101000111011101110001010100000'[floor(fract(t/3)*32)])",
+  "sha256": "87acd9a34f3f0c9a096dd8bb7cb70c39da9e5498f48e690a4668673c1f681e78"
+ },
+ {
+  "repo": "WLED",
+  "title": "Shimmer",
+  "path": "SHIMMER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=.5+.5*wave(seed+t*4)",
+  "sha256": "c3f6667750e92c2f7b7c066c1d62ffdc46ccb2accbb36d70ded754df635a5bf1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Analog Clock 2D",
+  "path": "2DANALOGCLOCK",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(fract(a-sec+.75)-.5,.04),pulse(fract(a-new Date().getMinutes()/60+.75)-.5,.06));h+=r",
+  "sha256": "e5c3ad878da40ef2fea0ac225fe926f8858279d00f8a03bac59529265791aac1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Black Hole",
+  "path": "2DBLACKHOLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a-r*3+t;b=pow(wave(a*3-r*8+t),3)*clamp(r*6-.35)",
+  "sha256": "6f6e3fb4ccd14540eab3a5833ef0c8e0d8347d16f6713ce435aa2106b552b7ee"
+ },
+ {
+  "repo": "WLED",
+  "title": "Colored Bursts",
+  "path": "2DCOLOREDBURSTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+t;b=pulse(r-fract(t+floor(a*9)*.04),.13)",
+  "sha256": "a553e4c802f65f212929670faaca8e6ba3f662cc1e081408dd65072024f18624"
+ },
+ {
+  "repo": "WLED",
+  "title": "DNA",
+  "path": "2DDNA",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(v)-abs(.4*sin(10*q-t*5)),.12);h+=y*.6",
+  "sha256": "9b7ba040e356391f3c4c7ba4f4ee05e2f2d1b0bad08aedb0c4bbc0ad3196e741"
+ },
+ {
+  "repo": "WLED",
+  "title": "DNA Spiral",
+  "path": "2DDNASPIRAL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(v)-abs(.4*sin(10*q-t*5)),.12);h+=y*.6",
+  "sha256": "8e7b4dd97bf96f716fdb587afee4ca45fb7cdaeaff8c5b0203a6cc1a748a33b4"
+ },
+ {
+  "repo": "WLED",
+  "title": "Drift",
+  "path": "2DDRIFT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t+row*.08),.09);h+=row*.14",
+  "sha256": "92c0729aed9b59cdbdd291a599fcb3b239f2f7f44bf2ecc0066cf45d9317dd85"
+ },
+ {
+  "repo": "WLED",
+  "title": "Firenoise",
+  "path": "2DFIRENOISE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(noise(q*5,y*4+t*4,t)*2+y-1);h+=.14*b",
+  "sha256": "a96e263eb928075fdcd208bcf562692182571976b118d079f0fa0f587be8d4b4"
+ },
+ {
+  "repo": "WLED",
+  "title": "Frizzles",
+  "path": "2DFRIZZLES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t*1.5+y*.35),.11)+pulse(y-wave(t*.7+q*.5),.11);h+=q+t",
+  "sha256": "2042a5aabfcb0d055402bedcf7a38462e948cd0b8810dcec4b0be43d43cc401b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Game Of Life",
+  "path": "2DGAMEOFLIFE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "0ffbe083cb606705c7ddb00730f607c1dc138e5fe5977b505fc26d970cb9d6ca"
+ },
+ {
+  "repo": "WLED",
+  "title": "Hiphotic",
+  "path": "2DHIPHOTIC",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(8*r+wave(4*a+t)-t);h+=r*2+t",
+  "sha256": "d864caca6e0f1152f1b15ce00267f49fd9553d87c5b4511cd7b7e82ecc1c99b6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Julia",
+  "path": "2DJULIA",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let X=u*3,Y=v*2,n=0;while(n<18&&X*X+Y*Y<4){let tx=X*X-Y*Y-.7;Y=2*X*Y+.32*sin(t);X=tx;n++}h+=n/18;b=n===18?.04:1",
+  "sha256": "43e1e0faf3cdb32bf229d0616c893a1976b234c0cb7025736af7c00d9d524e72"
+ },
+ {
+  "repo": "WLED",
+  "title": "Lissajous",
+  "path": "2DLISSAJOUS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t*3),.12)*pulse(y-wave(t*2),.26);h+=t",
+  "sha256": "417cee314597ab15d0c3c05d848dcf738f78e923402cb50f010b51e376ec35d1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Matrix",
+  "path": "2DMATRIX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.34;b=pow(fract(y+rand(col)-t),4)",
+  "sha256": "dabe2dce74442dcd2c0475cb7dc7ae8cc25b401c27ec9e1dbf29da63e0c143fb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Metaballs",
+  "path": "2DMETABALLS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(.09/hypot(x-wave(t),y-.5)+.1/hypot(x-tri(t),y-wave(t))-.32);h+=b*.4",
+  "sha256": "0a11f0a9feeedb92e6c4e99d2f30e74232d5962581a9a7e3594a8f17b5b4510b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noise2D",
+  "path": "2DNOISE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*8,y*4,t);h+=b*.48",
+  "sha256": "f84e86cfac234c93917c0e540be863fe0ed1e9ebaf5b06f6d11b6bea3b3c6371"
+ },
+ {
+  "repo": "WLED",
+  "title": "Plasma Ball",
+  "path": "2DPLASMABALL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=(sin(11*q+t*5)+cos(7*y-t*4)+sin(15*r-t*3))/6",
+  "sha256": "4b2633088bb7238d35939e10fec3f375d6e28c87cd58778e09ef3c6e48204789"
+ },
+ {
+  "repo": "WLED",
+  "title": "Polar Lights",
+  "path": "2DPOLARLIGHTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.3+.35*noise(q*4,y,t);b=pulse(y-.22-.55*wave(q+t*.3),.36)",
+  "sha256": "e06dafb4d9ae92e575f9125fa107a247d93c255fac3404544018197d7f291f24"
+ },
+ {
+  "repo": "WLED",
+  "title": "Pulser",
+  "path": "2DPULSER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-tri(t)*.67,.14)",
+  "sha256": "924185c1279a16b60f68cb9ecee89a7c3c120a4f8819ad8d511abb5d7166962a"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sindots",
+  "path": "2DSINDOTS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-wave(q*2+t),.19)*+(col%2===0)",
+  "sha256": "34bb6cbfe562129b6ab419bde739e29bb95824ea8a95b25d20ec61391c4b4b41"
+ },
+ {
+  "repo": "WLED",
+  "title": "Squared Swirl",
+  "path": "2DSQUAREDSWIRL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+max(abs(u),abs(v))*5-t",
+  "sha256": "836135b7567b3d43ff1db78bafaca7ef270fe6798189c11eb7c1aaeabcb10dd2"
+ },
+ {
+  "repo": "WLED",
+  "title": "Sun Radiation",
+  "path": "2DSUNRADIATION",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.1;b=clamp(1.3-2*r+.4*wave(a*9+t-r*4))",
+  "sha256": "eaf0bfe5aeded2f1206c20594c31952acc9d72cfbd2d5c3ee1ad0e220d17dc5b"
+ },
+ {
+  "repo": "WLED",
+  "title": "Tartan",
+  "path": "2DTARTAN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.5*+(wave(q*4+t)>.5);b=.4+.6*wave(y*3-t)",
+  "sha256": "8eb87c127d72ed68aba8227d0ccc4438a43a7b2c9926eac26df21db85113bad7"
+ },
+ {
+  "repo": "WLED",
+  "title": "Spaceships",
+  "path": "2DSPACESHIPS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-.5-abs(x-fract(t))*1.6,.15);h+=t",
+  "sha256": "f9162057a4186bcadc25ddfee819c0008f853acb96333ea6ec86b20ea9854098"
+ },
+ {
+  "repo": "WLED",
+  "title": "Crazy Bees",
+  "path": "2DCRAZYBEES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.14;b=pulse(y-wave(t*2+rand(col)),.16)",
+  "sha256": "f8572624fa7e3afb389b39c49a048a8ad9b9319eb73857e1410f719a4df4e9fe"
+ },
+ {
+  "repo": "WLED",
+  "title": "Ghost Rider",
+  "path": "2DGHOSTRIDER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(q-t+wave(y+t)*.12),6);h+=.5+.13*b",
+  "sha256": "a0e369cf3200798b15bcbfa591678c68706f9be331de74d6bdb61418abe79184"
+ },
+ {
+  "repo": "WLED",
+  "title": "Blobs",
+  "path": "2DBLOBS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(.09/hypot(x-wave(t),y-.5)+.1/hypot(x-tri(t),y-wave(t))-.32);h+=b*.4",
+  "sha256": "280f9e43c8d0a0ec7eabd3e9c4e10caee209afa04b985d450704d0e50c4c795e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Scrolling Text",
+  "path": "2DSCROLLTEXT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "dbec6f7c100bc8ecefd50ea1d75e455e9b1e78c970d208c4d0dfd281901e19db"
+ },
+ {
+  "repo": "WLED",
+  "title": "Drift Rose",
+  "path": "2DDRIFTROSE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a;b=pulse(r-.42*abs(sin(3*a*TAU+t)),.11)",
+  "sha256": "ba98aff6716cb6855c2f0f32fe543446f53e9e5f226fb900d2aea1358384fda1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rotozoomer",
+  "path": "2DPLASMAROTOZOOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let d=8+6*sin(3*t);b=.12+.88*abs((floor(d*(u*cos(t)-v*sin(t)))+floor(d*(v*cos(t)+u*sin(t))))%2)",
+  "sha256": "7efb173987d9fa186cc466de1d0c5004c8c8f39a1346fae1b6984f127b77b077"
+ },
+ {
+  "repo": "WLED",
+  "title": "Ripple Peak",
+  "path": "RIPPLEPEAK",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(r*6-t*2),3)*level;h+=bass",
+  "sha256": "1e40d4bd92706f2bad0f481465610fddee5602b1a4053d4adf7a496f9886d16a"
+ },
+ {
+  "repo": "WLED",
+  "title": "Swirl",
+  "path": "2DSWIRL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+r*4-t;b=level",
+  "sha256": "0e64ed56e5561cd0f9df2add8d1b6b031f8442242f71603dc08c0d07479914c4"
+ },
+ {
+  "repo": "WLED",
+  "title": "Waverly",
+  "path": "2DWAVERLY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(3*q+t)*f;h+=mid+y*.5",
+  "sha256": "baa0defb21f44e66ac1f47a06609a722899fd0e0f129a44f7fab11e9589119ba"
+ },
+ {
+  "repo": "WLED",
+  "title": "Gravcenter",
+  "path": "GRAVCENTER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((level*.5-abs(u))*20);h+=abs(u)",
+  "sha256": "fdf529e0a774ab51b33c6c0af76ac3c1fb6ac5b4add4e249dfdf110504eefb80"
+ },
+ {
+  "repo": "WLED",
+  "title": "Gravcentric",
+  "path": "GRAVCENTRIC",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-.5*level,.2);h+=r",
+  "sha256": "2390c54c9444a3bfc32aa831cd34f8609f38c04e175f346c8239440b92b44e10"
+ },
+ {
+  "repo": "WLED",
+  "title": "Gravimeter",
+  "path": "GRAVIMETER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(22*(level-z));h+=.33*(1-z)",
+  "sha256": "6f489edf319b4ee05914d7b514141c21c13acc2ad4651d487e94a5786782b70e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Gravfreq",
+  "path": "GRAVFREQ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((f*.5-abs(v))*8);h+=q",
+  "sha256": "864da314f3e9d7e7eae1fb576099e897b1f703e689bb4693d30d6ec97b9afbab"
+ },
+ {
+  "repo": "WLED",
+  "title": "Juggles",
+  "path": "JUGGLES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t+row*.1),.1+f*.23);h+=row/6",
+  "sha256": "7704f9b0e954159645e80b00e6e98c57fbc8ac2b4f58695d35835a137f985ca9"
+ },
+ {
+  "repo": "WLED",
+  "title": "Matripix",
+  "path": "MATRIPIX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(seed<f);h+=f",
+  "sha256": "bc2bc3c123f533949a1ce38d5e4e977cb700b5c18b2bde24075498412cff9f3e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Midnoise",
+  "path": "MIDNOISE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*8,y*3,t)*level*2;h+=mid",
+  "sha256": "fc26b1a9d4dee27f304198ea12f45c6c25a7cdb76c656451e6cde95108181dca"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noisefire",
+  "path": "NOISEFIRE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((noise(q*5,y*3+t*4,t)+y+level-1.42)*2);h+=.13*b",
+  "sha256": "a1ca0edff0251a6c53ca3c42ab03fab87fc64c1a067946f9a0553bb4dc2b4339"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noisemeter",
+  "path": "NOISEMETER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((noise(q*4,y,t)*level*2-z)*10)",
+  "sha256": "fe4a5025d26090b40d7674b7a88ebe8085532fce123bf92dd9dbb995f53310cb"
+ },
+ {
+  "repo": "WLED",
+  "title": "Pixelwave",
+  "path": "PIXELWAVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f*.5;b=pulse(y-.9+.8*f,.21)",
+  "sha256": "9ff66495c6199b8b43afe4e25c9b76d47e691797034b8e8095932d80b53faec6"
+ },
+ {
+  "repo": "WLED",
+  "title": "Plasmoid",
+  "path": "PLASMOID",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(q+y+t)*.56+f*.42;b=.2+level",
+  "sha256": "556a61a979e073d883e8b38f3201f5d3a6ad45a4be595703f4e12d3dd6f638c1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Puddlepeak",
+  "path": "PUDDLEPEAK",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.52;b=pulse(y-fract(t+rand(col)),.2)*f",
+  "sha256": "7ed5e0ee061a149cbc8de8de7bcddebb085233db163fb59c2726e4fdf275077e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Puddles",
+  "path": "PUDDLES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.52;b=pulse(y-fract(t+rand(col)),.2)*f",
+  "sha256": "a5cfe25de6390baa128859b43c1839516881e882b1c148b45c0e5cc0d7f0cac0"
+ },
+ {
+  "repo": "WLED",
+  "title": "Pixels",
+  "path": "PIXELS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=j<level*.24?1:0",
+  "sha256": "3e182d647896af758fe17717fb6c1f44c2aa337d4307ce7b2f9fbc33f3d9644d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Blurz",
+  "path": "BLURZ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(f*(1.4-r));h+=noise(q,y,t)",
+  "sha256": "9ce280ae1dc52cb545a3aa43f79e097be04fa72c978d4a68b40e9b37e86cf823"
+ },
+ {
+  "repo": "WLED",
+  "title": "DJ Light",
+  "path": "DJLIGHT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t*6));b=[bass,mid,high][floor(z*3)]",
+  "sha256": "153042d0e0c23140d8aa27e37282046e18487f7c565c727aabdf28c89778c4e8"
+ },
+ {
+  "repo": "WLED",
+  "title": "Freqmap",
+  "path": "FREQMAP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f;b=f",
+  "sha256": "e3f43ee4aa87fb6f85ec03883ab2237e1cfa9ccc607cd307045c581fe51cd2fd"
+ },
+ {
+  "repo": "WLED",
+  "title": "Freqmatrix",
+  "path": "FREQMATRIX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=y*.6;b=clamp(6*(f+y-1))",
+  "sha256": "d72d06231cb4d36a69a3ceddfce9209b7efc9151e88cf36b0130cc004dbd30de"
+ },
+ {
+  "repo": "WLED",
+  "title": "Freqpixels",
+  "path": "FREQPIXELS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(seed<f);h+=f",
+  "sha256": "ba01382eb682291570984709e6fcb5e76662bd8db332d71cfd43a99704d8c205"
+ },
+ {
+  "repo": "WLED",
+  "title": "Freqwave",
+  "path": "FREQWAVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f*.5;b=pulse(y-.9+.8*f,.21)",
+  "sha256": "c194fa422b2e4d59c5598f974a02f2468c126b36c6903b41d543daa1f1f602d4"
+ },
+ {
+  "repo": "WLED",
+  "title": "Noisemove",
+  "path": "NOISEMOVE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-noise(t,y,level),.2)",
+  "sha256": "d2f19f78645a691ec59a18524f7a3629b321076800c10aa48c2ec4d9fffa85c1"
+ },
+ {
+  "repo": "WLED",
+  "title": "Rocktaves",
+  "path": "ROCKTAVES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(q*8)/8;b=band(2**(floor(q*7)))",
+  "sha256": "496cbdc6307de5814427b17e211fabb73ae9942ea3b3514f7f0c4d1ea835eee8"
+ },
+ {
+  "repo": "WLED",
+  "title": "Waterfall",
+  "path": "WATERFALL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[floor(y*6)]*f;h+=f*.45+y*.25",
+  "sha256": "7a1b7df662654e363d397309288f34c4a3fd3d0ac7755c347528cabe663d460a"
+ },
+ {
+  "repo": "WLED",
+  "title": "GEQ",
+  "path": "2DGEQ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=clamp(6*(f+y-1))",
+  "sha256": "31218e92baccb7d96d4361e1252c6945fb0b4b8eb454d83306ee6c9c0766fa74"
+ },
+ {
+  "repo": "WLED",
+  "title": "Funky Plank",
+  "path": "2DFUNKYPLANK",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[floor(y*6)]*band(floor(q*5)*32);h+=floor(q*5)*.2",
+  "sha256": "1ba0f5c4c56e817eb06d2fb30fe3454963be333a0245ad2a3f8b1447c40b8f52"
+ },
+ {
+  "repo": "WLED",
+  "title": "Akemi",
+  "path": "2DAKEMI",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "2e4fce7c0e694315320a59be9c21194f081ad46ba155645ca06cb9a4d2dd4972"
+ },
+ {
+  "repo": "WLED",
+  "title": "Distortion Waves",
+  "path": "2DDISTORTIONWAVES",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(3*q+t+wave(y+t))*.54",
+  "sha256": "83ae796765b83eb7bb0bc9581767f1b07fdef7b93643c3e4bdc96cc5281e243f"
+ },
+ {
+  "repo": "WLED",
+  "title": "Soap",
+  "path": "2DSOAP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*5,y*4,t)+r;b=.6+.4*wave(a+t)",
+  "sha256": "04a2551d064072b7d11067b9df035190c4c00e19597f28fbf75608ef5faf49ad"
+ },
+ {
+  "repo": "WLED",
+  "title": "Octopus",
+  "path": "2DOCTOPUS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=r+t;b=wave(8*a+r*3+t)",
+  "sha256": "d22516c9a2eea33a0f766d24498addb3fd3e241a13964ade7791f747314f531e"
+ },
+ {
+  "repo": "WLED",
+  "title": "Waving Cell",
+  "path": "2DWAVINGCELL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(q*4+wave(y+t));b=wave(y*3+wave(q*2+t))",
+  "sha256": "e930886f364bd88b6a504b85f8d1bca4aa16a27175f5efb1ca0294d5438694ee"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Vortex",
+  "path": "PARTICLEVORTEX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+t;b=pow(wave(4*a+12*r+t),5)",
+  "sha256": "6d3a1fd8f9c7b71dc159aa0e6ed544d5056f9825bdf14e98c1f0822ccc8ab1c8"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Fireworks",
+  "path": "PARTICLEFIREWORKS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let n=floor(t);h+=rand(n);b=pulse(hypot(x-rand(n+2),y-rand(n+3))-fract(t)*.75,.15)*(1-fract(t))",
+  "sha256": "6280e571f6d3ab084eb45b99ec0973495cb42db0e4144a2525e0ad1148eb6329"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Volcano",
+  "path": "PARTICLEVOLCANO",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(u)-.4*(1-y),.1)*pow(fract(y+t*3),2);h+=.09*j",
+  "sha256": "741d9e87ac49a0dafd50c97aef21932503e2fdd8a61ce3c51c1d8c4ecac7511c"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Fire",
+  "path": "PARTICLEFIRE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "faa995dbd3a20bf8db193a831fae6f7d922a879c17e68f42d67c86d9201fb382"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Ballpit",
+  "path": "PARTICLEPIT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-pow(tri(t*(1+floor(q*4)*.1)),2),.2);h+=floor(q*4)*.17",
+  "sha256": "22ff285a080dad23cc8a402a45ea9b493f14f98a46c0b9b22db6eadd6ddd650b"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Waterfall",
+  "path": "PARTICLEWATERFALL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.55;b=pow(fract(y+rand(col)*8-t*(1+rand(col))),6)",
+  "sha256": "56dcb6f6d51163e4579712e3320ce010d5f9f4592d3fd0d373bb3c41cade996a"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Box",
+  "path": "PARTICLEBOX",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(max(abs(u),abs(v))-.38,.14)*wave(a+t)",
+  "sha256": "cd7ab058e68558df4915fa333cabc6b2e3288e904897b51d6f477bdfa9605e36"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Fuzzy Noise",
+  "path": "PARTICLEPERLIN",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*11,y*4,t);b=noise(q*6,y*6,t*3)",
+  "sha256": "faf9222e1f9b20668e9c78707cfbf1d4e250f39d0f29626802028aea5bf174b3"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Impact",
+  "path": "PARTICLEIMPACT",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-fract(t),.1)*(1-fract(t))+.2*beat",
+  "sha256": "25bfd9954ecd6ea6d01111ff4f0a514cf23fb3f7d3d61da00cd55f565bf8a32b"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Attractor",
+  "path": "PARTICLEATTRACTOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(.06/hypot(x-wave(t),y-wave(t*1.3))+.05/hypot(x-tri(t),y-tri(t*1.4)));h+=a",
+  "sha256": "3d6ed48a1829d383f9041c7956937bba986ecd866641520de891aefeb69fb778"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Attractor",
+  "path": "PARTICLEATTRACTOR",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(.06/hypot(x-wave(t),y-wave(t*1.3))+.05/hypot(x-tri(t),y-tri(t*1.4)));h+=a",
+  "sha256": "3d6ed48a1829d383f9041c7956937bba986ecd866641520de891aefeb69fb778"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Spray",
+  "path": "PARTICLESPRAY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "df8c27538e64c2ab502d50e1b92ea3a163cf21a30f7ca5a8fbf5644c705a44ef"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS GEQ 2D",
+  "path": "PARTICLEGEQ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=clamp(6*(f+y-1))",
+  "sha256": "cf96ef5af2ff5a86d280d7ac89d2a0bcbfdd4a859d2bc14515997e3010f91e3c"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS GEQ Nova",
+  "path": "PARTICLECIRCULARGEQ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-.54*band(floor(a*180)),.14);h+=a",
+  "sha256": "3530bc11251b88723a55faccefedc6108f2e8f8b49c7a56e86a1de772b7a24de"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Ghost Rider",
+  "path": "PARTICLEGHOSTRIDER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(q-t+wave(y+t)*.12),6);h+=.5+.13*b",
+  "sha256": "06407455e8e749da3a00bcdb7ba4087c4fd177b31098cc260bf8f82b56d80f28"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Blobs",
+  "path": "PARTICLEBLOBS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(.1/hypot(x-wave(t),y-.5)+.1/hypot(x-tri(t),y-wave(t))-.32)*level;h+=b*.4",
+  "sha256": "781bf19c4e3335cb1205fd0b59fd6acc5438452ec12b4a02a6fb8382ce936b3c"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Galaxy",
+  "path": "PARTICLEGALAXY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a-r*3+t;b=pow(wave(a*3-r*8+t),3)*clamp(r*6-.35)",
+  "sha256": "7bbe5dd3044b76d468bf5f12808387e074d170db7fdf0338a11afc97cee0284d"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS DripDrop",
+  "path": "PARTICLEDRIP",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-fract(t+rand(col))**2,.16)*+(rand(col)>.62)",
+  "sha256": "98b2ff15ce0cae618f77b721a51a7366953a9e3059aa78d5348f362d412d92d6"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Pinball",
+  "path": "PSPINBALL",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(hypot(x-tri(t*1.3),y-tri(t*2.7)),.18);h+=floor(t*2)*.15",
+  "sha256": "37c85d8e41033151aa1adb2a9db377cd273406295d2a5bc9542b6171a5fcc64a"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Dancing Shadows",
+  "path": "PARTICLEDANCINGSHADOWS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=1-pow(wave(q*3+t+y)*wave(q-t*2),.5)",
+  "sha256": "a2c46036e7b0738f6864595399945158234af2c7e0cc3bb68c40ca18e4776ac5"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Fireworks 1D",
+  "path": "PS_FIREWORKS1D",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t));b=pulse(abs(u)-fract(t)*.5,.075)*(1-fract(t))",
+  "sha256": "785b595bb82fa6edf7d5ddafb40c652f7266d01eee489b830f969b84a583a5f0"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Sparkler",
+  "path": "PS_SPARKLER",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.12;b=+(j<.5)*clamp(1.3-2*hypot(x-wave(t),y-.5))",
+  "sha256": "d90a9e318098a017e46c547f5fa26a037f9478788d4b3ddf143f824dda17f838"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Hourglass",
+  "path": "PS_HOURGLASS",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(abs(u)<abs(v)&&((y<.5&&y>.5*fract(t))||y>1-.5*fract(t)));h+=.12",
+  "sha256": "c82b118109a29c5e97e5023c2a5544192aa06e91fe82fdaa5c011261409c7282"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Spray 1D",
+  "path": "PS_1DSPRAY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(j>.6)*pulse(x-wave(t),.4);h+=j*.15",
+  "sha256": "593e07411b3eededb40291763950d55a731dce88e2fe24593b6e65cf62fcde22"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS 1D Balance",
+  "path": "PS_BALANCE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-.5-.45*sin(t*4),.15)",
+  "sha256": "0b9d3070595073d60ed47121ed840455200cec22b1d671bf7c4ef57d45c95b9e"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Chase",
+  "path": "PS_CHASE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*5-t*3)<.45);h+=floor(q*5-t*3)*.125",
+  "sha256": "834db621765ee496b821454c6c30ecc0a7d01312c285b244a359adcbb6bfa8b8"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Starburst",
+  "path": "PS_STARBURST",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t));b=pulse(abs(u)-fract(t)*.5,.075)*(1-fract(t))",
+  "sha256": "46e340ccdf5b190c1be14733fb90258138a768ac25a285c8a9e70f2abb6a8b9e"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS GEQ 1D",
+  "path": "PS_1D_GEQ",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f*.4;b=clamp(3*f-1)",
+  "sha256": "a960e106e2efe355e5ff29f232cf368d2a6ffe8bbde3b5f00b84b042cce83101"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Fire 1D",
+  "path": "PS_FIRE1D",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((noise(q*5,y*3+t*4,t)+y+level-1.42)*2);h+=.13*b",
+  "sha256": "1dd02df8d294cc920c78c247feb7f1cf7da3b01c17bb876eb7372a047ff638cc"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Sonic Stream",
+  "path": "PS_SONICSTREAM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[col]*wave(y+t);h+=high",
+  "sha256": "43a3467a9e689c411641eebaa09b4356ca1be4c838f918ed6f628a5634032a54"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Sonic Boom",
+  "path": "PS_SONICBOOM",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-bass*.6,.2);h+=f",
+  "sha256": "63af2a10dddd53223fd0535e93b66387c80c796131546ecfaa61feb921f372ef"
+ },
+ {
+  "repo": "WLED",
+  "title": "PS Springy",
+  "path": "PS_SPRINGY",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": true,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "1b105cfd5f83f95b6e81b2be83684f7d9ed1ae631061703c05faffdbba1e1043"
+ },
+ {
+  "repo": "WLED",
+  "title": "Slow Transition",
+  "path": "SLOW_TRANSITION",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=t*.08",
+  "sha256": "7a3c27e450139be866ffbad4b0041c8ffd9e79636fdcfa016dc0c5b1a7ee946d"
+ },
+ {
+  "repo": "WLED",
+  "title": "Xmas Twinkle",
+  "path": "XMASTWINKLE",
+  "url": "https://kno.wled.ge/features/effects/",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed>.5?.34:0;b=pow(wave(t+seed*8),4)",
+  "sha256": "b3ef0ef7811d2f27b0a9d024094a2f9c0ace67925d7ecfab22d0e6a8c9f27a46"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Bands",
+  "path": "ledfx/effects/bands.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/bands.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=clamp(6*(f+y-1))",
+  "sha256": "f7450b8137cbb731abddc456bba805b3c56f5cb2487937805ce50004a9c3e371"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Bands Matrix",
+  "path": "ledfx/effects/bands_matrix.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/bands_matrix.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=y*.6;b=clamp(6*(f+y-1))",
+  "sha256": "5b5a8fc3d59098014c5197a160cecfde61a82cdc966e715b77fe14a8ca1ccf8a"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Bar",
+  "path": "ledfx/effects/bar.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/bar.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(22*(level-z));h+=.33*(1-z)",
+  "sha256": "07ad285445c53d18c2481e758d41f5796fb6ebf20eaa2b6efb3a5d5c0f8194d2"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Blade Power Plus",
+  "path": "ledfx/effects/blade_power_plus.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/blade_power_plus.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(abs(u)-level*.5,.13)+level*.25;h+=t",
+  "sha256": "2964856fec5af2359e391186d154610d02ec15d50c4efef0cac15b9bc524e1b0"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Bleep",
+  "path": "ledfx/effects/bleep.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/bleep.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-wave(q*3+t),.2)*f;h+=f",
+  "sha256": "8fb2e2df446013c094180b57f6bb66a9f4c392b2db9d5803e0c499a3efa6b6ca"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Block Reflections",
+  "path": "ledfx/effects/block_reflections.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/block_reflections.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(abs(u)<level*.5);h+=floor(abs(u)*12)*.17",
+  "sha256": "2a2b90f06e0fe18dadb858e9682d103df06c8bf87a3a39ba4cc195b34c1863fc"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Blocks",
+  "path": "ledfx/effects/blocks.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/blocks.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=band(floor(q*6)*30);h+=floor(q*6)/6",
+  "sha256": "e362b5d46ed549f26da97c94ce361efdd78681222beb775bd17956c53d4d1e7b"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Concentric",
+  "path": "ledfx/effects/concentric.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/concentric.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-.5*level,.2);h+=r",
+  "sha256": "df1fc1e5c1c0e8803d35de9bf2f34e2c2ec0f1bd3839ee6d3a8bef56bb6f1cd1"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Crawler",
+  "path": "ledfx/effects/crawler.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/crawler.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(q+level-t),4)*level",
+  "sha256": "002d163d42be731da9dc83bd315ac41492abd6b1d89d74ae0d2f55a622180540"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Demand",
+  "path": "ledfx/effects/demand.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/demand.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "7c7dba8e86d4fa64646ce22279238bba950a40a0115cab4e3d42ca0cfc20749d"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Digitalrain2D",
+  "path": "ledfx/effects/digitalrain2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/digitalrain2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[floor(y*6)]*f;h+=f*.45+y*.25",
+  "sha256": "6b550618c17861a17ff08bda178cf29b6b79d231eb722fc58f564731b60ffc1d"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Energy",
+  "path": "ledfx/effects/energy.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/energy.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=[bass,mid,high][col%3];h+=(col%3)/3",
+  "sha256": "689087c6b64fa28ba8d9732be0d157f4789f7d98d5b836400e4056a2bd11fb23"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Energy2",
+  "path": "ledfx/effects/energy2.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/energy2.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(2*level-abs(u)*2);h+=f*.6",
+  "sha256": "916f0f6cb25c61733dcd2e5ae7c17cce8abfbd39513f0dc816d89648fbd8bd10"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Equalizer",
+  "path": "ledfx/effects/equalizer.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/equalizer.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.34*y;b=clamp(7*(f+y-1))",
+  "sha256": "0982d11c266ac3c87997bac1e11e951525fe1f557f8738c2c7f68e520af771a5"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Equalizer2D",
+  "path": "ledfx/effects/equalizer2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/equalizer2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.34*y;b=clamp(7*(f+y-1))",
+  "sha256": "cdc3c8195157a85c7bdd086df326ee446acafea82ffbb0d8d41569dcb6d65edf"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Fade",
+  "path": "ledfx/effects/fade.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/fade.py",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=tri(t)",
+  "sha256": "7ac4d77d99c7ad2a392644985f6abb24083ddda82c4b711a8e742ded72f4da77"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Fire",
+  "path": "ledfx/effects/fire.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/fire.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((noise(q*5,y*3+t*4,t)+y+level-1.42)*2);h+=.13*b",
+  "sha256": "8bc333232c49001b755d5a4843431aea8c197dc24fcb2efddc9d34ac1a3b2d64"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Flame2D",
+  "path": "ledfx/effects/flame2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/flame2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((noise(q*5,y*3+t*4,t)+y+level-1.42)*2);h+=.13*b",
+  "sha256": "0bf656980b45eaac75a380427db42019fb5443596aa18289a7039cecf9cf9f9b"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Game Of Life",
+  "path": "ledfx/effects/game_of_life.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/game_of_life.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "799f0986dedcf5db1cea7d1c8fa4ca01e797a5ee811db4865682321fb79bfef4"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Gifplayer",
+  "path": "ledfx/effects/gifplayer.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/gifplayer.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "e2ebc2834b5abbc8dd1b02538a41482f2919ddcec88613a57a38fbbe2d7f9996"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Glitch",
+  "path": "ledfx/effects/glitch.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/glitch.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=j<level?1:0;h+=rand(row+floor(t*8))",
+  "sha256": "b36772c5880ea537ccbf4e2096cabadee4c95b0fdcbe2db0f9e52fb3a72d1b11"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Imagespin",
+  "path": "ledfx/effects/imagespin.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/imagespin.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "d836e678caa7bfad98aed299d825d211679c3cf62b5c7e9dfb0d84216d5242bd"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Keybeat2D",
+  "path": "ledfx/effects/keybeat2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/keybeat2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level*wave(row*.2+t);h+=q",
+  "sha256": "ee18d9f65d5c65ac9d4cce4f0b1cb29dba33968e08adcbe25cf1efa8722c20be"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Lava Lamp",
+  "path": "ledfx/effects/lava_lamp.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/lava_lamp.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*3+t,y*2,level*3);h+=.2*b+level*.24",
+  "sha256": "31bc96c4e22116c03c81eb439e3cabbf629d7a7b616fbbc134100f00940bf42d"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Magnitude",
+  "path": "ledfx/effects/magnitude.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/magnitude.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(22*(level-z));h+=.33*(1-z)",
+  "sha256": "889061fc3f1f3c64716f11fea6ad2f0bbdc0066307cbb32a63c51e153485b91a"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Marching",
+  "path": "ledfx/effects/marching.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/marching.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(4*q-t*3+level)<.3);h+=level*.5",
+  "sha256": "26cba010a9b3300bddd53f73e81413e456c7e3faecd709acadb0b7046ab64f42"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Melt",
+  "path": "ledfx/effects/melt.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/melt.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(q+y*level+t);h+=.42*noise(q*3,y,t)+bass",
+  "sha256": "6e534eabc0995e551bbf211f49d4703a0535948ef1010d9834891eb7b6661bd5"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Melt And Sparkle",
+  "path": "ledfx/effects/melt_and_sparkle.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/melt_and_sparkle.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=j>1-high?1:wave(q+y*level+t);h+=.42*noise(q*3,y,t)+bass",
+  "sha256": "1893aaebc29fde130d504eafc047fb562f25485f3f3c1e074861393b81d4f520"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Metro",
+  "path": "ledfx/effects/metro.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/metro.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level*pulse(z-tri(t),.28)",
+  "sha256": "361d583c1166fa56dcb884eaedf30e9401c02757352038724d7c88ca6cfaaa8c"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Modulate",
+  "path": "ledfx/effects/modulate.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/modulate.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(2*q+t)*level;h+=f",
+  "sha256": "2364f96ae64b227b49d986ce477657110b391f8b9b0a15095381f18acd12fbb2"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Multibar",
+  "path": "ledfx/effects/multiBar.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/multiBar.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(([bass,mid,high][row%3]-z)*22);h+=row/3",
+  "sha256": "921769ad3e5a655c1176c3166ae4ddf7f0c1df479869f4c72dbb4ea0f39547d1"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Noise2D",
+  "path": "ledfx/effects/noise2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/noise2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*8,y*3,t)*level*2;h+=mid",
+  "sha256": "eaab45d546d24ae4993dd5bd51fa669d1365a75427383b56a7fe0177c492e0f0"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Number",
+  "path": "ledfx/effects/number.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/number.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "59104b5260258d2316531f292d91eacfd738c31ff224c2dae6e5d7bc25046092"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Pitchspectrum",
+  "path": "ledfx/effects/pitchSpectrum.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/pitchSpectrum.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f;b=f",
+  "sha256": "5c8b384bd1936d34c94a4c6daa537b1d61dbbcb8163935c6ddea5a8fc884a4e2"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Plasma2D",
+  "path": "ledfx/effects/plasma2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/plasma2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(q+y+t)*.56+f*.42;b=.2+level",
+  "sha256": "c016a2f296bc67dd3c1963746d3501c80414a1f0690d7e7e9a011b211c7002bc"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Plasmawled",
+  "path": "ledfx/effects/plasmawled.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/plasmawled.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(q+y+t)*.56+f*.42;b=.2+level",
+  "sha256": "0c70688c773196a858a68b55638f6142d66188fe54e27d21a0af5c57a52bd81b"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Power",
+  "path": "ledfx/effects/power.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/power.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(x-level,.12),j<high*.1?1:level*.45);h+=level",
+  "sha256": "cf1695c1db382843e70bdb0d0350526fbbe22adcfe82cdd710a9f25ab6157cfb"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Radial",
+  "path": "ledfx/effects/radial.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/radial.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a;b=clamp(8*(band(floor(a*180))*.6-r))",
+  "sha256": "aaae09b6e696abbf942985351afc07efbfe4d437e7e89df835b39310cc5aa8be"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Rain",
+  "path": "ledfx/effects/rain.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/rain.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.52;b=pulse(y-fract(t+rand(col)),.2)*f",
+  "sha256": "d9c816d1e339a1ab3593b470d29a2a0bbf50d18b32286d1466d056ee44b2e7ea"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Rainbow",
+  "path": "ledfx/effects/rainbow.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/rainbow.py",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t",
+  "sha256": "853fd4667503b439a9934ee85b8967f7ca6572a821dbc768b62ddcd77a56eeb6"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Random Flash",
+  "path": "ledfx/effects/random_flash.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/random_flash.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=j<level*.24?1:0",
+  "sha256": "c9f54c2aec2b9697761ccd652d781f4000576853b440eaf3e2a47a7bb32915ed"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Real Strobe",
+  "path": "ledfx/effects/real_strobe.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/real_strobe.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(bass>.36&&fract(t*6)<.3)",
+  "sha256": "2022cd1c960456b54ec598f8654b5667a8aae918f510eae754bfdd8a17ae9043"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Scan",
+  "path": "ledfx/effects/scan.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/scan.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(z-wave(t),.1+level*.25);h+=level",
+  "sha256": "8b685f55ec4cf74ece47f910dbbb28f7d5a46d8923cb0dec8311a0240c8b55cf"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Scan And Flare",
+  "path": "ledfx/effects/scan_and_flare.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/scan_and_flare.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(z-wave(t),.12),pow(bass,3));h+=level",
+  "sha256": "a5e3e3106b88bab2d45f05b832f0dd72d873830c036c19ccc5a5869b2e2587e1"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Scan Multi",
+  "path": "ledfx/effects/scan_multi.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/scan_multi.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t+row*.16),.15)*level;h+=row*.14",
+  "sha256": "38f9aff2655c1828ad8ab5419dce86b07cb70893107c253a1d74e594425ffb55"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Scroll",
+  "path": "ledfx/effects/scroll.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/scroll.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[col];h+=b*.6",
+  "sha256": "e9ba991d5f973c33e3f681c3f5765d09170e23b9b8d926c03703d28ab7c9d237"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Scroll Plus",
+  "path": "ledfx/effects/scroll_plus.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/scroll_plus.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[col];h+=b*.6",
+  "sha256": "5fd3c3ec31ba1d20f3545c3ccca272ebf99b5f58639fc5e38f50206999d0cd88"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Singlecolor",
+  "path": "ledfx/effects/singleColor.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/singleColor.py",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=1",
+  "sha256": "7188f35b600d010da4913209b2abe518f5edcbc44024efdf328f343c2f93c8f6"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Smoke2D",
+  "path": "ledfx/effects/smoke2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/smoke2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=noise(q*3,y*3+t,t)*f;h+=high*.46;s=.54",
+  "sha256": "0949332aba982590cf85db4811b6309fbec2ed2bf1c1afa380585b93cd31a636"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Soap2D",
+  "path": "ledfx/effects/soap2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/soap2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(q*4,y*5,t+level);b=level",
+  "sha256": "397139257fa10f5e581a05d862c2863ad9566e9abf8642eb04d008491e2ca51b"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Spectrum",
+  "path": "ledfx/effects/spectrum.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/spectrum.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=f",
+  "sha256": "f48149438df1c95b435ffd3ca5a9673d15770bbe5e994208fa1c38761aa103ae"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Spotlight",
+  "path": "ledfx/effects/spotlight.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/spotlight.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(hypot(x-wave(t),y-.5),.18+.42*bass)",
+  "sha256": "94f31fd9ffd6e760e6a1fd15d18631e5671718fc4086e8a224af20f7d90a0550"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Strobe",
+  "path": "ledfx/effects/strobe.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/strobe.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(bass>.36&&fract(t*6)<.3)",
+  "sha256": "e7a137b201f6e845f61278b9ed9518d10568255cccb6930dc2702068bada56c7"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Texter2D",
+  "path": "ledfx/effects/texter2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/texter2d.py",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "82c00baa1ffcee8e15ed6a37b2aead5e08da5b849a27fe8a5639e2bbd4eb42b3"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Twinklefox",
+  "path": "ledfx/effects/twinklefox.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/twinklefox.py",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=pow(tri(t*(.4+seed)+seed*17),5)",
+  "sha256": "395c00af23c3213a17f405b56e64bb479a1d8441595a8b945325d18916491624"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Vumeter",
+  "path": "ledfx/effects/vumeter.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/vumeter.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.33*y;b=clamp(6*((x<.5?bass:high)+y-1))",
+  "sha256": "e06b07f52f4c01218370e494374c8b94912e7392f9e7b65fae983c635297100e"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Water",
+  "path": "ledfx/effects/water.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/water.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.52+.08*wave(q+y+t);b=wave(y+q+t)*f",
+  "sha256": "ae0f86ef4b9318cb7e65040b6cac7bed66a8fb7bb06110ec4b0ad97a692d3069"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Waterfall2D",
+  "path": "ledfx/effects/waterfall2d.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/waterfall2d.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=hist[floor(y*6)]*f;h+=f*.45+y*.25",
+  "sha256": "d7464db137eade64ba6ef5a040e0c4e2e9f47ddd62b923c285eeba32f1730891"
+ },
+ {
+  "repo": "LedFx",
+  "title": "Wavelength",
+  "path": "ledfx/effects/wavelength.py",
+  "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/wavelength.py",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=f*.5;b=pulse(y-.9+.8*f,.21)",
+  "sha256": "8fbdab0046bbea1acec62f111a0607d704b29ba35af07031fcc688d77e50f247"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Ambient",
+  "path": "Effects/Ambient",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Ambient",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "dd2019ec15f7371502bf73ecd30cead816a401614671e3ad3f630fa076f7820b"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioBubbles",
+  "path": "Effects/AudioBubbles",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioBubbles",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-level*.45,.09);h+=a",
+  "sha256": "84cef364644ba7df26a2fc30367d32422851b2528530c7d046bbf2532cb3b5ce"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioParty",
+  "path": "Effects/AudioParty",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioParty",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(t*6));b=[bass,mid,high][floor(z*3)]",
+  "sha256": "3fea95a66e8420c9d69c4a41b3e7a8e06f7048a6dcdc22205bd3ff5aa8c37aed"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioSine",
+  "path": "Effects/AudioSine",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioSine",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(v-.5*level*sin(q*12+t*7),.2)",
+  "sha256": "a3c5fd012f450dd9c3d8ae1f8c1ce2f82c04303b8296cdb1fff705e98b81e89b"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioStar",
+  "path": "Effects/AudioStar",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioStar",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp((.32*level+.21*wave(a*5)-r)*8);h+=a",
+  "sha256": "d68181d6d7c7d2dd876bc558c5c2b0e37abb5bafa5068762e3988ba38c60ccd2"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioSync",
+  "path": "Effects/AudioSync",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioSync",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=f",
+  "sha256": "fdf0b7acd05594bf4cc9af627fa5151f5c5226043cf52ac3b6a962dd23aa0a28"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioVUMeter",
+  "path": "Effects/AudioVUMeter",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioVUMeter",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(22*(level-z));h+=.33*(1-z)",
+  "sha256": "ea1bdaf04a82d6198d13667845165c34aae9ca0f2ba70f34c4ed2a83f7801628"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "AudioVisualizer",
+  "path": "Effects/AudioVisualizer",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/AudioVisualizer",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;b=clamp(6*(f+y-1))",
+  "sha256": "a0efb2a8f2304e9de0215081d70fe0d0418bc6ef8e9f7352f86c2f568da5e5da"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Bloom",
+  "path": "Effects/Bloom",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Bloom",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-.5*wave(t),.24)",
+  "sha256": "84009a190711d02ce08779ebad8dd67525dbd93e37f0229b52ff76fa5fa7447d"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "BouncingBall",
+  "path": "Effects/BouncingBall",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/BouncingBall",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-pow(tri(t*(1+floor(q*4)*.1)),2),.2);h+=floor(q*4)*.17",
+  "sha256": "13c281fb456e809fc1e14089969b2d194a126a3ed2ce08c4edddc12775ccf44b"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Breathing",
+  "path": "Effects/Breathing",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Breathing",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=.02+pow(wave(t),2)",
+  "sha256": "d168cb2872b9cb50266e9ea132fe0e45b9ffa980b1bbe8a89c7f129ee90cbb6d"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "BreathingCircle",
+  "path": "Effects/BreathingCircle",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/BreathingCircle",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(r-.5*wave(t),.24)",
+  "sha256": "f3049aa633abe87940c27f7f2e6ea7c9441e403a9f64a59cb332e54ebe1ff053"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Bubbles",
+  "path": "Effects/Bubbles",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Bubbles",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(hypot(x-wave(t),y-tri(t))-.21,.08)",
+  "sha256": "e1303cc118d01dd785bc287bf68805094a1b85b23a89540a4ede15de3df3c5f5"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Clock",
+  "path": "Effects/Clock",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Clock",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(fract(a-sec+.75)-.5,.04),pulse(fract(a-new Date().getMinutes()/60+.75)-.5,.06));h+=r",
+  "sha256": "c6120b1b191405b1df996b4937bd285b0f667e3991c328726f772fb8953cde73"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "ColorWheel",
+  "path": "Effects/ColorWheel",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/ColorWheel",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+t",
+  "sha256": "f51c03682c38e4746b734a40570ca0475c2b0fac6fb7dab3b4edfb80ffdc0177"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Comet",
+  "path": "Effects/Comet",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Comet",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(z-t),5*k)",
+  "sha256": "e0ace8750137558e69f1a73cf6168aa90570fa88447459c899c65f5e4344ebc1"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "CrossingBeams",
+  "path": "Effects/CrossingBeams",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/CrossingBeams",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=max(pulse(y-x+.3*sin(t*5)),pulse(y+x-1+.3*cos(t*5)))",
+  "sha256": "7a51d3097c26352ae128dae8166909315309b49dd945351f6b48506943379057"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "CustomBlink",
+  "path": "Effects/CustomBlink",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/CustomBlink",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t)<.5)",
+  "sha256": "f6a4fa5af29d1e7bb5e28985561a8759f41f1b540373fff284542521865c08fd"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "CustomGradientWave",
+  "path": "Effects/CustomGradientWave",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/CustomGradientWave",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=tri(q+t)*.46",
+  "sha256": "5319522c38fad8886500a50f856482697fb3521d4c5bd6136fa981f898cd58e6"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "CustomMarquee",
+  "path": "Effects/CustomMarquee",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/CustomMarquee",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*5-t*3)<.45);h+=floor(q*5-t*3)*.125",
+  "sha256": "cf05b8910098340cbecccb0f76ff003c1b28ec535865f62f8a5d1e5f1c6791ed"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "DoubleRotatingRainbow",
+  "path": "Effects/DoubleRotatingRainbow",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/DoubleRotatingRainbow",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+(r>.35?t:-t)",
+  "sha256": "672a5a31225bca98de9857e007e1c093279162022ca7382d56a8f16a84802479"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Fill",
+  "path": "Effects/Fill",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Fill",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(z<tri(t))",
+  "sha256": "121dcc7cc804b6403cc9a3080b17ab2d810b539321226a492bc994950b88046d"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "FractalMotion",
+  "path": "Effects/FractalMotion",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/FractalMotion",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let X=u*3,Y=v*2,n=0;while(n<18&&X*X+Y*Y<4){let tx=X*X-Y*Y-.7;Y=2*X*Y+.32*sin(t);X=tx;n++}h+=n/18;b=n===18?.04:1",
+  "sha256": "3a2c0f7fd7f8cd44ac008edaa6ce021914a80f27607328c26124c3e666e96ac1"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "GifPlayer",
+  "path": "Effects/GifPlayer",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/GifPlayer",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "bd83bb366285d5ba77b62c67ce9fd875c4cd13c18e46ef28372b481994e8c61b"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "GradientWave",
+  "path": "Effects/GradientWave",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/GradientWave",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t",
+  "sha256": "f6d574b861c17a4e2d9fba0bb2fa2808208f7dc553277ffa6281a1384e1843f2"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Hypnotoad",
+  "path": "Effects/Hypnotoad",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Hypnotoad",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(8*r+wave(4*a+t)-t);h+=r*2+t",
+  "sha256": "446296640e17509d4843827177b68d82cdf2de9de8770af1be6e3f2bf587f4e2"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Layers",
+  "path": "Effects/Layers",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Layers",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "4f7fb8cdb6894443c2b287ba5521b0868d1c2541df744ca19b3f44ab8f74252a"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Lightning",
+  "path": "Effects/Lightning",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Lightning",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "s=.15;b=+(rand(floor(t*12))>.83)*(.55+.45*j)",
+  "sha256": "e256220e42bcdab2e3cf77de5f57696c59d1d785c150defdf5e19dda842e6d13"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Marquee",
+  "path": "Effects/Marquee",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Marquee",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+((col+floor(t*8))%3===0)",
+  "sha256": "299406bec8649a032e87d012f5e40ae894dcb92d7ba7a211b79fb28db0b3d296"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Mask",
+  "path": "Effects/Mask",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Mask",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "e067ecb6a2d815674caddcdbfa7650f6fbb9760c2d4238f13e45128735a6300f"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Mosaic",
+  "path": "Effects/Mosaic",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Mosaic",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=rand(floor(q*6)+floor(y*3)*6)+.25*t",
+  "sha256": "debd3987e0a6b158b2154b31ffe8f01c2842c5387ce3fb6888d192d95d3e114f"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "MotionPoint",
+  "path": "Effects/MotionPoint",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/MotionPoint",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(clamp(1-abs(z-tri(t))*k),5)",
+  "sha256": "3b2e3ed83f5e15bced8bed41f7404924d26c545ee75b2bb5f7d5b1df6dc4f61c"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "MotionPoints",
+  "path": "Effects/MotionPoints",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/MotionPoints",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=row*.14;b=pow(fract(q-t*(1+row*.16)),5)",
+  "sha256": "9f898163b9e47a4cf41cdc0355911cc603d01b29e35a3b70d566becdea615353"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "MovingPanes",
+  "path": "Effects/MovingPanes",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/MovingPanes",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(q*4+t)*.25+floor(y*3-t)*.18",
+  "sha256": "933be2e25f78624512e715604091c0adfdc49c39ea0eff4fb4484ff558b989aa"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "NoiseMap",
+  "path": "Effects/NoiseMap",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/NoiseMap",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(5*q,3*y,t)",
+  "sha256": "ebd0fd6570693918d78c90620c9b3508218b637391275de9cc1afd75607687f4"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Policing",
+  "path": "Effects/Policing",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Policing",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.64*+(x>.5);b=+(x>.5)===(fract(t*4)>.5)?1:.06",
+  "sha256": "471355aceab29c3aada6b895f58d8f941bc32c63ccf20cc34327037145a30c00"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RadialRainbow",
+  "path": "Effects/RadialRainbow",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RadialRainbow",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=r*k*2-t",
+  "sha256": "2fc2aed8761d117e2487330fece88405a71fe4376ed57abee1f5d9d4296099e8"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Rain",
+  "path": "Effects/Rain",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Rain",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.55;b=pow(fract(y+rand(col)*8-t*(1+rand(col))),6)",
+  "sha256": "4de25b4fe8f125591a7cc84b0684ebce8e69b17446efb99208c1db988114a965"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RainbowWave",
+  "path": "Effects/RainbowWave",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RainbowWave",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t",
+  "sha256": "fda5c670ef44d852eee68290646138ad40f2e20ff1995dc5d811a5374be0d0b1"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RandomMarquee",
+  "path": "Effects/RandomMarquee",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RandomMarquee",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(q*3-t*3)<.26);h+=rand(floor(q*3-t*3))",
+  "sha256": "29d44f6c1d4983912ce3f49cebac1b11911ef366ec62c9b2e122ed716f66d36c"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RandomSpin",
+  "path": "Effects/RandomSpin",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RandomSpin",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(fract(a+t)*6)/6+rand(floor(t))",
+  "sha256": "fd998a305aa51073e314e2797beaba47ee9b32ff27b709d22dba128d924bd387"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RotatingBeam",
+  "path": "Effects/RotatingBeam",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RotatingBeam",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(a-t),7*k)",
+  "sha256": "1f09e3a5642c7dcb4d94221b20da968e8f4456c88ba7d91198603274aa49a08e"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "RotatingRainbow",
+  "path": "Effects/RotatingRainbow",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/RotatingRainbow",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+t",
+  "sha256": "fd03ff39b442c32eb9bc689324198f859fe75a80fb44569ef8ae0d642af28cff"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Sequence",
+  "path": "Effects/Sequence",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Sequence",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "fdd48b8eb90e88865ac5f725f5e4de5d52837b958f800fb24194c4222b1d944a"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Shaders",
+  "path": "Effects/Shaders",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Shaders",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "ed9d3ad3704cf8b21650c34131fd2973ed8486b8999b282898349cfbd6bde0c1"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "SmoothBlink",
+  "path": "Effects/SmoothBlink",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/SmoothBlink",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=.02+pow(wave(t),2)",
+  "sha256": "0bc4306c1617b297b10c65a51ab26e06a9f0db9382388c4a1a79b5406e3a6988"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "SparkleFade",
+  "path": "Effects/SparkleFade",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/SparkleFade",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(fract(seed*9+t*(1+seed)),9)",
+  "sha256": "02f96df5b401206f856a6a5b69ee503eba545ff90ae971568e340764ae02c281"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "SpectrumCycling",
+  "path": "Effects/SpectrumCycling",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/SpectrumCycling",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=t*.5",
+  "sha256": "4ad9736b1f1e6e12501d633a59636a0a7fd369da1c9a4ef704be8b0d1057e9df"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Spiral",
+  "path": "Effects/Spiral",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Spiral",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a*3+r*5*k-t",
+  "sha256": "3a470ed3320f57b0fff8ad797850f974834de88d2744639fad9426043ec1553c"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Stack",
+  "path": "Effects/Stack",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Stack",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=row*.08;b=+(y>1-fract(t*.27)||abs(y-fract(t*2))<.075)",
+  "sha256": "47b011b1ae683b6963e76b099003a7aed62ac3f11de3ffb43e031bcc50f67e1e"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "StarryNight",
+  "path": "Effects/StarryNight",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/StarryNight",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(wave(t*(1+seed)+seed*30),12)",
+  "sha256": "ac1d6dcfac81ab44db48a0db58c703f2b44ada886b656f9f60a14895d8e447b6"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Sunrise",
+  "path": "Effects/Sunrise",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Sunrise",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=tri(t*.1);h+=.14*b;s=1-.6*b",
+  "sha256": "810134f61fbb07f46e82bb905f451fa13b68c750638c9c805a102adf4921b804"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Swap",
+  "path": "Effects/Swap",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Swap",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.5*+(x<tri(t))",
+  "sha256": "f14bd58b726f418e6ce8a08418e06686b61e620ff7b0d07bf3ad9b74bb22fa43"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "SwirlCircles",
+  "path": "Effects/SwirlCircles",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/SwirlCircles",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+sin(r*9-t*3)",
+  "sha256": "103ec9fb60f84ed133b322667daa9ef38bf657fb61a6268fff24de13f1840738"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "SwirlCirclesAudio",
+  "path": "Effects/SwirlCirclesAudio",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/SwirlCirclesAudio",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+r*3+t;b=level",
+  "sha256": "8a03014f22f769ecee29498ec96b6b19fe248160e675260f3f257dd64a674eee"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Visor",
+  "path": "Effects/Visor",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Visor",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(z-tri(t),.16/k)",
+  "sha256": "b0fd55ceaf29a6af30d28c0e6e34d9f4f2b82f53d2f862b1b9534bef0e3a6e63"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "Wavy",
+  "path": "Effects/Wavy",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Wavy",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=wave(3*q+wave(y+t)-t)",
+  "sha256": "1c128c164cddad3d5031e7c96d87784d8191e05d6e2f0eac0b6db13c9caacc3b"
+ },
+ {
+  "repo": "OpenRGB",
+  "title": "ZigZag",
+  "path": "Effects/ZigZag",
+  "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/ZigZag",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(y-tri(2*q+t),.2)",
+  "sha256": "3122d2504279419260c79f54c64677f35c3821e56c4e1798da2ca9ccb5136d6a"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Animartrix",
+  "path": "examples/Animartrix",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Animartrix",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "6be5e1f38a05fb8ee90a48f31b38e3d885e234f3a0c5959875747f3332604a83"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Audio",
+  "path": "examples/Audio",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Audio",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level;h+=bass*.4+q",
+  "sha256": "3961bfaab66afc1ebbf2e5b44479f1a7432aba85f6a8f6099b80149e81a3d276"
+ },
+ {
+  "repo": "FastLED",
+  "title": "AudioReactive",
+  "path": "examples/AudioReactive",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/AudioReactive",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level;h+=bass*.4+q",
+  "sha256": "73d9e44f4f17cb0afb8220babe2bfa4f3f2d0ca282a7600a1e8d00e7ed873331"
+ },
+ {
+  "repo": "FastLED",
+  "title": "BeatDetection",
+  "path": "examples/BeatDetection",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/BeatDetection",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level;h+=bass*.4+q",
+  "sha256": "102af79614ee6ad4695b62ecc71e04504dde8534f6c0af387551402941df8a07"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Blink",
+  "path": "examples/Blink",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Blink",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(fract(t)<.5)",
+  "sha256": "95f158185a5fa506bcfcf9eb523142ef7eb8641aa7e5af38e4c582a6c202b9ba"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Blur",
+  "path": "examples/Blur",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Blur",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(clamp(1-hypot(x-wave(t),y-tri(t))),3)",
+  "sha256": "84ed832ce45b97bc53f31e4270dc0cf002f54e35520a008ad6f83331dd0a1f0e"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Blur2d",
+  "path": "examples/Blur2d",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Blur2d",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pow(clamp(1-hypot(x-wave(t),y-tri(t))),3)",
+  "sha256": "e853727d2a5fb47b0f3a947dd5556d7aa0eca3742fab863897a3b2616e21a314"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Chromancer",
+  "path": "examples/Chromancer",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Chromancer",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "e74ba74698899c4a59f4b509fca60a2be63db300b493ed10dc1b2e7192979e73"
+ },
+ {
+  "repo": "FastLED",
+  "title": "ColorPalette",
+  "path": "examples/ColorPalette",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/ColorPalette",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q-t",
+  "sha256": "3ad92829a35a852113d39b736d9d37c2de88055171b273e91fbbfa27fba7f06d"
+ },
+ {
+  "repo": "FastLED",
+  "title": "ColorTemperature",
+  "path": "examples/ColorTemperature",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/ColorTemperature",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.08+.5*+(x>.5);s=.45",
+  "sha256": "ff33ea17bdc26a29d0d658496abfc0e840e409666329662e4a7ace3026e658d1"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Corkscrew",
+  "path": "examples/Corkscrew",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Corkscrew",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a*3+r*5*k-t",
+  "sha256": "3de454e9691f9ff255d42ffd36e7b031e5c5a3c701c9b54a1ea612e9f2d58edb"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Cylon",
+  "path": "examples/Cylon",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Cylon",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(z-tri(t),.16/k)",
+  "sha256": "dd39154faa5a98e33b1ea5620c906d96400fe31914a6e434f8ef62c5beca0196"
+ },
+ {
+  "repo": "FastLED",
+  "title": "DemoReel100",
+  "path": "examples/DemoReel100",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/DemoReel100",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t;b=[1,beat,tri(q-t),j][floor(t/3)%4]",
+  "sha256": "63b1ea3a45bb110d63c77c94300d00a1360a3dffc86aae88a6d49b43a0d790fd"
+ },
+ {
+  "repo": "FastLED",
+  "title": "EaseInOut",
+  "path": "examples/EaseInOut",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/EaseInOut",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=pulse(x-wave(t)*wave(t),.14)",
+  "sha256": "8d92fc0c179cc2e0a840ef58ffff9fdabf67d249bd7d54e4c5cbe4bdbf6c318e"
+ },
+ {
+  "repo": "FastLED",
+  "title": "ElPanelReactive",
+  "path": "examples/ElPanelReactive",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/ElPanelReactive",
+  "audio": true,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=level;h+=bass*.4+q",
+  "sha256": "f0933d1c893a9748ffef441498246c79de1e584272c122a17ad02d28c2b0e402"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Fire2012",
+  "path": "examples/Fire2012",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Fire2012",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "0af053f8ccc0a1fb05e97514d2352daef40b5a6319a765ba3952529c068b5fb1"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Fire2012WithPalette",
+  "path": "examples/Fire2012WithPalette",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Fire2012WithPalette",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "cc0938c04a95a314efb7e2d530210bb7423225270c1978b3fd75f514485d4a88"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Fire2023",
+  "path": "examples/Fire2023",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Fire2023",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "0ab69f3b762fcd598cbd26c3c312cd8a21bd3fc993dd392b91419b1efb32450c"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FireCylinder",
+  "path": "examples/FireCylinder",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FireCylinder",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=clamp(noise(q*5,y*4+t*4,t)*2+y-1);h+=.14*b",
+  "sha256": "865b8f26e01039cd7387e8a0ac7b97dc132f3fbb3152c0730182ee255b5df12c"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FireMatrix",
+  "path": "examples/FireMatrix",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FireMatrix",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "let heat=clamp(.95*y+.92*noise(q*8,y*3+t*4,t)-.53);b=heat*1.6;h+=heat*.16;s=1-pow(heat,5)",
+  "sha256": "4a4f61090991330115c569426561b08d2a7d959667bd9b2508e9dd71ae96a078"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FirstLight",
+  "path": "examples/FirstLight",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FirstLight",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "b=+(col===floor(fract(t)*22))",
+  "sha256": "fcafb1bf98b6d85d1f90df3d5a87ee753c43faf45003fb8160636cce5b4131b4"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FlowField",
+  "path": "examples/FlowField",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FlowField",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t*(row%2?1:-1)",
+  "sha256": "89c02bb56ceb71a772f381153c2fa8476206890d2bf49bbaa0cc192d121ee5e2"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FlowRing",
+  "path": "examples/FlowRing",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FlowRing",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=a+t;b=pulse(r-.36,.15)",
+  "sha256": "c10a0f8aa32bb5a91dfe8186ebb309efcd28dc34d53e149ef92e986513504f0f"
+ },
+ {
+  "repo": "FastLED",
+  "title": "FluidSim",
+  "path": "examples/FluidSim",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/FluidSim",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "d64fe9b4a90942c9b16db6c08c33f6c2683c34f3d31b88685cbee04117218531"
+ },
+ {
+  "repo": "FastLED",
+  "title": "HSVTest",
+  "path": "examples/HSVTest",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/HSVTest",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q;s=y",
+  "sha256": "86324dec1afbd9ea3cc9b48bca5e8d4232200e3a7af0ecc0b89a172a9f0c60c3"
+ },
+ {
+  "repo": "FastLED",
+  "title": "LuminescentGrand",
+  "path": "examples/LuminescentGrand",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/LuminescentGrand",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "dbfea32049e3902735e9936742babde2551dda8cb236524c195f5f436e7051c7"
+ },
+ {
+  "repo": "FastLED",
+  "title": "MoodRing",
+  "path": "examples/MoodRing",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/MoodRing",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=t*.09+.06*wave(a);b=.6+.4*wave(t*.4)",
+  "sha256": "2144ee8eacfad9fdaab6981d05e6782c67e071887ceaae6668eb6bc7e3a50fae"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Noise",
+  "path": "examples/Noise",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Noise",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=noise(5*q,3*y,t)",
+  "sha256": "95499a01a4461daec4fe9294f5a6b1c87ca69153777874b14a844faeb5d28bce"
+ },
+ {
+  "repo": "FastLED",
+  "title": "NoisePlusPalette",
+  "path": "examples/NoisePlusPalette",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/NoisePlusPalette",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=floor(noise(q*5,4*y,t)*9)/9",
+  "sha256": "1b4562b4f25a28bdebadbc1d2ca9cc991d2a760ecef26f25f4bfd4940f23481c"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Pacifica",
+  "path": "examples/Pacifica",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Pacifica",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=.49+.12*wave(y+q+t*.3);b=.28+.38*wave(q*3+t+y)+.32*wave(q*5-t*1.3)",
+  "sha256": "aa76ad3182f25cf29fd1f97eaf822cbe39cd28103e0b013b10f95d5a5b1a205e"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Pride2015",
+  "path": "examples/Pride2015",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Pride2015",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+.18*sin(9*q+5*t)+t*.27;b=.25+.75*wave(q*3-t)",
+  "sha256": "12febf936f2e756683c280c3885da71251146ea64b670985ba198f9fba1e5e78"
+ },
+ {
+  "repo": "FastLED",
+  "title": "RGBSetDemo",
+  "path": "examples/RGBSetDemo",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/RGBSetDemo",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h=floor(q*3)/3",
+  "sha256": "7e169b8a7050b692a6de32614aa4890237a2cc74b3c19ceecc31a14d4da74084"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Sailboat",
+  "path": "examples/Sailboat",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Sailboat",
+  "audio": false,
+  "license": "Source",
+  "unsupported": true,
+  "sha256": "3cbee4bf54277c66a27292d4b0afbf05e1d7ea1b4b2ac6ae8747900f67f3d57b"
+ },
+ {
+  "repo": "FastLED",
+  "title": "TwinkleFox",
+  "path": "examples/TwinkleFox",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/TwinkleFox",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=seed;b=pow(tri(t*(.4+seed)+seed*17),5)",
+  "sha256": "f437baaf3f48ea7d6b3df18efb1cca4372c77be45f5dac72b8ed15aea5dbf8a4"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Wave",
+  "path": "examples/Wave",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Wave",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=q+t*.22;b=wave(2*q+t)",
+  "sha256": "09300d90a0fec0fb62b08c73c2c6618fe91e727039f5d72e6d70409abae0e851"
+ },
+ {
+  "repo": "FastLED",
+  "title": "Wave2d",
+  "path": "examples/Wave2d",
+  "url": "https://github.com/FastLED/FastLED/tree/master/examples/Wave2d",
+  "audio": false,
+  "license": "RGB Hub · adaptation",
+  "recipe": "h+=wave(t+q)*.5;b=pulse(y-wave(2*q-t),.22)",
+  "sha256": "f27408482f8d8bf41c4c943f3aa4062fe09f8339a24d05b794a06f51998e765b"
+ }
+]

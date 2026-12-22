@@ -1,0 +1,143 @@
+//! Output plugin catalogue shared by the desktop and the HID bridge.
+pub struct Family {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub models: &'static str,
+}
+macro_rules! families { ($(($id:literal,$title:literal,$models:literal)),+ $(,)?)=>{
+pub const FAMILIES:&[Family]=&[$(Family{id:$id,title:$title,models:$models}),+];
+}}
+families![
+    ("lamp", "LampArray", "ESP32-S2 · 87 LEDs"),
+    ("hid", "LampArray HID", "Keyboards / mice / lights"),
+    ("wooting", "Wooting", "One / Two / 60HE / 80HE"),
+    (
+        "razer",
+        "Razer Chroma",
+        "BlackWidow / Huntsman / Ornata / Cynosa / DeathStalker"
+    ),
+    ("steel", "SteelSeries", "Apex 3 / Apex 3 TKL"),
+    (
+        "logi",
+        "Logitech G",
+        "G213 / G410 / G512 / G513 / G810 / G910 / Pro"
+    ),
+    ("hyperx", "HyperX", "Alloy FPS RGB"),
+    ("xpg", "XPG", "Summoner"),
+    ("corsair", "Corsair RGB", "K65 / K68 / K70 / K95"),
+    ("k55", "Corsair K55", "RGB · 3 zones"),
+    ("ducky", "Ducky", "Shine 7 / One 2 RGB / TKL"),
+    ("acer", "Acer Nitro", "ENEC · zone RGB"),
+    ("asus", "ASUS ROG", "Strix / SCAR · per key"),
+    ("msi", "MSI", "SteelSeries laptop · 3 zones"),
+    ("vial", "VialRGB", "Vial · RGB Matrix"),
+    ("qmk", "QMK", "OpenRGB firmware · rev 9 / B–E"),
+    ("sense", "DualSense", "PS5 / Edge · USB + Bluetooth"),
+    ("ds4", "DualShock 4", "PS4 · USB + Bluetooth"),
+    ("kone", "ROCCAT Kone", "XTD / AIMO / Pure Ultra / Pro / Air / XP"),
+    ("viper", "Razer", "Viper Mini / Mouse Dock Chroma"),
+    ("g203", "Logitech", "G203 Lightsync"),
+    ("qck", "SteelSeries", "QcK Prism Cloth M / XL"),
+    ("mp750", "Cooler Master", "MP750 M / L / XL"),
+    (
+        "node",
+        "Corsair",
+        "Lighting Node Pro / Core · Commander Pro"
+    ),
+    ("nzxt", "NZXT", "Hue 2 / Ambient / Kraken X3"),
+    ("aura", "ASUS Aura", "USB motherboard headers"),
+    ("uni", "Lian Li", "UNI HUB SL"),
+    ("a1", "Cooler Master", "ARGB Gen 2 A1 / V2 / Mini"),
+    ("g933", "Logitech", "G933 headset"),
+    ("arctis", "SteelSeries", "Arctis 5 / v2"),
+    ("wled", "WLED", "DDP / DRGB"),
+    ("artnet", "Art-Net", "ArtDMX"),
+    ("sacn", "sACN", "E1.31"),
+    ("adalight", "Adalight", "Serial · Ada"),
+    ("hue", "Philips Hue", "Bridge · local API"),
+    ("nano", "Nanoleaf", "External control v2"),
+    ("govee", "Govee", "LAN · RGB"),
+    ("lifx", "LIFX", "LAN · SetColor"),
+    ("yeelight", "Yeelight", "LAN · RGB"),
+    ("mqtt", "MQTT / HA", "JSON light / MQTT 3.1.1"),
+    ("ha", "Home Assistant", "WebSocket · light"),
+];
+pub const DEFAULTS: &str = include_str!("../assets/outputs.json");
+pub fn settings_path() -> std::path::PathBuf {
+    #[cfg(target_os = "macos")]
+    let base = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+        .join("Library/Application Support");
+    #[cfg(not(target_os = "macos"))]
+    let base = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
+    base.join("RgbHub/outputs.json")
+}
+pub fn enabled(config: &serde_json::Value, id: &str) -> bool {
+    config[id].as_bool().unwrap_or(true)
+}
+
+pub fn group(index: usize) -> &'static [Family] {
+    let usb = FAMILIES.iter().position(|f| f.id == "sense").unwrap();
+    let lan = FAMILIES.iter().position(|f| f.id == "wled").unwrap();
+    match index {
+        0 => &FAMILIES[..usb],
+        1 => &FAMILIES[usb..lan],
+        _ => &FAMILIES[lan..],
+    }
+}
+pub fn create_settings() -> std::io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    let path = settings_path();
+    std::fs::create_dir_all(path.parent().unwrap())?;
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    match options.write(true).create_new(true).open(&path) {
+        Ok(mut f) => f.write_all(DEFAULTS.as_bytes())?,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    Ok(path)
+}
+#[test]
+fn output_pages() {
+    let mut ids = std::collections::HashSet::new();
+    for i in 0..3 {
+        assert!(group(i).len() <= 16);
+        for f in group(i) {
+            assert!(ids.insert(f.id))
+        }
+    }
+    assert_eq!(ids.len(), FAMILIES.len());
+}
+
+pub fn visible(
+    page: usize,
+    all: bool,
+    detected: &[String],
+    config: &serde_json::Value,
+) -> Vec<&'static Family> {
+    group(page)
+        .iter()
+        .filter(|f| {
+            all || (enabled(config, f.id) && (page == 2 || detected.iter().any(|id| id == f.id)))
+        })
+        .collect()
+}
+#[test]
+fn visibility() {
+    let ids = vec!["lamp".into(), "wooting".into()];
+    let cfg = serde_json::json!({"lamp":false,"wled":true});
+    assert_eq!(
+        visible(0, false, &ids, &cfg)
+            .iter()
+            .map(|f| f.id)
+            .collect::<Vec<_>>(),
+        ["wooting"]
+    );
+    assert_eq!(visible(2, false, &ids, &cfg).len(), group(2).len());
+    assert_eq!(visible(0, true, &ids, &cfg).len(), group(0).len());
+    assert!(visible(0, false, &[], &cfg).is_empty());
+}

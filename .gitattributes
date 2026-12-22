@@ -1,0 +1,6 @@
+# Preserve exact bytes for SHA-256 checked effects and embedded templates.
+assets/**/*.html -text
+*.js -text
+*.bin binary
+*.ico binary
+*.sh text eol=lf

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <WindowsAssemblies>$(MSBuildToolsPath)/runtimes/win/lib/net10.0</WindowsAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Service.cs;obj/broker/*.cs" />
+    <EmbeddedResource Include="obj/broker/keystream.bin" LogicalName="OpenSynapse.ChromaBroker.keystream.bin" />
+    <Reference Include="System.ServiceProcess.ServiceController" HintPath="$(WindowsAssemblies)/System.ServiceProcess.ServiceController.dll" />
+    <Reference Include="System.Diagnostics.EventLog" HintPath="$(WindowsAssemblies)/System.Diagnostics.EventLog.dll" />
+  </ItemGroup>
+</Project>

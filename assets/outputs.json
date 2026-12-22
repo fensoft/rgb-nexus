@@ -1,0 +1,80 @@
+{
+  "mapping": {
+    "brightness": 100,
+    "x": 0,
+    "y": 0,
+    "width": 1,
+    "height": 1,
+    "rotation": 0,
+    "mirror": false,
+    "fps": 60,
+    "mode": "canvas"
+  },
+  "lamp": {"mapping":{"fps":200}},
+  "a1": {"channel":0,"leds":60},
+  "node": {
+    "channel": 0,
+    "leds": 30
+  },
+  "nzxt": {
+    "channel": 0,
+    "leds": 40
+  },
+  "aura": {
+    "channel": 0,
+    "leds": 16
+  },
+  "uni": {
+    "channel": 0,
+    "fans": 1
+  },
+  "wled": {
+    "host": "",
+    "protocol": "ddp",
+    "leds": 60,
+    "columns": 60,
+    "serpentine": false
+  },
+  "artnet": {
+    "host": "",
+    "universe": 0,
+    "leds": 60
+  },
+  "sacn": {
+    "host": "",
+    "universe": 1,
+    "leds": 60
+  },
+  "adalight": {
+    "port": "",
+    "baud": 115200,
+    "leds": 60
+  },
+  "hue": {
+    "host": "",
+    "token": "",
+    "light": 1
+  },
+  "nano": {
+    "host": "",
+    "token": "",
+    "panels": []
+  },
+  "govee": {
+    "host": ""
+  },
+  "lifx": {
+    "host": ""
+  },
+  "yeelight": {
+    "host": ""
+  },
+  "mqtt": {"broker":"","tls":false,"username":"","password":"","topic":"rgbhub/light/set"},
+  "ha": {
+    "host": "",
+    "port": 8123,
+    "tls": false,
+    "token": "",
+    "entity": "light.desk"
+  }
+}

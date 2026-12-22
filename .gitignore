@@ -1,0 +1,16 @@
+/old/
+/target/
+/build/
+/dist/
+/service/.tools/
+__pycache__/
+/RGB Hub.exe
+/RGB Bridge.exe
+/RGB Nexus.exe
+
+# Local catalogue generation inputs; builds use the generated JSON.
+/tools/local/
+/assets/corpus/
+/assets/Raruu/
+/assets/stronk/
+/service/vendor/

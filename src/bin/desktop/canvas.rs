@@ -1,0 +1,367 @@
+use super::*;
+use rquickjs::{function::Func, Ctx, TypedArray};
+use std::{cell::RefCell, rc::Rc, sync::OnceLock};
+use tiny_skia::*;
+pub type Surface = Rc<RefCell<Vec<Pixmap>>>;
+fn color(s: &str, alpha: f32) -> Color {
+    let [r, g, b, a] = s
+        .parse::<csscolorparser::Color>()
+        .unwrap_or_default()
+        .to_rgba8();
+    Color::from_rgba8(r, g, b, (a as f32 * alpha.clamp(0., 1.)) as u8)
+}
+fn paint(s: &str, alpha: f32, op: &str) -> Paint<'static> {
+    let mut p = Paint::default();
+    p.blend_mode = match op {
+        "clear" => BlendMode::Clear,
+        "lighter" => BlendMode::Plus,
+        "multiply" => BlendMode::Multiply,
+        "screen" => BlendMode::Screen,
+        "destination-out" => BlendMode::DestinationOut,
+        "copy" => BlendMode::Source,
+        _ => BlendMode::SourceOver,
+    };
+    if let Some(v) = s
+        .starts_with('{')
+        .then(|| serde_json::from_str::<Value>(s).ok())
+        .flatten()
+    {
+        let num = |n: usize| v["args"][n].as_f64().unwrap_or_default() as f32;
+        let stops: Vec<_> = v["stops"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| {
+                GradientStop::new(
+                    t[0].as_f64().unwrap_or_default() as f32,
+                    color(t[1].as_str().unwrap_or(""), alpha),
+                )
+            })
+            .collect();
+        let shader = if v["args"].as_array().is_some_and(|a| a.len() == 6) {
+            RadialGradient::new(
+                tiny_skia::Point::from_xy(num(0), num(1)),
+                tiny_skia::Point::from_xy(num(3), num(4)),
+                num(5),
+                stops,
+                SpreadMode::Pad,
+                Transform::identity(),
+            )
+        } else {
+            LinearGradient::new(
+                tiny_skia::Point::from_xy(num(0), num(1)),
+                tiny_skia::Point::from_xy(num(2), num(3)),
+                stops,
+                SpreadMode::Pad,
+                Transform::identity(),
+            )
+        };
+        if let Some(shader) = shader {
+            p.shader = shader
+        }
+    } else {
+        p.set_color(color(s, alpha));
+    }
+    p
+}
+fn blank() -> Pixmap {
+    Pixmap::new(320, 200).unwrap()
+}
+pub fn bind(ctx: &Ctx<'_>, surface: &Surface) -> rquickjs::Result<()> {
+    let g = ctx.globals();
+    let images = surface.clone();
+    g.set(
+        "__image",
+        Func::from(move |id: usize, data: String| {
+            use base64::Engine;
+            if id >= 12 || data.len() > 2000000 {
+                return;
+            }
+            let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data) else {
+                return;
+            };
+            if bytes.len() < 24
+                || bytes[16..24]
+                    .chunks_exact(4)
+                    .any(|b| u32::from_be_bytes(b.try_into().unwrap()) > 1024)
+            {
+                return;
+            }
+            if let Ok(img) = Pixmap::decode_png(&bytes) {
+                let mut all = images.borrow_mut();
+                while all.len() <= id {
+                    all.push(blank())
+                }
+                all[id].draw_pixmap(
+                    0,
+                    0,
+                    img.as_ref(),
+                    &PixmapPaint::default(),
+                    Transform::identity(),
+                    None,
+                );
+            }
+        }),
+    )?;
+    let images = surface.clone();
+    g.set(
+        "__draw",
+        Func::from(
+            move |id: usize,
+                  path: Vec<f32>,
+                  s: String,
+                  a: f32,
+                  width: f32,
+                  op: String,
+                  m: Vec<f32>| {
+                if id >= 12
+                    || m.len() != 6
+                    || path.len() > 200000
+                    || !m
+                        .iter()
+                        .chain(&path)
+                        .all(|x| x.is_finite() && x.abs() < 1e7)
+                {
+                    return;
+                }
+                let mut all = images.borrow_mut();
+                while all.len() <= id {
+                    all.push(blank())
+                }
+                let map = &mut all[id];
+                let p = paint(&s, a, &op);
+                let tr = Transform::from_row(m[0], m[1], m[2], m[3], m[4], m[5]);
+                let mut b = PathBuilder::new();
+                let mut i = 0;
+                while i < path.len() {
+                    let v = &path[i..];
+                    i += match v[0] as u8 {
+                        0 if v.len() >= 3 => {
+                            b.move_to(v[1], v[2]);
+                            3
+                        }
+                        1 if v.len() >= 3 => {
+                            b.line_to(v[1], v[2]);
+                            3
+                        }
+                        2 if v.len() >= 5 => {
+                            b.quad_to(v[1], v[2], v[3], v[4]);
+                            5
+                        }
+                        3 if v.len() >= 7 => {
+                            b.cubic_to(v[1], v[2], v[3], v[4], v[5], v[6]);
+                            7
+                        }
+                        4 => {
+                            b.close();
+                            1
+                        }
+                        5 if v.len() >= 5 => {
+                            if let Some(r) = Rect::from_xywh(
+                                v[1] + v[3].min(0.),
+                                v[2] + v[4].min(0.),
+                                v[3].abs(),
+                                v[4].abs(),
+                            ) {
+                                if width == 0. {
+                                    map.fill_rect(r, &p, tr, None);
+                                    return;
+                                }
+                                b.push_rect(r)
+                            }
+                            5
+                        }
+                        _ => return,
+                    };
+                }
+                if let Some(path) = b.finish() {
+                    if width > 0. {
+                        map.stroke_path(
+                            &path,
+                            &p,
+                            &Stroke {
+                                width: width.min(2048.),
+                                ..Default::default()
+                            },
+                            tr,
+                            None,
+                        )
+                    } else {
+                        map.fill_path(&path, &p, FillRule::Winding, tr, None)
+                    }
+                }
+            },
+        ),
+    )?;
+    let images = surface.clone();
+    g.set(
+        "__write",
+        Func::from(
+            move |id: usize, bytes: TypedArray<u8>, x: i32, y: i32, w: i32| {
+                if w <= 0 || id >= 12 || x.unsigned_abs() > 8192 || y.unsigned_abs() > 8192 {
+                    return;
+                }
+                let mut all = images.borrow_mut();
+                while all.len() <= id {
+                    all.push(blank())
+                }
+                let dst = all[id].pixels_mut();
+                if let Some(data) = bytes.as_bytes() {
+                    for (i, c) in data.chunks_exact(4).enumerate().take(2073600) {
+                        let (u, v) = (x + i as i32 % w, y + i as i32 / w);
+                        if (0..320).contains(&u) && (0..200).contains(&v) {
+                            dst[(v * 320 + u) as usize] =
+                                ColorU8::from_rgba(c[0], c[1], c[2], c[3]).premultiply();
+                        }
+                    }
+                }
+            },
+        ),
+    )?;
+    let images = surface.clone();
+    g.set(
+        "__read",
+        Func::from(move |id: usize, x: i32, y: i32, w: i32, h: i32| {
+            let all = images.borrow();
+            let mut out = Vec::new();
+            if let Some(map) = all.get(id) {
+                for v in y..y.saturating_add(h.clamp(0, 200)) {
+                    for u in x..x.saturating_add(w.clamp(0, 320)) {
+                        if (0..320).contains(&u) && (0..200).contains(&v) {
+                            let c = map.pixels()[(v * 320 + u) as usize].demultiply();
+                            out.extend([c.red(), c.green(), c.blue(), c.alpha()]);
+                        } else {
+                            out.extend([0u8; 4])
+                        }
+                    }
+                }
+            }
+            out
+        }),
+    )?;
+    let images = surface.clone();
+    g.set(
+        "__copy",
+        Func::from(move |id: usize, src: usize, args: Vec<f32>, opacity: f32| {
+            let mut all = images.borrow_mut();
+            if id >= 12 || args.len() < 2 {
+                return;
+            }
+            let Some(image) = all.get(src).cloned() else {
+                return;
+            };
+            while all.len() <= id {
+                all.push(blank())
+            }
+            let d = if args.len() == 8 { 4 } else { 0 };
+            let sx = args.get(d + 2).copied().unwrap_or(320.) / 320.;
+            let sy = args.get(d + 3).copied().unwrap_or(200.) / 200.;
+            all[id].draw_pixmap(
+                0,
+                0,
+                image.as_ref(),
+                &PixmapPaint {
+                    opacity: opacity.clamp(0., 1.),
+                    ..Default::default()
+                },
+                Transform::from_row(sx, 0., 0., sy, args[d], args[d + 1]),
+                None,
+            );
+        }),
+    )?;
+    let images = surface.clone();
+    g.set(
+        "__text",
+        Func::from(
+            move |id: usize,
+                  text: String,
+                  x: f32,
+                  y: f32,
+                  s: String,
+                  font: String,
+                  align: String| {
+                static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
+                let Some(face) = FONT.get_or_init(|| {
+                    fontdue::Font::from_bytes(
+                        fs::read("C:/Windows/Fonts/segoeui.ttf").ok()?,
+                        Default::default(),
+                    )
+                    .ok()
+                }) else {
+                    return;
+                };
+                let size = font
+                    .split("px")
+                    .next()
+                    .and_then(|v| v.split_whitespace().last()?.parse::<f32>().ok())
+                    .unwrap_or(14.)
+                    .clamp(1., 200.);
+                let mut all = images.borrow_mut();
+                let Some(map) = all.get_mut(id) else { return };
+                let chars: Vec<_> = text.chars().take(128).collect();
+                let total: f32 = chars
+                    .iter()
+                    .map(|&c| face.metrics(c, size).advance_width)
+                    .sum();
+                let mut left = x - match align.as_str() {
+                    "center" => total / 2.,
+                    "right" | "end" => total,
+                    _ => 0.,
+                };
+                let col = color(&s, 1.).to_color_u8();
+                for ch in chars {
+                    let (m, alpha) = face.rasterize(ch, size);
+                    for (i, &a) in alpha.iter().enumerate() {
+                        let u = left as i64 + m.xmin as i64 + (i % m.width) as i64;
+                        let v = y as i64 - m.ymin as i64 - m.height as i64 + (i / m.width) as i64;
+                        if a > 0 && (0..320).contains(&u) && (0..200).contains(&v) {
+                            map.pixels_mut()[(v * 320 + u) as usize] =
+                                ColorU8::from_rgba(col.red(), col.green(), col.blue(), a)
+                                    .premultiply()
+                        }
+                    }
+                    left += m.advance_width;
+                }
+            },
+        ),
+    )?;
+    Ok(())
+}
+pub fn surface() -> Surface {
+    Rc::new(RefCell::new(vec![blank()]))
+}
+pub fn sample(images: &Surface, points: &models::Points) -> models::Preview {
+    let all = images.borrow();
+    points.map(|[x, y]| {
+        let c = all[0].pixels()[320 * y as usize + x as usize];
+        [c.red(), c.green(), c.blue()]
+    })
+}
+
+#[test]
+fn animation_tracks_key_centers() {
+    let image = surface();
+    for (i, c) in image.borrow_mut()[0].pixels_mut().iter_mut().enumerate() {
+        let x = i % 320;
+        *c =
+            PremultipliedColorU8::from_rgba((x % 256) as u8, (i / 320) as u8, (x / 256) as u8, 255)
+                .unwrap();
+    }
+    let mut p = Profile::default();
+    for (id, _, _) in models::items() {
+        let keys = models::shape(&id, layout());
+        let frame = sample(&image, &models::centers(&keys, &p));
+        for (i, k) in keys.iter().enumerate().filter(|(_, k)| k.w > 0) {
+            let x = (k.x + k.w / 2) * 320 / 840;
+            let y = (k.y + k.h / 2) * 200 / 252;
+            assert_eq!(frame[i], [x as u8, y as u8, (x / 256) as u8], "{id} {i}");
+        }
+    }
+    let keys = models::shape("ortho", layout());
+    let [x, y, _] = sample(&image, &models::centers(&keys, &p))[0];
+    p.offsets[0] = (84, 63);
+    assert_eq!(
+        sample(&image, &models::centers(&keys, &p))[0],
+        [x + 32, y + 50, 0]
+    );
+}
