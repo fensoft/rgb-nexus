@@ -27,7 +27,26 @@ No driver installation, vendor SDK, OpenRGB server or administrator access is re
 - MSI three-zone SteelSeries laptops, Acer Nitro ENEC keyboard zones, selected ASUS ROG Strix / SCAR boards.
 - VialRGB and QMK with the OpenRGB protocol (9/B/C/D/E) **already present in firmware**. Stock QMK or VIA alone is insufficient. RGB Nexus never flashes firmware.
 
-These are selected USB revisions, not whole product lines. See src/bin/hub/outputs.rs for exact matches. The 22×6 source grid is sampled or averaged; extra keys and nonstandard layouts can differ. Packet tests are not physical certification. Unknown interfaces are skipped.
+These are selected USB revisions, not whole product lines. See [interface matching](../src/bin/hub/outputs.rs) and [address tables](../src/bin/hub/topology.rs). Unknown interfaces are skipped. Packet tests are not physical certification.
+
+### Keyboard addressing and calibration
+
+Studio and Bridge v2 exchange a legacy image plus independent color lists for up to 32 attached keyboard interfaces, each with up to 512 addressable sites. The Bridge advertises the hardware layout and revision via local status. Each frame must match the current attachment ID, revision and site count. A stale list is discarded; it is not truncated or redirected to another device. macOS uses the same contract in memory. An older Windows Bridge uses the unchanged 396-byte v1 grid. Game inputs, WLED DRGB and accessories retain their existing grid adapters.
+
+| Output | Native addressing | Detection and limits |
+|---|---|---|
+| Logitech G810, G910, G512, G513 | 104 HID usages, including 17 keypad keys | G810 report tests distinguish top-row 1 from keypad 1. G410 and Pro use 87. Ambiguous control interfaces are skipped. |
+| SMK X51, ESP32-S2, other LampArray | Reported lamp indices | X51 (258A:0016) identified on Windows by a read-only query: 87 lamps, 360 × 120 mm. Generic devices require manual template choice. The 512-lamp case was simulated. |
+| Ducky, Corsair RGB except K55, HyperX Alloy FPS RGB, XPG Summoner | Driver-specific tables | Known sizes select a template. Extra, ISO and shared positions can need calibration. |
+| Razer, Wooting, supported ASUS ROG | Matrix report positions | Report slots can include unused locations. Known Razer and Wooting IDs select templates; ASUS uses manual choice. |
+| VialRGB, QMK OpenRGB | Firmware-reported addresses | Manual template; protocol-specific limits still apply. |
+| Corsair K55, Logitech G213, SteelSeries Apex 3, MSI and Acer zones | Zones only | Per-key calibration is unavailable. The K55 three-zone report is tested in simulation. |
+
+Use **Layout → Calibrate LEDs** with Studio as the active source. The LED number is the protocol address; the counter is its position in the address list. Cycle addresses and confirm only after checking the physical key. Assigning an occupied address offers a swap, or reassignment if the selected key had no previous address. Test flashes end after five seconds, on exit or on loss of the stream. Cancel does not undo previously confirmed assignments.
+
+Mappings live in `calibration.json` beside the profile, outside portable backups. A unique serial fingerprint and topology revision enable automatic recall. With no serial or known duplicate serials, choose **Re-link** after reconnecting; cycle the numbered saved mappings and verify with **Test**. A topology revision change starts a separate mapping.
+
+Physical checks still needed: compare the two 1 keys on a full-size board, exchange their assignments and reconnect; verify independent outputs on two identical keyboards and verify a three-zone keyboard. The Studio self-test uses simulated devices and cannot certify these cases.
 
 ## Protocol references and credits
 

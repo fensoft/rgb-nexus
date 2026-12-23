@@ -20,6 +20,14 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
 - Closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
 
+### Keyboard detection and calibration
+
+**Layout** distinguishes the device model from the keyboard language. New profiles automatically follow a single recognized keyboard. Older profiles retain their saved model. Choose a template manually to override detection, or **Use detected model** to follow a recognized device again. If several keyboards are present, click the device name to cycle through them. The template is shared; LED assignments are per attachment. Search for **ISO 105** for the extra key beside left Shift.
+
+With Studio controlling the lights, select **Calibrate LEDs**, click a key, then use the arrows to find the blinking LED. Confirm or swap, or press Escape to cancel the current test. See [addressing and recovery](OUTPUTS.md#keyboard-addressing-and-calibration) for device support, duplicate units and legacy mode.
+
+![Calibration on a simulated ISO keyboard](screenshots/calibration.png)
+
 ### Live diagnostics
 
 Open **Outputs → Diagnostics**. Select Diagnostics again to return to the device controls. Use the arrows to page through more than six interfaces.
