@@ -20,7 +20,53 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
 - Closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
 
+### Shared 2D canvas
+
+Open **Layout → 2D canvas**. The first view is a preview: existing profiles keep their original output until you choose **Enable canvas**. The same switch restores the original rendering without deleting the scene. Select **Keyboard** above the preview to edit individual keys. The canvas shows the keycaps in the selected template; physical LEDs outside a compact template still receive their colors.
+
+![Canvas preview with simulated SMK X51, Kone and 16-LED Aura](screenshots/canvas.png)
+
+1. Enable devices in **Outputs**. Each connected output appears automatically. Use the arrows in the inspector to select overlapping or disconnected devices. Offline placements remain editable.
+2. **Fit** (or **0**) frames all devices. The wheel zooms around the pointer; hold the middle mouse button to pan. **F11** opens the full-screen canvas. Escape closes a menu or field first, then exits full screen. Navigation does not change LED positions.
+3. Drag an object to move it. **Snap** shows alignment guides near the grid and other devices. Arrow keys move by 0.1% of the scene without snapping. The green corner, size buttons and numeric width/height preserve the aspect ratio. Click a field, enter a percentage and press Enter; Escape cancels. Rotate by dragging the slider or entering degrees. The object scales down only if necessary to fit.
+4. Ctrl-click (Command-click on Mac) selects additional devices. **Group** moves them as a unit. **Lock** protects placements. Right-click a device to identify, lock, group, mirror, rotate or reset it. **Identify** briefly alternates white and black on the selected output only, respecting brightness settings. It is unavailable during external control.
+5. Cycle **Shape** to sample calibrated **Keys**, one **Point**, a **Line**, a **Grid**, or averaged **Zones**. For strips, choose **Curve** or **Corner**, then adjust the bend from −100% to +100%. Zero restores a straight line. **Mirror** reverses local horizontal order. Reset restores the default shape and placement.
+6. Toggle **Glow** and **Backdrop** to change the preview, not hardware brightness. **Lighting** automatically fits the entire setup. Hover a native card to preview it on the devices without changing output; click to select. Active scripts render on the scene; for sparse pixel scripts, preview-only locations use nearby rendered samples so the preview cannot change hardware pixel iteration order.
+7. **Enable canvas** sends the spatial result to devices. Games and incoming WLED retain priority and their original grid mapping.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Undo / redo the last scene edit (64 steps) |
+| Ctrl+G / Ctrl+Shift+G | Group / ungroup |
+| Ctrl+L | Lock / unlock |
+| 0 / Ctrl+0 | Fit the scene |
+| F11 / Escape | Enter or leave full screen |
+
+![Lighting with a bent strip and animated background](screenshots/scene-lighting.png)
+
+Positions use relative coordinates. The first save of an older profile preserves the original as `studio.pre-scene.json` in the settings folder. Version 2 backups contain layout geometry and accept version 1 imports. They exclude hardware bindings, USB serials, LED calibration and connection settings. On another computer, matching output families take the saved slots in order; check placements if several units are identical.
+
+### Tools above the canvas
+
+The right panel follows the selected tool. Use **Properties** for ordinary positioning and **Devices** to select a device hidden behind another one. Editing a layout does not turn on the canvas automatically.
+
+| Tool | How to use it |
+|---|---|
+| Devices | Select a row, rename it and press Enter. The eye hides it from the preview, not from hardware. Use the slider to dim just that device. Offline devices retain their position until you confirm removal. |
+| Strips | Choose a strip with the arrows. Start with a line, circle, rectangle, U, L or free path. Drag a white handle, Ctrl-click near an edge to insert a point, or use Add and Delete. Open or close the loop. The orange marker shows the first address. Change its offset or reverse direction without rearranging cables. |
+| Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. They do not assign separate animations. |
+| Desk | Enter millimetres for your desktop, display and selected device. The device keeps its proportions. Turn on the desk outline and monitor guide; drag the monitor in this tab. Choose **Strips → Surround screen** to match it. Calibrated sizes are estimates until measured; the SMK X51 shortcut uses its reported 360 × 120 mm light area. |
+| Layouts | Save a named snapshot. Click a thumbnail to switch instantly, or Ctrl-click to select without loading. Duplicate, rename, replace or delete a selection. The four starting layouts are Gaming, Office, Ambilight and Sim Racing. They arrange existing devices and leave locked devices in place. Ambilight is a placement preset, not screen capture. |
+
+![Free strip control points](screenshots/strip-path.png)
+
+![Selecting and painting a named group of keys](screenshots/zones.png)
+
+**Local data.** Import a PNG or JPEG up to 20 MiB in Desk. Studio keeps a resized copy locally, not the original path. It is a visual guide and does not change LED colors. Named layouts are saved in `layouts.json` beside the profile. A layout restores the keyboard geometry, device positions, strip paths and paint without switching effects or changing the canvas on/off state. **Export** writes the selected saved layout, or the current layout when nothing is selected. Layout-only JSON excludes connection details, hardware fingerprints and local background images; import adds a layout rather than overwriting one of the same name.
+
 ### Keyboard detection and calibration
+
+The keyboard editor is separate from the 2D canvas tools. Select **Layout → Keyboard** to open it.
 
 **Layout** distinguishes the device model from the keyboard language. New profiles automatically follow a single recognized keyboard. Older profiles retain their saved model. Choose a template manually to override detection, or **Use detected model** to follow a recognized device again. If several keyboards are present, click the device name to cycle through them. The template is shared; LED assignments are per attachment. Search for **ISO 105** for the extra key beside left Shift.
 

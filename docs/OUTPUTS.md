@@ -48,6 +48,18 @@ Mappings live in `calibration.json` beside the profile, outside portable backups
 
 Physical checks still needed: compare the two 1 keys on a full-size board, exchange their assignments and reconnect; verify independent outputs on two identical keyboards and verify a three-zone keyboard. The Studio self-test uses simulated devices and cannot certify these cases.
 
+## Shared canvas transport
+
+An enabled scene can override individual addresses with paint. These overrides follow physical LED indices, including when a strip is reversed or its first LED changes. Erasing paint restores the running effect at that address. The scene's per-device brightness multiplies the profile level and output gain. Visibility is editor-only: hiding a device does not turn it off. Game and WLED takeover still use their original mapping.
+
+Use the matching Studio and Bridge builds for **Layout → 2D canvas**. Older versions do not advertise canvas endpoints. The legacy grid remains available when the canvas is disabled, for game and WLED input, and as a fallback while a new output registers.
+
+The local status response advertises `surfaces` separately from keyboard calibration. Each carries an attachment ID, revision, family, site count and a local binding fingerprint. The scene uses the existing v2 batch with reserved high-bit IDs. It supports up to 32 scene slots, 512 keyboard lamps and 4096 pixels per supported network/serial destination (490 for WLED DRGB). Physical device limits still apply. Stale IDs, unexpected lengths and mismatched revisions do not override the fallback.
+
+Studio converts prior per-output regions, rotations and mirroring into initial placements. Full-frame mappings use device-specific defaults instead of stacking every item. Once enabled, the canvas applies placement and output brightness before transmission. The Bridge does not apply the region or brightness a second time. Rate limits, driver-specific channel selection, channel order and packet framing remain in the output workers.
+
+Bindings use the local HID path fingerprint and, when available, a serial fingerprint. An unambiguous serial can recover its position after a port change. A device without a serial may appear as a new item after moving to another port. Network outputs use one slot per protocol. The preview shows sampled RGB, not measured physical light or an acknowledgement from UDP devices.
+
 ## Protocol references and credits
 
 - [OpenRGB contributors](https://github.com/CalcProgrammer1/OpenRGB/tree/e4ed1f9392cb081fa683917d9aa91d9baec9bc05/Controllers) — HID protocols, device IDs and LED address maps (GPL-2.0-or-later).
