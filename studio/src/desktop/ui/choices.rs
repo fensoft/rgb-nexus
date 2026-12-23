@@ -247,6 +247,26 @@ mod tests {
         assert_eq!(c.pick(0).as_deref(), Some("mini:wooting-60he"));
     }
     #[test]
+    fn ansi_61_fn_right() {
+        let mut c = Choices::new(Kind::Model);
+        for ch in "ansi 61 fn right".chars() {
+            c.input(ch as u32);
+        }
+        let id = c.pick(0).expect("missing 60% preset");
+        let keys = models::shape(&id, legends("00000409"));
+        assert_eq!(keys.iter().filter(|k| k.w > 0).count(), 61);
+        assert_eq!(keys[73].name, "/ ↑");
+        assert_eq!(keys[83].x + keys[83].w, keys[74].x + keys[74].w);
+        assert!((keys[73].x - keys[81].x).abs() <= 1);
+        assert_eq!(
+            [80, 81, 82, 83].map(|i| keys[i].name.as_str()),
+            ["Alt ←", "Menu ↓", "Ctrl →", "Fn"]
+        );
+        let fr = legends("0000040c");
+        let up = format!("{} ↑", fr[73].name);
+        assert_eq!(models::shape(&id, fr)[73].name, up);
+    }
+    #[test]
     fn languages() {
         let mut c = Choices::new(Kind::Language);
         assert!(c.hits.len() > 8000);

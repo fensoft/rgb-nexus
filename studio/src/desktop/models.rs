@@ -3,7 +3,7 @@ use super::*;
 const GROUPS:&[(&str,&str,&str)]=&[
 ("tkl","TKL","Tenkeyless|Logitech G Pro X TKL|Logitech G915 TKL|Logitech G413 TKL SE|Razer Huntsman V2 TKL|Razer BlackWidow V3 TKL|Corsair K70 RGB TKL|SteelSeries Apex Pro TKL|HyperX Alloy Origins Core|Wooting One|Keychron Q3|Keychron K8|Keychron V3|Ducky One 3 TKL|Glorious GMMK TKL|Cooler Master CK530|ASUS ROG Strix Scope TKL|Redragon K552|Leopold FC750R|Filco Majestouch 2 TKL"),
 ("full","100%","Full size|Logitech G213|Logitech G512|Logitech G815|Logitech G915|Logitech MX Keys S|Razer Huntsman V2|Razer BlackWidow V3|Razer Ornata V3|Corsair K70 RGB Pro|Corsair K60 RGB Pro|SteelSeries Apex 3|SteelSeries Apex Pro|HyperX Alloy Origins|Wooting Two HE|Keychron Q6|Keychron K10|Keychron V6|Ducky One 3 Full Size|Glorious GMMK Full Size|Cooler Master CK550|ASUS ROG Strix Scope II|Redragon K582|Leopold FC900R|Cherry MX Board 3.0 S|MSI Vigor GK50 Elite"),
-("mini","60%","Compact|Wooting 60HE|Razer Huntsman Mini|Corsair K65 RGB Mini|SteelSeries Apex Pro Mini|HyperX Alloy Origins 60|Ducky One 2 Mini|Ducky One 3 Mini|Keychron Q4|Keychron K12|Royal Kludge RK61|Glorious GMMK Compact|Anne Pro 2|Vortex Pok3r"),
+("mini","60%","Compact|ANSI 61 Fn Right|Wooting 60HE|Razer Huntsman Mini|Corsair K65 RGB Mini|SteelSeries Apex Pro Mini|HyperX Alloy Origins 60|Ducky One 2 Mini|Ducky One 3 Mini|Keychron Q4|Keychron K12|Royal Kludge RK61|Glorious GMMK Compact|Anne Pro 2|Vortex Pok3r"),
 ("arrows","65%","Compact with arrows|Keychron Q2|Keychron K6|Keychron V2|Ducky One 2 SF|Ducky One 3 SF|Razer BlackWidow V3 Mini|ASUS ROG Falchion|HyperX Alloy Origins 65|Corsair K65 Pro Mini|Akko 3068B|Royal Kludge RK68|Glorious GMMK 2 65|Epomaker TH66|Leopold FC660M"),
 ("compact","75%","Compact with F-row|Keychron Q1|Keychron K2|Keychron V1|Keychron K3|Glorious GMMK Pro|Razer BlackWidow V4 75|ASUS ROG Azoth|Corsair K65 Plus|Royal Kludge RK84|Akko 5075B|NuPhy Air75|Epomaker TH80|Aula F75|Rainy 75|MonsGeek M1"),
 ("dense","96%","Compact full size|Keychron K4|Keychron Q5|Keychron V5|Royal Kludge RK100|Royal Kludge RK96|NuPhy Air96|Akko 3098B|ASUS ROG Strix Scope II 96|Aula F99|Leopold FC980M"),
@@ -48,6 +48,18 @@ pub fn shape(id: &str, mut keys: Vec<Key>) -> Vec<Key> {
     let mini = matches!(kind, "mini" | "split60" | "arrows");
     let split = matches!(kind, "split" | "split60");
     let pad = matches!(kind, "full" | "left" | "dense" | "pad" | "macfull");
+    if id == "mini:ansi-61-fn-right" {
+        // ANSI bottom row: 1.25u modifiers around a 6.25u spacebar, at 45 px/u.
+        let edges = [0, 56, 113, 169, 450, 506, 563, 619, 675];
+        for (key, span) in keys[76..84].iter_mut().zip(edges.windows(2)) {
+            key.x = span[0];
+            key.w = span[1] - span[0] - 4;
+        }
+        keys[73].name.push_str(" ↑");
+        for (key, name) in keys[80..84].iter_mut().zip(["Alt ←", "Menu ↓", "Ctrl →", "Fn"]) {
+            key.name = name.into();
+        }
+    }
     if matches!(kind, "mac" | "macfull") {
         for (i, name) in [(77, "Opt"), (78, "Cmd"), (80, "Cmd"), (81, "Opt")] {
             keys[i].name = name.into()
