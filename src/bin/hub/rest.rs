@@ -161,7 +161,7 @@ pub fn serve(server: Server) {
                     "aura" => "4",
                     "msi" | "ambient" => "5",
                     "logitech" => "6",
-                    "rust" => "7",
+                    "rust" | "native" => "7",
                     _ => "2",
                 }
             };

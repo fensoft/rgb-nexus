@@ -1,5 +1,32 @@
 use super::*;
 #[test]
+fn v2_wire_preserves_each_led_and_rejects_bad_frames() {
+    use crate::scene::*;
+    for n in [87, 104, 105, 512] {
+        let frame = DeviceFrame {
+            device: 42,
+            revision: 7,
+            colors: (0..n).map(|i| [i as u8, (i >> 8) as u8, 17]).collect(),
+            probe: Some(n - 1),
+        };
+        let batch = Batch {
+            legacy: [[9; 3]; 87],
+            devices: vec![frame],
+        };
+        let mut bytes = Vec::new();
+        batch.write_to(&mut bytes).unwrap();
+        assert_eq!(Batch::read_from(&mut bytes.as_slice()).unwrap(), batch);
+        bytes.pop();
+        assert!(Batch::read_from(&mut bytes.as_slice()).is_err());
+        let mut bad = batch.clone();
+        bad.devices[0].probe = Some(n);
+        assert!(bad.write_to(&mut Vec::new()).is_err());
+        bad.devices[0].colors = vec![[0; 3]; 513];
+        assert!(bad.write_to(&mut Vec::new()).is_err());
+    }
+    assert!(Batch::read_from(&mut [255u8; 32].as_slice()).is_err());
+}
+#[test]
 fn catalogue() {
     let mut seen = std::collections::HashSet::new();
     let mut ids = std::collections::HashSet::new();

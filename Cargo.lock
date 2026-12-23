@@ -3400,6 +3400,7 @@ dependencies = [
  "crc32fast",
  "hidapi",
  "rustls",
+ "serde",
  "serde_json",
  "serialport",
  "tiny_http",

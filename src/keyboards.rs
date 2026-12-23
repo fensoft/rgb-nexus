@@ -1,4 +1,44 @@
 //! Output plugin catalogue shared by the desktop and the HID bridge.
+
+/// Called only after the HID interface has matched the driver allowlist and
+/// the protocol handshake succeeded. Never infer a model from a vendor alone.
+pub fn detected_model(vid: u16, pid: u16, driver: &str, count: usize) -> Option<&'static str> {
+    Some(match (vid, pid, driver, count) {
+        (0x258a, 0x0016, "hid", 87) => "tkl:smk-x51",
+        (0xcafe, 0x4010, "lamp", 87) => "tkl",
+        (0x046d, 0xc336, "logi", 0) => "full:logitech-g213",
+        (0x046d, 0xc330 | 0xc339, "logi", 87) => "tkl",
+        (0x046d, 0xc331 | 0xc337, "logi", 104) => "full:logitech-g810",
+        (0x046d, 0xc32b | 0xc335, "logi", 104) => "full:logitech-g910",
+        (0x046d, 0xc342, "logi", 104) => "full:logitech-g512",
+        (0x046d, 0xc33c, "logi", 104) => "full:logitech-g513",
+        (0x31e3, p, "wooting", 126) if p & 15 <= 2 => match p & 0xfff0 {
+            0x1100 => "tkl:wooting-one",
+            0x1200 | 0x1210 => "full",
+            0x1220 | 0x1230 => "full:wooting-two-he",
+            0x1300 | 0x1310 | 0x1320 | 0x1340 => "mini:wooting-60he",
+            0x1400 => "tkl:wooting-80he",
+            _ => return None,
+        },
+        (0x1532, 0x0257 | 0x0282, "razer", _) => "mini:razer-huntsman-mini",
+        (0x1532, 0x026b, "razer", _) => "tkl:razer-huntsman-v2-tkl",
+        (0x1532, 0x0a24, "razer", _) => "tkl:razer-blackwidow-v3-tkl",
+        (0x1532, 0x0209 | 0x0243, "razer", _) => "tkl",
+        (0x1532, 0x024e, "razer", _) => "full:razer-blackwidow-v3",
+        (0x1532, 0x026c, "razer", _) => "full:razer-huntsman-v2",
+        (0x1532, 0x0203|0x0216|0x021e|0x0227|0x022a|0x0241|0x0293|0x0228|0x025d|0x025e|0x0266|0x02a6|0x025a, "razer", _) => "full",
+        (0x1b1c, 0x1b17|0x1b37|0x1b39, "corsair", _) => "tkl",
+        (0x1b1c, 0x1b4f|0x1b13|0x1b33|0x1b38|0x1b49|0x1b6b|0x1b55|0x1b11|0x1b2d|0x1b82,"corsair",_) => "full",
+        (0x04d9, 0x0356, "ducky", _) => "tkl",
+        (0x04d9, 0x0348, "ducky", _)
+        | (0x0951, 0x16dc, "hyperx", _)
+        | (0x125f, 0x9418, "xpg", _) => "full",
+        (0x1038, 0x161a, "steel", _) => "full:steelseries-apex-3",
+        (0x1038, 0x1622, "steel", _) => "tkl",
+        (0x1b1c, 0x1b3d, "k55", _) => "full",
+        _ => return None,
+    })
+}
 pub struct Family {
     pub id: &'static str,
     pub title: &'static str,

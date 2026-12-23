@@ -25,6 +25,11 @@ pub fn send(frame: &rgb_hub::Frame) -> bool {
 pub fn status() -> Value {
     state().status()
 }
+pub fn send_batch(batch: Batch) -> bool {
+    let mut hub = state();
+    hub.submit(batch);
+    !hub.suspended
+}
 
 static POWER: std::sync::Condvar = std::sync::Condvar::new();
 pub(super) fn wait_frame(ms: u64, generation: u64) {
@@ -42,6 +47,7 @@ pub fn stop() {
         let mut s = state();
         s.suspended = true;
         s.set("desktop", None);
+        s.set("native", None);
     }
     POWER.notify_all();
     // Workers remove their entry after releasing the HID handle. Never block

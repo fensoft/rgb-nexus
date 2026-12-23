@@ -9,9 +9,10 @@ mod mac_bridge;
 pub mod output_form;
 #[cfg(target_os = "macos")]
 pub mod mac_output {
-    pub use crate::mac_bridge::mac::{configure, send, start, status, stop, suspend};
+    pub use crate::mac_bridge::mac::{configure, send, send_batch, start, status, stop, suspend};
 }
 pub mod plugins;
+pub mod scene;
 pub use effects::*;
 pub type Frame = [[u8; 3]; 87];
 pub const CELLS: [usize; 87] = [

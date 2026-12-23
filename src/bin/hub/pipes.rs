@@ -13,6 +13,32 @@ use win::Win32::{
 };
 include!("keys.rs");
 
+#[test]
+fn v2_named_pipe_frames_are_independent() {
+    let name = format!("RgbHub-test-v2-{}", std::process::id());
+    let server = pipe(&name, false).unwrap();
+    let mut client = std::fs::OpenOptions::new()
+        .write(true)
+        .open(format!(r"\\.\pipe\{name}"))
+        .unwrap();
+    connect(&server).unwrap();
+    let mut input = io::BufReader::new(server);
+    for n in [104, 512, 87, 105] {
+        let frame = DeviceFrame {
+            device: 5,
+            revision: 8,
+            colors: vec![[1, 2, 3]; n],
+            probe: Some(n - 1),
+        };
+        let batch = Batch {
+            legacy: [[0; 3]; 87],
+            devices: vec![frame],
+        };
+        batch.write_to(&mut client).unwrap();
+        assert_eq!(Batch::read_from(&mut input).unwrap(), batch);
+    }
+}
+
 // Separate process for the opt-in benchmark; never open HID or production pipes.
 #[test]
 #[ignore = "run via tools/benchmark-diagnostics.ps1"]
@@ -149,6 +175,13 @@ fn listen(id: &str, name: &str) -> io::Result<()> {
     let mut f = pipe(name, id == "logitech")?;
     connect(&f)?;
     match id {
+        "native" => {
+            let mut reader = io::BufReader::new(f);
+            loop {
+                let batch = Batch::read_from(&mut reader)?;
+                state().submit(batch);
+            }
+        }
         "sdk" => {
             state().broker = true;
             loop {
@@ -173,6 +206,7 @@ pub fn start() {
         WTSGetActiveConsoleSessionId()
     });
     for (id, name) in [
+        ("native", "RgbHubEffects-v2"),
         ("rust", "RgbHubEffects-v1"),
         ("msi", "RgbHubMsi-v1"),
         ("aura", "RgbHubAura-v1"),

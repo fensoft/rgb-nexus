@@ -1,4 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+use rgb_hub::scene::{Batch, DeviceFrame, Topology};
 use rgb_hub::{diagnostics, CELLS};
 use serde_json::{json, Value};
 use std::{
@@ -26,6 +27,9 @@ type Grid = [[u8; 3]; 132];
 const BLACK: Grid = [[0; 3]; 132];
 #[derive(Default)]
 struct State {
+    keyboards: Vec<Topology>,
+    native: Vec<DeviceFrame>,
+    probe: Option<(u64, usize, Instant, Instant)>,
     sources: Vec<(String, Grid)>,
     diagnostics: diagnostics::Outputs,
     revision: u64,
@@ -45,10 +49,71 @@ struct State {
     suspended: bool,
 }
 impl State {
+    fn submit(&mut self, mut batch: Batch) {
+        if self.suspended || !batch.valid() {
+            return;
+        }
+        // A hotplug can race the status poll. Ignore stale devices individually;
+        // never apply their data to a new device in the same slot.
+        batch
+            .devices
+            .retain(|d| self.keyboards.iter().any(|t| t.accepts(d)));
+        let now = Instant::now();
+        self.probe = batch.devices.iter().find_map(|d| {
+            d.probe.map(|i| {
+                let start = self
+                    .probe
+                    .filter(|p| {
+                        p.0 == d.device
+                            && p.1 == i
+                            && now.duration_since(p.3) < Duration::from_secs(1)
+                    })
+                    .map_or(now, |p| p.2);
+                (d.device, i, start, now)
+            })
+        });
+        let changed = self.native != batch.devices;
+        self.native = batch.devices;
+        let rev = self.revision;
+        self.set("native", Some(rgb_hub::grid(&batch.legacy)));
+        if changed && rev == self.revision && self.winner().is_some_and(|v| v.0 == "native") {
+            self.received = Some(now);
+            self.revision += 1;
+        }
+    }
+
+    fn native_colors(
+        &self,
+        device: u64,
+        now: Instant,
+    ) -> (Option<Vec<[u8; 3]>>, Option<(usize, bool)>) {
+        if self.suspended || !self.winner().is_some_and(|w| w.0 == "native") {
+            return (None, None);
+        }
+        let colors = self
+            .native
+            .iter()
+            .find(|f| f.device == device)
+            .map(|f| f.colors.clone());
+        let probe = self
+            .probe
+            .filter(|p| {
+                p.0 == device
+                    && now.saturating_duration_since(p.3) < Duration::from_secs(1)
+                    && now.saturating_duration_since(p.2) < Duration::from_secs(6)
+            })
+            .map(|p| {
+                (
+                    p.1,
+                    (now.saturating_duration_since(p.2).as_millis() / 350) % 2 == 0,
+                )
+            });
+        (colors, probe)
+    }
     fn set(&mut self, id: &str, g: Option<Grid>) {
         let was_active = self.winner().is_some_and(|v| v.0 == id);
         if let Some(g) = g {
-            if id == "rust" || (cfg!(target_os = "macos") && id == "desktop") {
+            if matches!(id, "rust" | "native") || (cfg!(target_os = "macos") && id == "desktop") {
                 self.studio_frames += 1;
             }
             if let Some(v) = self.sources.iter_mut().find(|x| x.0 == id) {
@@ -60,6 +125,10 @@ impl State {
                 self.sources.push((id.into(), g))
             }
         } else {
+            if id == "native" {
+                self.native.clear();
+                self.probe = None;
+            }
             self.sources.retain(|v| v.0 != id)
         }
         if was_active || self.winner().is_some_and(|v| v.0 == id) {
@@ -84,19 +153,25 @@ impl State {
     fn winner(&self) -> Option<&(String, Grid)> {
         self.sources.iter().min_by_key(|v| match v.0.as_str() {
             "sdk" => 0,
-            "rust" => 2,
-            "desktop" => 3,
+            "native" => 2,
+            "rust" => 3,
+            "desktop" => 4,
             _ => 1,
         })
     }
     fn status(&self) -> Value {
         let w = self.winner();
-        let a = w.map(|v| v.0.as_str());
+        let a = w.map(|v| match v.0.as_str() {
+            "native" if cfg!(target_os = "macos") => "desktop",
+            "native" => "rust",
+            id => id,
+        });
         json!({
+            "effectsVersion":2, "keyboards":self.keyboards,
             "diagnostics": self.diagnostics.snapshot(Instant::now()),
             "studioFrames": self.studio_frames,
             "active": a,
-            "gameRGB": w.filter(|v| v.0 != "desktop").map(|v| v.1.as_flattened()),
+            "gameRGB": w.filter(|_| a != Some("desktop")).map(|v| v.1.as_flattened()),
             "gameName": a.and_then(|k| self.names.get(k)).map(String::as_str).unwrap_or(""),
             "gauges": if a == Some("ambient") { self.gauges.clone() } else { json!({}) },
             "sources": self.sources.iter().map(|v| &v.0).collect::<Vec<_>>(),
@@ -166,6 +241,56 @@ fn main() {
     thread::spawn(move || rest::serve(server));
     outputs::run()
 }
+#[test]
+fn v2_gates_each_instance_and_expires_calibration() {
+    let mut hub = State::default();
+    for device in [41, 42] {
+        hub.keyboards.push(Topology {
+            device,
+            revision: 7,
+            stable: None,
+            name: "same".into(),
+            model: None,
+            leds: vec![(0, 1), (1, 3)],
+            zones: 0,
+        });
+    }
+    let a = DeviceFrame {
+        device: 41,
+        revision: 7,
+        colors: vec![[1; 3], [2; 3]],
+        probe: Some(1),
+    };
+    let b = DeviceFrame {
+        device: 42,
+        revision: 7,
+        colors: vec![[3; 3], [4; 3]],
+        probe: None,
+    };
+    let mut batch = Batch {
+        legacy: [[0; 3]; 87],
+        devices: vec![a, b],
+    };
+    hub.submit(batch.clone());
+    let now = Instant::now();
+    assert_eq!(hub.native_colors(41, now).1, Some((1, true)));
+    assert_eq!(hub.native_colors(42, now).1, None);
+    assert_eq!(hub.native_colors(41, now + Duration::from_secs(2)).1, None);
+    hub.set("sdk", Some(BLACK));
+    assert_eq!(hub.native_colors(41, now), (None, None));
+    hub.set("sdk", None);
+    let rev = hub.revision;
+    batch.devices[0].colors[0] = [255; 3];
+    hub.submit(batch.clone());
+    assert!(hub.revision > rev);
+    batch.devices[0].revision = 8;
+    batch.devices[1].colors.pop();
+    hub.submit(batch);
+    assert!(hub.native.is_empty());
+    hub.set("native", None);
+    assert!(hub.winner().is_none());
+}
+
 #[test]
 fn priority() {
     let mut s = State::default();

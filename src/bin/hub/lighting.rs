@@ -37,6 +37,57 @@ pub(super) fn interval(id: &str) -> u64 {
 pub(super) fn mapped(id: &str, g: &Grid) -> Grid {
     transform(g, &mapping(id))
 }
+pub(super) fn map_native(id: &str, t: &Topology, colors: &mut [Color]) {
+    let mut m = mapping(id);
+    let gain = m["brightness"].as_f64().unwrap_or(100.).clamp(0., 100.) / 100.;
+    if m["mode"] == "average" {
+        let mut sum = [0usize; 3];
+        for rgb in colors.iter() {
+            for (v, c) in sum.iter_mut().zip(rgb) {
+                *v += *c as usize;
+            }
+        }
+        let n = colors.len();
+        colors.fill(sum.map(|v| (v / n) as u8));
+    } else if m["mirror"] == true
+        || m["rotation"].as_i64().unwrap_or(0) != 0
+        || [("x", 0.), ("y", 0.), ("width", 1.), ("height", 1.)]
+            .iter()
+            .any(|&(k, d)| m[k].as_f64().unwrap_or(d) != d)
+    {
+        // Use the existing region/rotation transform to look up source coordinates.
+        m["brightness"] = json!(100);
+        let coords = transform(&std::array::from_fn(|i| [i as u8, 1, 1]), &m);
+        let mut lookup = [None; 132];
+        for (&(_, cell), &color) in t.leds.iter().zip(colors.iter()) {
+            lookup[cell as usize] = Some(color);
+        }
+        for (&(_, cell), dst) in t.leds.iter().zip(colors.iter_mut()) {
+            let target = coords[cell as usize][0] as usize;
+            if target != cell as usize {
+                let source = lookup[target].unwrap_or_else(|| {
+                    let near = t
+                        .leds
+                        .iter()
+                        .map(|&(_, c)| c as usize)
+                        .min_by_key(|&c| {
+                            (c % 22).abs_diff(target % 22).pow(2)
+                                + (c / 22).abs_diff(target / 22).pow(2)
+                        })
+                        .unwrap();
+                    lookup[near].unwrap()
+                });
+                lookup[target] = Some(source);
+                *dst = source;
+            }
+        }
+    }
+    if gain != 1. {
+        for c in colors.as_flattened_mut() {
+            *c = (*c as f64 * gain).round() as u8;
+        }
+    }
+}
 fn transform(g: &Grid, m: &Value) -> Grid {
     let val = |k: &str, default: f64| m[k].as_f64().unwrap_or(default);
     let gain = val("brightness", 100.).clamp(0., 100.) / 100.;

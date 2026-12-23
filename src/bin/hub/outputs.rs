@@ -2,6 +2,9 @@
 use super::*;
 use hidapi::{HidApi, HidDevice};
 use rgb_hub::keyboards::enabled;
+use rgb_hub::scene;
+#[path = "topology.rs"]
+mod topology;
 use std::{
     collections::HashSet,
     ffi::CString,
@@ -88,7 +91,10 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
     use Protocol::*;
     let kind = match (v, p, i, page, u) {
         (0x1e7d, _, _, _, _) if page != 0x59 => {
-            return kone::identify(p, i, (page, u)).map(Kone).into_iter().collect()
+            return kone::identify(p, i, (page, u))
+                .map(Kone)
+                .into_iter()
+                .collect()
         }
         (0xcafe, 0x4010, _, 0x59, _) => Lamp(LampProfile::Esp),
         (0x258a, 0x0016, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
@@ -576,7 +582,10 @@ impl<T: Transport> Device<T> {
         }
     }
     fn frame(&self, g: &Grid) -> Result<()> {
-        let first = self.send_frame(g);
+        self.write_colors(g, None)
+    }
+    fn write_colors(&self, g: &Grid, native: Option<&[Color]>) -> Result<()> {
+        let first = self.send_frame(g, native);
         if self.kind != Protocol::Lamp(LampProfile::SmkX51) || first.is_ok() {
             return first;
         }
@@ -584,10 +593,13 @@ impl<T: Transport> Device<T> {
         // Reacquire once and replay the entire staged image, not just its tail.
         wait(20);
         self.activate().map_err(|e| format!("X51 reacquire: {e}"))?;
-        self.send_frame(g)
+        self.send_frame(g, native)
     }
 
-    fn send_frame(&self, g: &Grid) -> Result<()> {
+    fn send_frame(&self, g: &Grid, native: Option<&[Color]>) -> Result<()> {
+        let color = |i: usize, cell: usize| {
+            native.map_or_else(|| sample(g, cell % 22, cell / 22), |v| v[i])
+        };
         let d = &self.d;
         match self.kind {
             Protocol::Acer => {
@@ -604,11 +616,8 @@ impl<T: Transport> Device<T> {
                     report[..9].copy_from_slice(&[0x5d, 0xbc, 0, 1, 1, 1, start as u8, n as u8, 0]);
                     for j in 0..n {
                         let k = start + j;
-                        report[9 + j * 3..12 + j * 3].copy_from_slice(&sample(
-                            g,
-                            k % 21 + 1,
-                            (k / 21).saturating_sub(1).min(5),
-                        ));
+                        report[9 + j * 3..12 + j * 3]
+                            .copy_from_slice(&color(k, topology::asus_cell(k)));
                     }
                     feature(d, &report)?;
                 }
@@ -623,17 +632,9 @@ impl<T: Transport> Device<T> {
             }
             Protocol::Ducky(tkl) => {
                 let mut pixels = [0; 465];
-                for &(led, cell) in if tkl {
-                    layouts::DUCKY_TKL
-                } else {
-                    layouts::DUCKY
-                } {
+                for (i, &(led, cell)) in topology::ducky(tkl).iter().enumerate() {
                     let j = led as usize * 3;
-                    pixels[j..j + 3].copy_from_slice(&sample(
-                        g,
-                        cell as usize % 22,
-                        cell as usize / 22,
-                    ))
+                    pixels[j..j + 3].copy_from_slice(&color(i, cell as usize))
                 }
                 let mut header = [0; 65];
                 header[1] = 0x56;
@@ -673,16 +674,10 @@ impl<T: Transport> Device<T> {
                 packet(d, &b)?
             }
             Protocol::Corsair(pid) => {
-                let (map, size) = match pid {
-                    0x1b11 => (layouts::K95, 168),
-                    0x1b2d | 0x1b82 => (layouts::PLAT, 168),
-                    0x1b33 => (layouts::LUX, 144),
-                    0x1b38 | 0x1b49 | 0x1b6b | 0x1b55 => (layouts::MK2, 144),
-                    _ => (layouts::CORSAIR, 144),
-                };
+                let (map, size) = topology::corsair(pid);
                 let mut channels = [[0; 168]; 3];
-                for &(led, cell) in map {
-                    let color = sample(g, cell as usize % 22, cell as usize / 22);
+                for (i, &(led, cell)) in map.iter().enumerate() {
+                    let color = color(i, cell as usize);
                     for c in 0..3 {
                         channels[c][led as usize] = color[c]
                     }
@@ -702,8 +697,13 @@ impl<T: Transport> Device<T> {
                 // A uniform X51 effect needs a single 10-byte range, not 11
                 // fragmented 51-byte writes to the keyboard's 8-byte EP0.
                 if profile == LampProfile::SmkX51 && self.map.len() == 87 {
-                    let [r, gc, b] = g[self.map[0]];
-                    if self.map.iter().all(|&cell| g[cell] == [r, gc, b]) {
+                    let [r, gc, b] = color(0, self.map[0]);
+                    if self
+                        .map
+                        .iter()
+                        .enumerate()
+                        .all(|(i, &cell)| color(i, cell) == [r, gc, b])
+                    {
                         return feature(d, &[profile.report(5), 1, 0, 0, 86, 0, r, gc, b, 255])
                             .map_err(|e| format!("X51 range: {e}").into());
                     }
@@ -719,10 +719,10 @@ impl<T: Transport> Device<T> {
                         p[3 + 2 * k..5 + 2 * k]
                             .copy_from_slice(&((8 * i + k) as u16).to_le_bytes());
                         let j = 19 + 4 * k;
-                        p[j..j + 3].copy_from_slice(&if esp {
+                        p[j..j + 3].copy_from_slice(&if esp && native.is_none() {
                             g[cell]
                         } else {
-                            sample(g, cell % 22, cell / 22)
+                            color(8 * i + k, cell)
                         });
                         p[j + 3] = 255
                     }
@@ -740,7 +740,7 @@ impl<T: Transport> Device<T> {
                     [0, 0xd0, 0xda, 11]
                 });
                 for i in 0..126 {
-                    let [r, g, b1] = sample(g, i % 21 + 1, i / 21).map(u16::from);
+                    let [r, g, b1] = color(i, topology::matrix(i)).map(u16::from);
                     let v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b1 >> 3);
                     b[4 + 2 * i..6 + 2 * i].copy_from_slice(&v.to_le_bytes())
                 }
@@ -764,7 +764,8 @@ impl<T: Transport> Device<T> {
                     .as_ref()
                     .ok_or("missing Logitech short-report collection")?;
                 let g910 = matches!(pid, 0xc32b | 0xc335);
-                for (i, chunk) in CELLS.chunks(14).enumerate() {
+                let count = topology::logitech_count(pid);
+                for start in (0..count).step_by(14) {
                     let mut report = [0; 64];
                     report[..8].copy_from_slice(&[
                         18,
@@ -776,10 +777,12 @@ impl<T: Transport> Device<T> {
                         0,
                         14,
                     ]);
-                    for (k, &cell) in chunk.iter().enumerate() {
+                    for k in 0..14.min(count - start) {
+                        let i = start + k;
                         let off = 8 + 4 * k;
-                        report[off] = pipes::HID[i * 14 + k] as u8;
-                        report[off + 1..off + 4].copy_from_slice(&g[cell]);
+                        let (usage, cell) = topology::logitech(i);
+                        report[off] = usage;
+                        report[off + 1..off + 4].copy_from_slice(&color(i, cell));
                     }
                     write(d, &report)?;
                 }
@@ -805,11 +808,8 @@ impl<T: Transport> Device<T> {
                 for channel in 0..3 {
                     let mut b = [0; 264];
                     b[..4].copy_from_slice(&[7, 22, 1 + channel as u8, 0xa0]);
-                    for (i, &idx) in layouts::FPS.iter().enumerate() {
-                        if idx != 255 {
-                            b[layouts::CHANNEL[idx as usize] as usize] =
-                                sample(g, 1 + i % 23 * 20 / 22, i / 23)[channel]
-                        }
+                    for (j, (idx, cell)) in topology::alloy().enumerate() {
+                        b[idx as usize] = color(j, cell as usize)[channel];
                     }
                     feature(d, &b)?;
                     wait(10)
@@ -817,12 +817,10 @@ impl<T: Transport> Device<T> {
             }
             Protocol::Summoner => {
                 let mut pixels = [0; 504];
-                for (i, &idx) in layouts::XPG.iter().enumerate() {
-                    if idx != 255 {
-                        let j = idx as usize * 4;
-                        pixels[j] = 100;
-                        pixels[j + 1..j + 4].copy_from_slice(&sample(g, i % 21 + 1, i / 21))
-                    }
+                for (i, (idx, cell)) in topology::summoner().enumerate() {
+                    let j = idx as usize * 4;
+                    pixels[j] = 100;
+                    pixels[j + 1..j + 4].copy_from_slice(&color(i, cell as usize));
                 }
                 for (i, chunk) in pixels.chunks(256).enumerate() {
                     let mut b = [0; 265];
@@ -840,7 +838,8 @@ impl<T: Transport> Device<T> {
                         vec![255, row, 0, 21]
                     };
                     data.extend_from_slice(
-                        g[row as usize * 22..row as usize * 22 + 22].as_flattened(),
+                        native.unwrap_or(g)[row as usize * 22..row as usize * 22 + 22]
+                            .as_flattened(),
                     );
                     feature(
                         d,
@@ -865,8 +864,8 @@ impl<T: Transport> Device<T> {
                 for (i, chunk) in self.map.chunks(9).enumerate() {
                     let [lo, hi] = ((i * 9) as u16).to_le_bytes();
                     let mut b = vec![7, 0x42, lo, hi, chunk.len() as u8];
-                    for &cell in chunk {
-                        b.extend(hsv(sample(g, cell % 22, cell / 22)))
+                    for (k, &cell) in chunk.iter().enumerate() {
+                        b.extend(hsv(color(i * 9 + k, cell)))
                     }
                     vial(d, &b)?;
                 }
@@ -882,7 +881,7 @@ impl<T: Transport> Device<T> {
                         if self.revision >= 13 {
                             b.push((15 * i + k) as u8);
                         }
-                        b.extend(sample(g, cell % 22, cell / 22))
+                        b.extend(color(i * 15 + k, cell))
                     }
                     let mut report = [0; 65];
                     report[1..1 + b.len()].copy_from_slice(&b);
@@ -894,36 +893,56 @@ impl<T: Transport> Device<T> {
     }
 }
 
-fn stream(device: &Device, stop: &AtomicBool, key: diagnostics::Key) -> Result<()> {
+fn stream(
+    device: &Device,
+    stop: &AtomicBool,
+    key: diagnostics::Key,
+    topology: Option<&Topology>,
+) -> Result<()> {
     let mut last = None;
+    let mut previous = None;
     let generation = state().resumes;
     let mut last_send = Instant::now();
     let mut check = Instant::now();
     loop {
-        let sample = {
+        let (sample, (mut native, probe)) = {
             let mut s = state();
             if stop.load(Ordering::Relaxed) || s.suspended || s.resumes != generation {
                 break;
             }
-            s.read_frame(key)
+            (
+                s.read_frame(key),
+                topology.map_or((None, None), |t| s.native_colors(t.device, Instant::now())),
+            )
         };
         let (grid, stamp) = sample.unzip();
         let g = grid.map(|frame| lighting::mapped(device.kind.id(), &frame));
+        if let (Some(colors), Some(t)) = (&mut native, topology) {
+            lighting::map_native(key.0, t, colors);
+            if let Some((i, on)) = probe {
+                colors[i] = if on { [255; 3] } else { [0; 3] };
+            }
+        }
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
             || matches!(device.kind, Protocol::Peripheral("node", _))
                 && last_send.elapsed() >= Duration::from_secs(1);
-        if g != last || (g.is_some() && keepalive) {
+        if native != previous || (native.is_none() && g != last) || (g.is_some() && keepalive) {
             if let Some(frame) = g {
                 if last.is_none() {
                     device.activate()?
                 }
-                device.frame(&frame)?;
+                if let Some(colors) = native.as_deref() {
+                    device.write_colors(&frame, Some(colors))?;
+                } else {
+                    device.frame(&frame)?;
+                }
                 last_send = Instant::now();
                 state().written(key, stamp.flatten(), last_send);
             } else {
                 device.release()
             }
             last = g;
+            previous = native;
         }
         if let Protocol::Lamp(profile) = device.kind {
             if check.elapsed() > Duration::from_secs(2)
@@ -978,12 +997,18 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
                     Err(_) => continue,
                 };
                 if let Protocol::Logitech(pid) = kind {
+                    let serial = api
+                        .device_list()
+                        .find(|x| x.path() == path.as_c_str())
+                        .and_then(|x| x.serial_number())
+                        .filter(|s| !s.trim().is_empty());
                     let mut matches = api.device_list().filter(|x| {
                         x.vendor_id() == 0x046d
                             && x.product_id() == pid
                             && x.interface_number() == 1
                             && x.usage_page() == 0xff43
                             && x.usage() == 0x602
+                            && serial.is_none_or(|sn| x.serial_number() == Some(sn))
                     });
                     let info = matches.next().ok_or("missing Logitech control interface")?;
                     if matches.next().is_some() {
@@ -995,8 +1020,18 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
                 break;
             }
             let dev = selected.ok_or("no compatible protocol")?;
+            let mut topology = api
+                .device_list()
+                .find(|i| i.path() == path.as_c_str())
+                .and_then(|i| dev.topology(i));
             {
                 let mut s = state();
+                if s.keyboards.len() >= scene::MAX_DEVICES {
+                    topology = None;
+                }
+                if let Some(t) = &topology {
+                    s.keyboards.push(t.clone());
+                }
                 *s.outputs.entry(id).or_default() += 1;
                 s.diagnostics.open((id, instance));
                 s.errors.remove(id);
@@ -1004,11 +1039,15 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
                     s.cells = dev.map.clone()
                 }
             }
-            let result = stream(&dev, &quit, (id, instance));
+            let result = stream(&dev, &quit, (id, instance), topology.as_ref());
             if result.is_err() {
                 dev.release()
             }
             let mut s = state();
+            if let Some(t) = topology {
+                s.keyboards.retain(|d| d.device != t.device);
+                s.native.retain(|d| d.device != t.device);
+            }
             if result.is_ok() {
                 s.diagnostics.close((id, instance), false);
             }
@@ -1250,6 +1289,49 @@ mod tests {
 #[cfg(test)]
 mod wire_tests {
     use super::*;
+    #[test]
+    fn v2_distinguishes_top_row_and_numpad_in_hid_packets() {
+        let dev = Device {
+            d: Fake::default(),
+            commit: Some(Fake::default()),
+            revision: 0,
+            kind: Protocol::Logitech(0xc331),
+            map: vec![],
+            restore: vec![],
+            interval: 16,
+        };
+        let sites = dev.sites();
+        assert_eq!(sites.len(), 104);
+        assert_eq!(sites[17], (30, 24));
+        assert_eq!(sites[98], (89, 106));
+        let mut colors = vec![[0; 3]; 104];
+        colors[17] = [0, 0, 255];
+        colors[98] = [255, 0, 0];
+        dev.write_colors(&BLACK, Some(&colors)).unwrap();
+        let packets = dev.d.0.borrow();
+        assert_eq!(&packets[1][20..24], &[30, 0, 0, 255]);
+        assert_eq!(&packets[7][8..12], &[89, 255, 0, 0]);
+        assert_eq!(&packets[7][12..16], &[90, 0, 0, 0]);
+    }
+
+    #[test]
+    fn v2_lamp_does_not_merge_shared_positions_or_replace_black() {
+        let dev = Device {
+            d: Fake::default(),
+            commit: None,
+            revision: 0,
+            kind: Protocol::Lamp(LampProfile::Standard),
+            map: vec![106; 512],
+            restore: vec![],
+            interval: 16,
+        };
+        let mut colors = vec![[0; 3]; 512];
+        colors[511] = [4, 5, 6];
+        dev.write_colors(&[[255; 3]; 132], Some(&colors)).unwrap();
+        let packets = dev.d.0.borrow();
+        assert_eq!(packets.len(), 64);
+        assert_eq!(&packets[63][43..50], &[0, 0, 0, 255, 4, 5, 6]);
+    }
     use std::cell::RefCell;
     #[derive(Default)]
     struct Fake(RefCell<Vec<Vec<u8>>>);
@@ -1335,6 +1417,51 @@ mod wire_tests {
             assert!(packets.iter().all(|p| p[0] == id));
             assert_eq!(packets[10][1..3], [7, 1]);
         }
+    }
+
+    #[test]
+    #[ignore = "read-only check of the attached SMK X51 attributes"]
+    fn x51_detect_read_only() {
+        let api = HidApi::new().unwrap();
+        let info = api
+            .device_list()
+            .find(|d| {
+                d.vendor_id() == 0x258a
+                    && d.product_id() == 0x16
+                    && d.usage_page() == 0x59
+                    && d.usage() == 1
+            })
+            .unwrap();
+        let protocol = identify(
+            info.vendor_id(),
+            info.product_id(),
+            info.interface_number(),
+            info.usage_page(),
+            info.usage(),
+        );
+        assert_eq!(protocol, [Protocol::Lamp(LampProfile::SmkX51)]);
+        let mut attributes = [0u8; 23];
+        attributes[0] = LampProfile::SmkX51.report(1);
+        assert_eq!(
+            info.open_device(&api)
+                .unwrap()
+                .get_feature_report(&mut attributes)
+                .unwrap(),
+            23
+        );
+        let n = u16::from_le_bytes([attributes[1], attributes[2]]) as usize;
+        let model = rgb_hub::keyboards::detected_model(
+            info.vendor_id(),
+            info.product_id(),
+            protocol[0].id(),
+            n,
+        );
+        println!(
+            "Detected {model:?}, {n} lamps, {} x {} um",
+            word(&attributes[3..]),
+            word(&attributes[7..])
+        );
+        assert_eq!(model, Some("tkl:smk-x51"));
     }
 
     #[test]
@@ -1445,7 +1572,7 @@ mod wire_tests {
         for (kind, len, count) in [
             (Asus, 64, 11),
             (G213, 20, 5),
-            (Logitech(0xc331), 64, 7),
+            (Logitech(0xc331), 64, 8),
             (Apex(false), 33, 1),
             (Apex(true), 65, 1),
             (Wooting(false), 257, 1),

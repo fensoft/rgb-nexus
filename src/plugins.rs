@@ -7,6 +7,57 @@ use std::{
 };
 pub type Input = Box<dyn FnMut(f32) -> io::Result<Option<Frame>>>;
 pub type Output = Box<dyn FnMut(&Frame) -> io::Result<()>>;
+pub type SceneOutput = Box<dyn FnMut(crate::scene::Batch) -> io::Result<()>>;
+
+/// Open v2 first. A v1 bridge expects exactly 396 grid bytes, not a handshake.
+pub fn scene_output() -> io::Result<(bool, SceneOutput)> {
+    negotiate(
+        OpenOptions::new()
+            .write(true)
+            .open(r"\\.\pipe\RgbHubEffects-v2"),
+        || open(OUTPUTS, "hub"),
+    )
+}
+fn negotiate(
+    file: io::Result<File>,
+    legacy: impl FnOnce() -> io::Result<Output>,
+) -> io::Result<(bool, SceneOutput)> {
+    match file {
+        Ok(mut file) => Ok((true, Box::new(move |batch| batch.write_to(&mut file)))),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            let mut legacy = legacy()?;
+            Ok((false, Box::new(move |batch| legacy(&batch.legacy))))
+        }
+        Err(e) => Err(e),
+    }
+}
+#[test]
+fn v2_absent_uses_legacy_image_only() {
+    let (native, mut send) = negotiate(Err(io::ErrorKind::NotFound.into()), || {
+        Ok(Box::new(|frame| {
+            assert_eq!(frame, &[[7; 3]; 87]);
+            Ok(())
+        }))
+    })
+    .unwrap();
+    assert!(!native);
+    send(crate::scene::Batch {
+        legacy: [[7; 3]; 87],
+        devices: vec![crate::scene::DeviceFrame {
+            device: 42,
+            revision: 8,
+            colors: vec![[2; 3]; 104],
+            probe: Some(98),
+        }],
+    })
+    .unwrap();
+    assert!(
+        negotiate(Err(io::ErrorKind::PermissionDenied.into()), || panic!(
+            "no fallback on denied access"
+        ))
+        .is_err()
+    );
+}
 pub struct Plugin<T> {
     pub id: &'static str,
     pub open: fn(&str) -> io::Result<T>,
