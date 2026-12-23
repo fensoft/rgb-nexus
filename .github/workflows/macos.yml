@@ -13,13 +13,24 @@ permissions:
 jobs:
   package:
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: RGB-Nexus
+            args: ''
+          - name: RGB-Nexus-Studio
+            args: --studio
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: bash installer/mac/build.sh
+      - run: bash installer/mac/build.sh ${{ matrix.args }}
+      - name: Check packaged checksum
+        working-directory: dist
+        run: shasum -a 256 -c *-macos-universal.pkg.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: RGB-Nexus-macOS-universal
+          name: ${{ matrix.name }}-macOS-universal
           path: |
             dist/*-macos-universal.pkg
             dist/*-macos-universal.pkg.sha256

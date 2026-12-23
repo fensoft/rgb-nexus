@@ -1,13 +1,26 @@
 #ifndef AppVersion
   #error AppVersion must be supplied by build.ps1
 #endif
+#ifdef StudioGames
+  #define ProductName "RGB Nexus Studio Games"
+  #define ProductId "RgbHub.SlintStudio.Games"
+  #define OutputName "RGB-Nexus-Studio-" + AppVersion + "-windows-x64-game-setup"
+  #define StudioBinary "..\studio\target\release\nexus-studio.exe"
+  #define EditionArgs " -StudioGames"
+#else
+  #define ProductName "RGB Nexus"
+  #define ProductId "RgbHub.Desktop"
+  #define OutputName "RGB-Nexus-" + AppVersion + "-windows-x64-setup"
+  #define StudioBinary "..\target\release\studio.exe"
+  #define EditionArgs ""
+#endif
 
 [Setup]
-AppId=RgbHub.Desktop
-AppName=RGB Nexus
+AppId={#ProductId}
+AppName={#ProductName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-DefaultDirName={autopf}\RGB Nexus
+DefaultDirName={autopf}\{#ProductName}
 DisableDirPage=yes
 UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
@@ -18,7 +31,7 @@ MinVersion=10.0
 SetupIconFile=..\assets\windows\studio.ico
 UninstallDisplayIcon={app}\RGB Nexus.exe
 OutputDir=..\dist
-OutputBaseFilename=RGB-Nexus-{#AppVersion}-windows-x64-setup
+OutputBaseFilename={#OutputName}
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
@@ -30,18 +43,20 @@ SetupMutex=RgbHub.Desktop.Setup
 [Files]
 Source: "..\docs\OUTPUTS.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "upgrade.ps1"; Flags: dontcopy
+Source: "upgrade.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 Source: "..\service\out\*"; DestDir: "{autopf}\RgbHubChroma"; Flags: recursesubdirs ignoreversion uninsneveruninstall; Check: Upgrading
-Source: "..\target\release\studio.exe"; DestDir: "{app}"; DestName: "RGB Nexus.exe"; Flags: ignoreversion
+; The broker schedules the same filenames in the selected edition's own directory.
+Source: "{#StudioBinary}"; DestDir: "{app}"; DestName: "RGB Nexus.exe"; Flags: ignoreversion
 Source: "..\target\release\bridge.exe"; DestDir: "{app}"; DestName: "RGB Bridge.exe"; Flags: ignoreversion
 Source: "..\assets\AudioSpectrum.html"; DestDir: "{app}\assets"; Flags: ignoreversion
-Source: "..\service\chroma.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\service\chroma.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 Source: "..\service\out\*"; DestDir: "{app}\service\out"; Flags: recursesubdirs ignoreversion deleteafterinstall; Check: FreshInstall
 Source: "..\service\uninstall.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 ; Run only once, after all files have been extracted, while rollback is possible.
 Source: "..\service\install.ps1"; DestDir: "{app}\service"; Flags: ignoreversion; AfterInstall: InstallBroker
 
 [Icons]
-Name: "{commonprograms}\RGB Nexus"; Filename: "{app}\RGB Nexus.exe"; WorkingDir: "{app}"
+Name: "{commonprograms}\{#ProductName}"; Filename: "{app}\RGB Nexus.exe"; WorkingDir: "{app}"
 
 [Code]
 var
@@ -60,11 +75,14 @@ end;
 function UpgradeStep(Mode: String): Integer;
 var
   Code: Integer;
+  ScriptDir: String;
 begin
   Result := -1;
+  if IsUninstaller then ScriptDir := ExpandConstant('{app}\service')
+  else ScriptDir := ExpandConstant('{tmp}');
   if ExecAndLogOutput(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' +
-      ExpandConstant('{tmp}\upgrade.ps1') + '" '  + Mode + ' -AppFolder "' + ExtractFileName(ExpandConstant('{app}')) + '"', ExpandConstant('{tmp}'),
+      ScriptDir + '\upgrade.ps1" ' + Mode + '{#EditionArgs} -AppPath "' + ExpandConstant('{app}') + '"', ScriptDir,
       SW_HIDE, ewWaitUntilTerminated, Code, nil) then Result := Code;
   Log(Format('RGB Nexus %s: %d', [Mode, Result]));
 end;
@@ -80,7 +98,7 @@ begin
   Existing := Code = 10;
   Stopped := Existing;
   if (Code <> 0) and not Existing then
-    Result := 'Could not verify or stop RGB Nexus. See the RGB Nexus prepare entry in the Setup Log in %TEMP%.';
+    Result := 'Cannot verify ownership of the RGB Nexus broker. Only one edition with game integration can be installed. For side-by-side use, choose the per-user Studio installer.';
 end;
 
 procedure DeinitializeSetup;
@@ -107,6 +125,13 @@ begin
     Stopped := False;
   end else if not RunBrokerScript('install') then
     RaiseException('RGB Nexus service setup failed. Check your internet connection, Razer SDK signature and existing RGB Nexus tasks.');
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := UpgradeStep('check') = 10;
+  if not Result then
+    SuppressibleMsgBox('Cannot verify that the broker and tasks belong to this edition. Nothing was removed.', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
