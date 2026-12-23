@@ -62,6 +62,17 @@ fn fingerprint(value: impl Hash) -> u64 {
     value.hash(&mut hash);
     hash.finish()
 }
+pub(super) fn serial(info: &hidapi::DeviceInfo) -> Option<String> {
+    info.serial_number()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.chars().all(|c| c == '0'))
+        .map(|sn| {
+            format!(
+                "{:016x}",
+                fingerprint((info.vendor_id(), info.product_id(), sn))
+            )
+        })
+}
 impl<T: Transport> Device<T> {
     pub(super) fn sites(&self) -> Vec<(u16, u8)> {
         use Protocol::*;
@@ -116,17 +127,14 @@ impl<T: Transport> Device<T> {
             &leds,
             zones,
         ));
-        let stable = info
-            .serial_number()
-            .map(str::trim)
-            .filter(|s| !s.is_empty() && !s.chars().all(|c| c == '0'))
-            .map(|s| format!("{:016x}", fingerprint((vid, pid, s))));
+        let stable = serial(info);
         static NEXT: LazyLock<AtomicU64> = LazyLock::new(|| {
             AtomicU64::new(
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
                     .as_nanos() as u64
+                    & !scene::CANVAS_ID
                     | 1,
             )
         });

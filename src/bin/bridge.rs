@@ -27,6 +27,7 @@ type Grid = [[u8; 3]; 132];
 const BLACK: Grid = [[0; 3]; 132];
 #[derive(Default)]
 struct State {
+    surfaces: HashMap<diagnostics::Key, rgb_hub::scene::Surface>,
     keyboards: Vec<Topology>,
     native: Vec<DeviceFrame>,
     probe: Option<(u64, usize, Instant, Instant)>,
@@ -55,9 +56,10 @@ impl State {
         }
         // A hotplug can race the status poll. Ignore stale devices individually;
         // never apply their data to a new device in the same slot.
-        batch
-            .devices
-            .retain(|d| self.keyboards.iter().any(|t| t.accepts(d)));
+        batch.devices.retain(|d| {
+            self.keyboards.iter().any(|t| t.accepts(d))
+                || self.surfaces.values().any(|t| t.accepts(d))
+        });
         let now = Instant::now();
         self.probe = batch.devices.iter().find_map(|d| {
             d.probe.map(|i| {
@@ -82,6 +84,14 @@ impl State {
         }
     }
 
+    fn canvas_colors(
+        &self,
+        key: diagnostics::Key,
+    ) -> (Option<Vec<[u8; 3]>>, Option<(usize, bool)>) {
+        self.surfaces.get(&key).map_or((None, None), |t| {
+            self.native_colors(t.device, Instant::now())
+        })
+    }
     fn native_colors(
         &self,
         device: u64,
@@ -168,6 +178,7 @@ impl State {
         });
         json!({
             "effectsVersion":2, "keyboards":self.keyboards,
+            "surfaces":self.surfaces.values().collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.snapshot(Instant::now()),
             "studioFrames": self.studio_frames,
             "active": a,

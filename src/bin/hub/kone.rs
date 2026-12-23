@@ -56,15 +56,24 @@ impl Model {
             _ => {}
         }
     }
-    pub(super) fn send(self, d: &impl Transport, g: &Grid) -> Result<()> {
+    pub(super) fn count(self) -> usize {
+        match self {
+            Xtd | Pure => 1,
+            Air | Pro => 2,
+            Aimo => 11,
+            Xp => 39,
+        }
+    }
+    pub(super) fn send(self, d: &impl Transport, g: &Grid, native: Option<&[Color]>) -> Result<()> {
+        let pixel = |i: usize, z, n| native.map_or_else(|| zone(g, z, n), |px| px[i]);
         let (len, n, stride) = match self {
             // The rightmost fifth covers columns 15–17 (navigation and arrows).
-            Xtd => return feature(d, &talk(Some(zone(g, 4, 5)))),
+            Xtd => return feature(d, &talk(Some(pixel(0, 4, 5)))),
             Air => {
                 let mut b = [0; 65];
                 b[1..10].copy_from_slice(&[16, 16, 11, 0, 9, 100, 100, 100, 6]);
-                b[10..13].copy_from_slice(&zone(g, 0, 2));
-                b[13..16].copy_from_slice(&zone(g, 1, 2));
+                b[10..13].copy_from_slice(&pixel(0, 0, 2));
+                b[13..16].copy_from_slice(&pixel(1, 1, 2));
                 write(d, &b)?;
                 let mut ack = [0; 65];
                 d.read_timeout(&mut ack, 10)?;
@@ -81,9 +90,9 @@ impl Model {
         for i in 0..n {
             let pos = 2 + i * stride;
             let rgb = if n > 17 {
-                zone(g, i * 17 / n, 17)
+                pixel(i, i * 17 / n, 17)
             } else {
-                zone(g, i, n)
+                pixel(i, i, n)
             };
             b[pos..pos + 3].copy_from_slice(&rgb);
             if stride == 4 {

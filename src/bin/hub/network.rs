@@ -13,10 +13,18 @@ pub(super) fn missing(id: &str, cfg: &Value) -> Option<&'static str> {
         "mqtt" => mqtt::validate(cfg).err(),
         "adalight" => blank("port").then_some("Select a serial port"),
         _ if blank("host") => Some("Set the host or IP address"),
-        _ if id != "ha" && cfg["host"].as_str()?.parse::<std::net::Ipv4Addr>().is_err() => Some("Enter a valid IPv4 address"),
+        _ if id != "ha" && cfg["host"].as_str()?.parse::<std::net::Ipv4Addr>().is_err() => {
+            Some("Enter a valid IPv4 address")
+        }
         "ha" | "hue" | "nano" if blank("token") => Some("Enter an access token"),
         "ha" if blank("entity") => Some("Set a light entity"),
-        "nano" if cfg["panels"].as_array().is_none_or(|a| a.is_empty() || a.len() > 150) => Some("Set 1 to 150 panel IDs"),
+        "nano"
+            if cfg["panels"]
+                .as_array()
+                .is_none_or(|a| a.is_empty() || a.len() > 150) =>
+        {
+            Some("Set 1 to 150 panel IDs")
+        }
         _ => None,
     }
 }
@@ -97,6 +105,18 @@ fn lifx(c: Color, seq: u8) -> Vec<u8> {
     b
 }
 fn packets(id: &str, cfg: &Value, g: &Grid, seq: u8) -> Result<Vec<(u16, Vec<u8>)>> {
+    output_packets(id, cfg, g, seq, None)
+}
+fn output_packets(
+    id: &str,
+    cfg: &Value,
+    g: &Grid,
+    seq: u8,
+    native: Option<&[Color]>,
+) -> Result<Vec<(u16, Vec<u8>)>> {
+    let pixels = |grid: &Grid, settings: &Value, max| {
+        native.map_or_else(|| super::pixels(grid, settings, max), |px| px.to_vec())
+    };
     let mut out = vec![];
     let c = zone(g, 0, 1);
     match id{
@@ -149,7 +169,8 @@ fn http(url: &str, data: Value) -> Result<()> {
     }
     Ok(())
 }
-fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>> {
+type Sender = Box<dyn FnMut(&Grid, u8, Option<&[Color]>) -> Result<()>>;
+fn open(id: &str, cfg: &Value) -> Result<Sender> {
     if id == "adalight" {
         let path = required(cfg, "port")?;
         #[cfg(windows)]
@@ -167,8 +188,9 @@ fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>
             .timeout(Duration::from_millis(500))
             .open()?;
         let c = cfg.clone();
-        return Ok(Box::new(move |g, _| {
-            Ok(port.write_all(&ada(&pixels(g, &c, 4096)))?)
+        return Ok(Box::new(move |g, _, native| {
+            let data = native.map_or_else(|| ada(&pixels(g, &c, 4096)), ada);
+            Ok(port.write_all(&data)?)
         }));
     }
     let host = required(cfg, "host")?;
@@ -201,7 +223,7 @@ fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>
             return Err("HA authentication rejected".into());
         }
         let mut n = 0u64;
-        return Ok(Box::new(move |g, _| {
+        return Ok(Box::new(move |g, _, _| {
             n += 1;
             ws.send(Message::Text(json!({"id":n,"type":"call_service","domain":"light","service":"turn_on","service_data":{"entity_id":entity,"rgb_color":zone(g,0,1)}}).to_string().into()))?;
             if reply(&mut ws)?["success"] != true {
@@ -213,7 +235,7 @@ fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>
     let ip: IpAddr = host.parse()?;
     if id == "yeelight" {
         let mut socket = io::BufReader::new(tcp((ip, 55443).into())?);
-        return Ok(Box::new(move |g, seq| {
+        return Ok(Box::new(move |g, seq, _| {
             let [r, g, b] = zone(g, 0, 1);
             let rgb = u32::from_be_bytes([0, r, g, b]);
             let cmd = if rgb == 0 {
@@ -242,7 +264,7 @@ fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>
             required(cfg, "token")?,
             cfg["light"].as_u64().unwrap_or(1)
         );
-        return Ok(Box::new(move |g, _| {
+        return Ok(Box::new(move |g, _, _| {
             let [h, s, v] = hsv(zone(g, 0, 1));
             http(
                 &url,
@@ -263,16 +285,19 @@ fn open(id: &str, cfg: &Value) -> Result<Box<dyn FnMut(&Grid, u8) -> Result<()>>
     let socket = UdpSocket::bind("0.0.0.0:0")?;
     let cfg = cfg.clone();
     let kind = id.to_owned();
-    Ok(Box::new(move |g, seq| {
-        for (port, b) in packets(&kind, &cfg, g, seq)? {
+    Ok(Box::new(move |g, seq, native| {
+        for (port, b) in output_packets(&kind, &cfg, g, seq, native)? {
             socket.send_to(&b, (ip, port))?;
         }
         Ok(())
     }))
 }
 pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result<()> {
-    if id == "mqtt" { return mqtt::stream(cfg, quit); }
+    if id == "mqtt" {
+        return mqtt::stream(cfg, quit);
+    }
     let mut send = open(id, cfg)?;
+    register((id, 0), None, 1, None);
     {
         let mut s = state();
         s.diagnostics.open((id, 0));
@@ -289,9 +314,14 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
     };
     while !quit.load(Ordering::Relaxed) {
         let delay = interval(id).max(limit);
-        let sample = state().read_frame((id, 0));
+        let (sample, native) = {
+            let mut s = state();
+            (s.read_frame((id, 0)), s.canvas_colors((id, 0)).0)
+        };
         if let Some((g, stamp)) = sample {
-            let frame = mapped(id, &g);
+            let frame = native
+                .as_ref()
+                .map_or_else(|| mapped(id, &g), |v| [v[0]; 132]);
             if matches!(id, "ha" | "hue" | "govee" | "lifx" | "yeelight") {
                 let c = zone(&frame, 0, 1);
                 if previous == Some(c) {
@@ -300,7 +330,7 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
                 }
                 previous = Some(c);
             }
-            send(&frame, seq)?;
+            send(&frame, seq, native.as_deref())?;
             let now = Instant::now();
             seq = seq.wrapping_add(1).max(1);
             let mut s = state();
@@ -358,7 +388,7 @@ fn websocket_loopback() {
         &json!({"host":"127.0.0.1","port":port,"entity":"light.test","token":"test"}),
     )
     .unwrap();
-    send(&[[8, 12, 16]; 132], 1).unwrap();
+    send(&[[8, 12, 16]; 132], 1, None).unwrap();
     task.join().unwrap();
 }
 #[test]
@@ -368,8 +398,11 @@ fn udp_loopback() {
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
     let mut send = open("wled", &json!({"host":"127.0.0.1","leds":2})).unwrap();
-    send(&[[1, 2, 3]; 132], 1).unwrap();
+    send(&[[1, 2, 3]; 132], 1, None).unwrap();
     let mut b = [0; 32];
     assert_eq!(socket.recv(&mut b).unwrap(), 16);
     assert_eq!(&b[10..16], &[1, 2, 3, 1, 2, 3]);
+    send(&BLACK, 2, Some(&[[8, 0, 9], [0, 2, 4]])).unwrap();
+    assert_eq!(socket.recv(&mut b).unwrap(), 16);
+    assert_eq!(&b[10..16], &[8, 0, 9, 0, 2, 4]);
 }

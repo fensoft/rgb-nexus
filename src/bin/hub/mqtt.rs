@@ -118,6 +118,7 @@ fn publish(s: &mut dyn Transport, topic: &str, id: u16, [r, g, b]: Color) -> Res
 }
 pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
     let mut s = connect(cfg)?;
+    register(("mqtt", 0), None, 1, None);
     {
         let mut st = state();
         st.diagnostics.open(("mqtt", 0));
@@ -128,9 +129,12 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
     let mut last = Instant::now();
     let mut id = 1u16;
     while !quit.load(Ordering::Relaxed) {
-        let frame = state().read_frame(("mqtt", 0));
+        let (frame, native) = {
+            let mut st = state();
+            (st.read_frame(("mqtt", 0)), st.canvas_colors(("mqtt", 0)).0)
+        };
         if let Some((grid, stamp)) = frame {
-            let rgb = zone(&mapped("mqtt", &grid), 0, 1);
+            let rgb = native.map_or_else(|| zone(&mapped("mqtt", &grid), 0, 1), |v| v[0]);
             if previous != Some(rgb) {
                 publish(&mut *s, field(cfg, "topic"), id, rgb)?;
                 id = id.wrapping_add(1).max(1);

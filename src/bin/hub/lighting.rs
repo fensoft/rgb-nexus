@@ -16,6 +16,9 @@ pub(super) fn options(id: &str) -> Value {
 }
 fn mapping(id: &str) -> Value {
     let all = SETTINGS.lock().unwrap();
+    merged(&all, id)
+}
+fn merged(all: &Value, id: &str) -> Value {
     let mut m = all["mapping"].clone();
     if !m.is_object() {
         m = json!({});
@@ -26,6 +29,103 @@ fn mapping(id: &str) -> Value {
         }
     }
     m
+}
+fn configure(s: &mut scene::Surface, all: &Value) {
+    use scene::Shape::*;
+    let id = s.family.as_str();
+    let cfg = &all[id];
+    let m = merged(all, id);
+    s.region = scene::Placement::from_mapping(&m);
+    s.gain = m["brightness"].as_u64().unwrap_or(100).min(100) as u8;
+    let leds = |cap| cfg["leds"].as_u64().unwrap_or(1).clamp(1, cap) as usize;
+    s.count = match id {
+        "a1" => leds(60),
+        "node" | "aura" => leds(120),
+        "nzxt" => leds(40),
+        "uni" => cfg["fans"].as_u64().unwrap_or(1).clamp(1, 4) as usize,
+        "g203" => 3,
+        "arctis" | "g933" | "qck" => 2,
+        "wled" if cfg["protocol"] == "drgb" => leds(490),
+        "wled" | "artnet" | "sacn" | "adalight" => leds(4096),
+        "nano" => cfg["panels"]
+            .as_array()
+            .map_or(1, |v| v.len().clamp(1, 150)),
+        _ => s.count,
+    };
+    s.columns = cfg["columns"]
+        .as_u64()
+        .unwrap_or(s.count as u64)
+        .clamp(1, s.count as u64) as usize;
+    s.serpentine = cfg["serpentine"] == true;
+    if s.shape != Keys {
+        s.shape = if s.keyboard.is_some() || m["mode"] == "average" || id == "uni" {
+            Zone
+        } else if s.count == 1 {
+            Point
+        } else if s.columns < s.count {
+            Grid
+        } else {
+            Line
+        };
+    }
+}
+pub(super) fn register(
+    key: diagnostics::Key,
+    t: Option<&Topology>,
+    count: usize,
+    serial: Option<String>,
+) {
+    use std::sync::atomic::AtomicU64;
+    static NEXT: LazyLock<AtomicU64> = LazyLock::new(|| {
+        AtomicU64::new(
+            scene::CANVAS_ID
+                | std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos() as u64,
+        )
+    });
+    let mut surface = scene::Surface {
+        device: NEXT.fetch_add(1, Ordering::Relaxed),
+        revision: t.map_or(1, |t| t.revision),
+        keyboard: t.map(|t| t.device),
+        family: key.0.into(),
+        binding: serial.map_or_else(
+            || format!("{:016x}", key.1),
+            |sn| format!("{sn}/{:016x}", key.1),
+        ),
+        count: t.map_or(count, |t| t.leds.len().max(t.zones)),
+        columns: 1,
+        serpentine: false,
+        shape: if t.is_some_and(|t| !t.leds.is_empty()) {
+            scene::Shape::Keys
+        } else {
+            scene::Shape::Point
+        },
+        gain: 100,
+        region: Default::default(),
+    };
+    configure(&mut surface, &SETTINGS.lock().unwrap());
+    let mut s = state();
+    if s.surfaces.len() < scene::MAX_DEVICES && surface.valid() {
+        s.surfaces.insert(key, surface);
+    }
+}
+
+fn refresh_surfaces(all: &Value) {
+    let mut s = state();
+    let mut invalid = Vec::new();
+    for surface in s.surfaces.values_mut() {
+        let old = surface.clone();
+        configure(surface, all);
+        if *surface != old {
+            surface.revision = old.revision.wrapping_add(1);
+            invalid.push(surface.device);
+        }
+    }
+    if !invalid.is_empty() {
+        s.native.retain(|d| !invalid.contains(&d.device));
+    }
 }
 pub(super) fn interval(id: &str) -> u64 {
     let cfg = SETTINGS.lock().unwrap();
@@ -176,7 +276,10 @@ pub(super) fn refresh(enabled_ids: &Value) {
         return;
     };
     state().errors.remove("settings");
-    *SETTINGS.lock().unwrap() = new.clone();
+    if *SETTINGS.lock().unwrap() != new {
+        *SETTINGS.lock().unwrap() = new.clone();
+        refresh_surfaces(&new);
+    }
     let mut workers = RUNNING.lock().unwrap();
     for &id in network::IDS {
         let cfg = &new[id];
@@ -209,6 +312,7 @@ pub(super) fn refresh(enabled_ids: &Value) {
             while !quit.load(Ordering::Relaxed) {
                 let result = network::stream(id, &settings, &quit);
                 let mut s = state();
+                s.surfaces.remove(&(id, 0));
                 s.diagnostics.close((id, 0), result.is_err());
                 s.outputs.remove(id);
                 s.output_notes.remove(id);

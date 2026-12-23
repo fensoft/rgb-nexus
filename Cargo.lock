@@ -2444,6 +2444,7 @@ dependencies = [
  "csscolorparser",
  "fontdue",
  "i-slint-common",
+ "image",
  "raw-window-handle",
  "regex",
  "rgb-hub",

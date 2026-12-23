@@ -597,6 +597,7 @@ impl<T: Transport> Device<T> {
     }
 
     fn send_frame(&self, g: &Grid, native: Option<&[Color]>) -> Result<()> {
+        let segment = |i: usize, n| native.map_or_else(|| zone(g, i, n), |px| px[i]);
         let color = |i: usize, cell: usize| {
             native.map_or_else(|| sample(g, cell % 22, cell / 22), |v| v[i])
         };
@@ -604,7 +605,7 @@ impl<T: Transport> Device<T> {
         match self.kind {
             Protocol::Acer => {
                 for i in 0..self.map.len() {
-                    let [r, g, b] = zone(g, i, self.map.len());
+                    let [r, g, b] = segment(i, self.map.len());
                     let [lo, hi] = (1u16 << i).to_le_bytes();
                     feature(d, &[0xa4, 0x21, 2, 100, 0, 1, r, g, b, lo, hi])?;
                 }
@@ -622,11 +623,11 @@ impl<T: Transport> Device<T> {
                     feature(d, &report)?;
                 }
             }
-            Protocol::Kone(m) => m.send(d, g)?,
-            Protocol::Peripheral(id, bt) => extras::send(d, id, bt, g)?,
+            Protocol::Kone(m) => m.send(d, g, native)?,
+            Protocol::Peripheral(id, bt) => extras::send(d, id, bt, g, native)?,
             Protocol::Msi => {
                 for n in 1..=7 {
-                    let [r, g, b] = zone(g, if n <= 3 { n - 1 } else { 1 }, 3);
+                    let [r, g, b] = segment(if n <= 3 { n - 1 } else { 1 }, 3);
                     feature(d, &[1, 2, 64, n as u8, r, g, b, 236])?
                 }
             }
@@ -669,7 +670,7 @@ impl<T: Transport> Device<T> {
             Protocol::Corsair(0x1b3d) => {
                 let mut b = vec![7, 0x25, 0, 0];
                 for i in 0..3 {
-                    b.extend(zone(g, i, 3))
+                    b.extend(segment(i, 3))
                 }
                 packet(d, &b)?
             }
@@ -754,7 +755,7 @@ impl<T: Transport> Device<T> {
                     b[2] = 255
                 }
                 for i in 0..n {
-                    b[3 + i * 3..6 + i * 3].copy_from_slice(&zone(g, i, n))
+                    b[3 + i * 3..6 + i * 3].copy_from_slice(&segment(i, n))
                 }
                 write(d, &b)?
             }
@@ -798,7 +799,7 @@ impl<T: Transport> Device<T> {
                 for z in 0..5 {
                     let mut b = [0; 20];
                     b[..6].copy_from_slice(&[17, 255, 12, 58, z + 1, 1]);
-                    b[6..9].copy_from_slice(&zone(g, z as usize, 5));
+                    b[6..9].copy_from_slice(&segment(z as usize, 5));
                     b[9] = 2;
                     write(d, &b)?;
                     d.read_timeout(&mut b, 8)?;
@@ -905,20 +906,32 @@ fn stream(
     let mut last_send = Instant::now();
     let mut check = Instant::now();
     loop {
-        let (sample, (mut native, probe)) = {
+        let (sample, (mut native, probe), canvas) = {
             let mut s = state();
             if stop.load(Ordering::Relaxed) || s.suspended || s.resumes != generation {
                 break;
             }
-            (
-                s.read_frame(key),
-                topology.map_or((None, None), |t| s.native_colors(t.device, Instant::now())),
-            )
+            let direct = s.canvas_colors(key);
+            let canvas = direct.0.is_some();
+            let colors = if canvas {
+                direct
+            } else {
+                topology.map_or((None, None), |t| s.native_colors(t.device, Instant::now()))
+            };
+            (s.read_frame(key), colors, canvas)
         };
         let (grid, stamp) = sample.unzip();
-        let g = grid.map(|frame| lighting::mapped(device.kind.id(), &frame));
+        let g = grid.map(|frame| {
+            if canvas {
+                frame
+            } else {
+                lighting::mapped(device.kind.id(), &frame)
+            }
+        });
         if let (Some(colors), Some(t)) = (&mut native, topology) {
-            lighting::map_native(key.0, t, colors);
+            if !canvas {
+                lighting::map_native(key.0, t, colors);
+            }
             if let Some((i, on)) = probe {
                 colors[i] = if on { [255; 3] } else { [0; 3] };
             }
@@ -1020,10 +1033,8 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
                 break;
             }
             let dev = selected.ok_or("no compatible protocol")?;
-            let mut topology = api
-                .device_list()
-                .find(|i| i.path() == path.as_c_str())
-                .and_then(|i| dev.topology(i));
+            let info = api.device_list().find(|i| i.path() == path.as_c_str());
+            let mut topology = info.and_then(|i| dev.topology(i));
             {
                 let mut s = state();
                 if s.keyboards.len() >= scene::MAX_DEVICES {
@@ -1039,7 +1050,18 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
                     s.cells = dev.map.clone()
                 }
             }
+            let count = match dev.kind {
+                Protocol::Kone(m) => m.count(),
+                _ => 1,
+            };
+            lighting::register(
+                (id, instance),
+                topology.as_ref(),
+                count,
+                info.and_then(topology::serial),
+            );
             let result = stream(&dev, &quit, (id, instance), topology.as_ref());
+            state().surfaces.remove(&(id, instance));
             if result.is_err() {
                 dev.release()
             }
@@ -1289,6 +1311,39 @@ mod tests {
 #[cfg(test)]
 mod wire_tests {
     use super::*;
+    #[test]
+    fn canvas_colors_reach_mouse_strip_and_zones_without_grid_resampling() {
+        let colors = [[7, 8, 9], [0, 0, 0], [10, 11, 12]];
+        for kind in [
+            Protocol::Kone(kone::Model::Xtd),
+            Protocol::Peripheral("aura", false),
+            Protocol::Corsair(0x1b3d),
+        ] {
+            let dev = Device {
+                d: Fake::default(),
+                commit: None,
+                revision: 0,
+                kind,
+                map: vec![],
+                restore: vec![],
+                interval: 0,
+            };
+            let n = if matches!(kind, Protocol::Kone(_)) {
+                1
+            } else {
+                3
+            };
+            dev.write_colors(&[[255; 3]; 132], Some(&colors[..n]))
+                .unwrap();
+            let packets = dev.d.0.borrow();
+            let off = if n == 1 { 10 } else { 5 };
+            assert_eq!(
+                &packets[0][off..off + 3 * n],
+                colors[..n].as_flattened(),
+                "{kind:?}"
+            );
+        }
+    }
     #[test]
     fn v2_distinguishes_top_row_and_numpad_in_hid_packets() {
         let dev = Device {
@@ -1544,7 +1599,7 @@ mod wire_tests {
             };
         }
         let d = Fake::default();
-        kone::Model::Xtd.send(&d, &grid).unwrap();
+        kone::Model::Xtd.send(&d, &grid, None).unwrap();
         // Four, five and four keys respectively; both TalkFX colors match.
         assert_eq!(&d.0.borrow()[0][10..], &[0, 80, 90, 0, 80, 90]);
     }

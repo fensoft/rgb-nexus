@@ -58,12 +58,24 @@ fn sony(sense: bool, bt: bool, c: Color) -> Vec<u8> {
     }
     b
 }
-pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<()> {
-    let c = zone(g, 0, 1);
+pub(super) fn send(
+    d: &impl Transport,
+    id: &str,
+    bt: bool,
+    g: &Grid,
+    native: Option<&[Color]>,
+) -> Result<()> {
+    let pixel = |i: usize, n| native.map_or_else(|| zone(g, i, n), |px| px[i]);
+    let c = pixel(0, 1);
     let [r, green, b] = c;
     let cfg = lighting::options(id);
     let channel = |max: u8| cfg["channel"].as_u64().unwrap_or(0).min(max as u64) as u8;
-    let pixels = |max| lighting::pixels(g, &cfg, max);
+    let pixels = |max| {
+        native.map_or_else(
+            || lighting::pixels(g, &cfg, max),
+            |px| px[..px.len().min(max)].to_vec(),
+        )
+    };
     match id {
         "sense" | "ds4" => write(d, &sony(id == "sense", bt, c)),
         "a1" => {
@@ -75,7 +87,7 @@ pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<(
         "g933" => {
             for i in 0..2 {
                 let mut p = [0; 20];
-                let [r, g, b] = zone(g, i, 2);
+                let [r, g, b] = pixel(i, 2);
                 p[..10].copy_from_slice(&[17, 255, 4, 58, i as u8, 1, r, g, b, 2]);
                 write(d, &p)?
             }
@@ -83,7 +95,7 @@ pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<(
         }
         "arctis" => {
             for i in 0..2 {
-                let [r, g, b] = zone(g, i, 2);
+                let [r, g, b] = pixel(i, 2);
                 let z = i as u8;
                 let report = |data: &[u8]| {
                     let mut p = [0; 37];
@@ -110,7 +122,7 @@ pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<(
             data[..4].copy_from_slice(&[17, 255, 18, 16]);
             for i in 0..3 {
                 data[4 + i * 4] = i as u8 + 1;
-                data[5 + i * 4..8 + i * 4].copy_from_slice(&zone(g, i, 3));
+                data[5 + i * 4..8 + i * 4].copy_from_slice(&pixel(i, 3));
             }
             data[16] = 255;
             write(d, &data)?;
@@ -124,7 +136,7 @@ pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<(
             data[3] = 2;
             for i in 0..2 {
                 let k = 5 + i * 12;
-                data[k..k + 3].copy_from_slice(&zone(g, i, 2));
+                data[k..k + 3].copy_from_slice(&pixel(i, 2));
                 data[k + 3..k + 6].copy_from_slice(&[255, 50, 200]);
                 data[k + 9] = 1;
             }
@@ -188,7 +200,11 @@ pub(super) fn send(d: &impl Transport, id: &str, bt: bool, g: &Grid) -> Result<(
             let mut data = [0; 194];
             data[..2].copy_from_slice(&[224, 48 + ch]);
             for (i, dst) in data[2..].chunks_exact_mut(3).enumerate() {
-                let [r, g, b] = zone(g, (i / 16).min(n as usize - 1), n as usize);
+                let [r, g, b] = if let Some(px) = native {
+                    px[(i / 16).min(px.len() - 1)]
+                } else {
+                    zone(g, (i / 16).min(n as usize - 1), n as usize)
+                };
                 dst.copy_from_slice(&[r, b, g]);
             }
             write(d, &data)?;
