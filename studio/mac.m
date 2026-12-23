@@ -80,15 +80,6 @@ static int lockFile = -1;
 bool studio_install(bool tray, PowerCallback power) {
     @autoreleasepool {
         if (menu) return true;
-        if ([NSRunningApplication runningApplicationsWithBundleIdentifier:@"info.fensoft.rgbhub"].count) {
-            if (!tray) {
-                NSAlert *alert = [[NSAlert alloc] init];
-                alert.messageText = @"RGB Nexus is already running";
-                alert.informativeText = @"Quit the original RGB Nexus before starting Studio so only one app controls your lights.";
-                [alert runModal];
-            }
-            return false;
-        }
         NSDistributedNotificationCenter *distributed = NSDistributedNotificationCenter.defaultCenter;
         NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"info.fensoft.rgbhub.studio.lock"];
         lockFile = open(path.fileSystemRepresentation, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
@@ -187,23 +178,4 @@ int studio_choose_backup(bool save, char **path) {
 
 void studio_free_path(char *path) {
     free(path);
-}
-
-// Read only the original AppKit app's domain. Studio never modifies it.
-char *studio_previous_profile(void) {
-    @autoreleasepool {
-        NSDictionary *old = [NSUserDefaults.standardUserDefaults persistentDomainForName:@"info.fensoft.rgbhub"];
-        if (!old[@"effect"]) return NULL;
-        NSMutableDictionary *outputs = [NSMutableDictionary dictionary];
-        for (NSString *key in old) {
-            if ([key hasPrefix:@"output."] && [old[key] isKindOfClass:NSNumber.class])
-                outputs[[key substringFromIndex:7]] = @([old[key] boolValue]);
-        }
-        NSDictionary *backup = @{@"format": @"rgb-hub/macos", @"version": @1,
-            @"effect": old[@"effect"], @"speed": old[@"speed"] ?: @1,
-            @"brightness": old[@"brightness"] ?: @1, @"outputs": outputs};
-        if (![NSJSONSerialization isValidJSONObject:backup]) return NULL;
-        NSData *bytes = [NSJSONSerialization dataWithJSONObject:backup options:0 error:nil];
-        return bytes ? strndup(bytes.bytes, bytes.length) : NULL;
-    }
 }

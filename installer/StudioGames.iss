@@ -1,22 +1,10 @@
 #ifndef AppVersion
   #error AppVersion must be supplied by build.ps1
 #endif
-#ifdef StudioGames
-  #define ProductName "RGB Nexus Studio Games"
-  #define ProductId "RgbHub.SlintStudio.Games"
-  #define OutputName "RGB-Nexus-Studio-" + AppVersion + "-windows-x64-game-setup"
-  #define StudioBinary "..\studio\target\release\nexus-studio.exe"
-  #define EditionArgs " -StudioGames"
-#else
-  #define ProductName "RGB Nexus"
-  #define ProductId "RgbHub.Desktop"
-  #define OutputName "RGB-Nexus-" + AppVersion + "-windows-x64-setup"
-  #define StudioBinary "..\target\release\studio.exe"
-  #define EditionArgs ""
-#endif
+#define ProductName "RGB Nexus Studio Games"
 
 [Setup]
-AppId={#ProductId}
+AppId=RgbHub.SlintStudio.Games
 AppName={#ProductName}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
@@ -31,22 +19,22 @@ MinVersion=10.0
 SetupIconFile=..\assets\windows\studio.ico
 UninstallDisplayIcon={app}\RGB Nexus.exe
 OutputDir=..\dist
-OutputBaseFilename={#OutputName}
+OutputBaseFilename=RGB-Nexus-Studio-{#AppVersion}-windows-x64-game-setup
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
-SetupMutex=RgbHub.Desktop.Setup
+SetupMutex=RgbHub.SlintStudio.Games.Setup
 
 [Files]
 Source: "..\docs\OUTPUTS.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "upgrade.ps1"; Flags: dontcopy
 Source: "upgrade.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 Source: "..\service\out\*"; DestDir: "{autopf}\RgbHubChroma"; Flags: recursesubdirs ignoreversion uninsneveruninstall; Check: Upgrading
-; The broker schedules the same filenames in the selected edition's own directory.
-Source: "{#StudioBinary}"; DestDir: "{app}"; DestName: "RGB Nexus.exe"; Flags: ignoreversion
+; Keep the executable names registered by the Studio Games login tasks.
+Source: "..\target\release\nexus-studio.exe"; DestDir: "{app}"; DestName: "RGB Nexus.exe"; Flags: ignoreversion
 Source: "..\target\release\bridge.exe"; DestDir: "{app}"; DestName: "RGB Bridge.exe"; Flags: ignoreversion
 Source: "..\assets\AudioSpectrum.html"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\service\chroma.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
@@ -82,7 +70,7 @@ begin
   else ScriptDir := ExpandConstant('{tmp}');
   if ExecAndLogOutput(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' +
-      ScriptDir + '\upgrade.ps1" ' + Mode + '{#EditionArgs} -AppPath "' + ExpandConstant('{app}') + '"', ScriptDir,
+      ScriptDir + '\upgrade.ps1" ' + Mode + ' -AppPath "' + ExpandConstant('{app}') + '"', ScriptDir,
       SW_HIDE, ewWaitUntilTerminated, Code, nil) then Result := Code;
   Log(Format('RGB Nexus %s: %d', [Mode, Result]));
 end;
@@ -98,7 +86,7 @@ begin
   Existing := Code = 10;
   Stopped := Existing;
   if (Code <> 0) and not Existing then
-    Result := 'Cannot verify ownership of the RGB Nexus broker. Only one edition with game integration can be installed. For side-by-side use, choose the per-user Studio installer.';
+    Result := 'Cannot verify ownership of the RGB Nexus broker. Use the per-user Studio installer if a broker is already installed.';
 end;
 
 procedure DeinitializeSetup;
@@ -131,7 +119,7 @@ function InitializeUninstall: Boolean;
 begin
   Result := UpgradeStep('check') = 10;
   if not Result then
-    SuppressibleMsgBox('Cannot verify that the broker and tasks belong to this edition. Nothing was removed.', mbError, MB_OK, IDOK);
+    SuppressibleMsgBox('Cannot verify that the broker and tasks belong to this installation. Nothing was removed.', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
@@ -139,13 +127,4 @@ begin
   if Step = usUninstall then
     if not RunBrokerScript('uninstall') then
       RaiseException('Could not remove the RGB Nexus service. Check the installation record and service permissions.');
-end;
-
-
-procedure CurStepChanged(Step: TSetupStep);
-begin
-  if (Step = ssDone) and Existing and (ExtractFileName(ExpandConstant('{app}')) = 'RGB Hub') then begin
-    DeleteFile(ExpandConstant('{commonprograms}\RGB Hub.lnk'));
-    DeleteFile(ExpandConstant('{app}\RGB Hub.exe'));
-  end;
 end;

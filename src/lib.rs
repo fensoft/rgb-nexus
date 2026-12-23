@@ -8,9 +8,7 @@ mod mac_bridge;
 pub mod output_form;
 #[cfg(target_os = "macos")]
 pub mod mac_output {
-    pub use crate::mac_bridge::mac::{
-        configure, hub_start as start, hub_suspend as suspend, send, status, stop,
-    };
+    pub use crate::mac_bridge::mac::{configure, send, start, status, stop, suspend};
 }
 pub mod plugins;
 pub use effects::*;

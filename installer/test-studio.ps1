@@ -14,14 +14,12 @@ if ((Get-FileHash $games).Hash -eq (Get-FileHash $setup).Hash) {
     throw 'Expected a separate machine-wide installer with game support'
 }
 
-# Verify the privileged installer refuses to target the native application's directory.
+# Verify the privileged installer refuses unrelated directories.
 # Run the read-only preflight, not the installer: a CI build must not provision the SDK.
 $preflight = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File', "$PSScriptRoot\upgrade.ps1", 'check')
-& powershell.exe @preflight -StudioGames -AppPath "$env:ProgramFiles\RGB Nexus"
-if ($LASTEXITCODE -ne 1) { throw 'Studio preflight accepted native directory' }
+& powershell.exe @preflight -AppPath "$env:ProgramFiles\Unrelated"
+if ($LASTEXITCODE -ne 1) { throw 'Studio preflight accepted an unrelated directory' }
 & powershell.exe @preflight -AppPath "$env:ProgramFiles\RGB Nexus Studio Games"
-if ($LASTEXITCODE -ne 1) { throw 'Native preflight accepted Studio directory' }
-& powershell.exe @preflight -StudioGames -AppPath "$env:ProgramFiles\RGB Nexus Studio Games"
 if ($LASTEXITCODE -ne 0) { throw 'Studio preflight failed on clean runner' }
 
 $work = Join-Path $env:RUNNER_TEMP "Studio smoke $([guid]::NewGuid())"

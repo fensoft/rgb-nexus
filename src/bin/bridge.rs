@@ -8,7 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-#[cfg(any(test, target_os = "macos"))]
+#[cfg(target_os = "macos")]
 #[path = "hub/mac.rs"]
 pub(crate) mod mac;
 #[path = "hub/outputs.rs"]
@@ -76,9 +76,11 @@ fn wait(ms: u64) {
 fn word(b: &[u8]) -> u32 {
     u32::from_le_bytes(b[..4].try_into().unwrap())
 }
+#[cfg(windows)]
 fn rgb(v: u32) -> [u8; 3] {
     [v as u8, (v >> 8) as u8, (v >> 16) as u8]
 }
+#[cfg(windows)]
 unsafe extern "system" fn power(
     _: *const std::ffi::c_void,
     event: u32,

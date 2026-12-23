@@ -2,7 +2,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Compiler,
-    [switch]$Studio,
     [switch]$GameIntegration
 )
 $ErrorActionPreference = 'Stop'
@@ -14,8 +13,8 @@ function Write-SetupChecksum([string]$Path) {
 }
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    $name = if ($Studio) { 'RGB Nexus Studio' } else { 'RGB Nexus' }
-    $manifestPath = if ($Studio) { 'studio/Cargo.toml' } else { 'Cargo.toml' }
+    $name = 'RGB Nexus Studio'
+    $manifestPath = 'studio/Cargo.toml'
     if (!$Version) {
         $manifest = Get-Content $manifestPath -Raw
         if ($manifest -notmatch '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"') { throw 'Missing package version' }
@@ -35,26 +34,15 @@ try {
         if ($process.ExitCode) { throw 'Compiler extraction failed' }
         $Compiler = Join-Path $dest 'ISCC.exe'
     }
-    if ($Studio) {
-        & cargo test --release --locked --bin bridge
-        if ($LASTEXITCODE) { throw 'Bridge tests failed' }
-        & cargo build --release --locked --bin bridge --target-dir target
-        if ($LASTEXITCODE) { throw 'Bridge build failed' }
-        & cargo test --release --locked --manifest-path $manifestPath --target-dir studio/target
-        if ($LASTEXITCODE) { throw 'Studio tests failed' }
-        & cargo build --release --locked --manifest-path $manifestPath --bin nexus-studio --target-dir studio/target
-        if ($LASTEXITCODE) { throw 'Studio build failed' }
-        $binary = 'studio/target/release/nexus-studio.exe'
-        $check = Start-Process $binary -ArgumentList '--self-test' -Wait -PassThru
-        if ($check.ExitCode) { throw 'Studio self-test failed' }
-    } else {
-        & cargo test --release --locked
-        if ($LASTEXITCODE) { throw 'Rust tests failed' }
-        & cargo build --release --locked --bin studio --bin bridge
-        if ($LASTEXITCODE) { throw 'Rust build failed' }
-        & "$PWD\service\build.ps1"
-        $binary = 'target/release/studio.exe'
-    }
+    & cargo test --workspace --features rgb-hub/windows-bridge --release --locked --target-dir target
+    if ($LASTEXITCODE) { throw 'Rust tests failed' }
+    & cargo build --release --locked -p rgb-hub --features windows-bridge --bin bridge --target-dir target
+    if ($LASTEXITCODE) { throw 'Bridge build failed' }
+    & cargo build --release --locked --bin nexus-studio --target-dir target
+    if ($LASTEXITCODE) { throw 'Studio build failed' }
+    $binary = 'target/release/nexus-studio.exe'
+    $check = Start-Process $binary -ArgumentList '--self-test' -Wait -PassThru
+    if ($check.ExitCode) { throw 'Studio self-test failed' }
     $items = @{"$name.exe"=$binary; 'RGB Bridge.exe'='target/release/bridge.exe'; 'OUTPUTS.md'='docs/OUTPUTS.md'}
     foreach ($row in (Get-Content assets/catalogs/lightscripts.json -Raw -Encoding UTF8 | ConvertFrom-Json).effects) {
         if ($row.local) {
@@ -80,23 +68,19 @@ try {
     Move-Item -LiteralPath $tmp -Destination $portable -Force
     "$((Get-FileHash $portable).Hash.ToLowerInvariant())  $(Split-Path $portable -Leaf)" | Set-Content "$portable.sha256" -Encoding ASCII
     Write-Host "Built $portable"
-    if ($Studio) {
-        # Install exactly the portable payload. Do not register or replace the native broker or tasks.
-        $stage = Join-Path $PWD "target/packaging/studio-$([guid]::NewGuid())"
-        try {
-            [IO.Compression.ZipFile]::ExtractToDirectory($portable, $stage)
-            & $Compiler /Qp "/DAppVersion=$Version" "/DStudioPayload=$stage" "$PSScriptRoot\Studio.iss"
-        } finally {
-            if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-        }
-    } else {
-        & $Compiler /Qp "/DAppVersion=$Version" "$PSScriptRoot\RgbHub.iss"
+    # The per-user installer uses the same payload as the portable ZIP.
+    $stage = Join-Path $PWD "target/packaging/studio-$([guid]::NewGuid())"
+    try {
+        [IO.Compression.ZipFile]::ExtractToDirectory($portable, $stage)
+        & $Compiler /Qp "/DAppVersion=$Version" "/DStudioPayload=$stage" "$PSScriptRoot\Studio.iss"
+        if ($LASTEXITCODE) { throw 'Installer compilation failed' }
+    } finally {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     }
-    if ($LASTEXITCODE) { throw 'Installer compilation failed' }
     Write-SetupChecksum "$base-setup.exe"
-    if ($Studio -and $GameIntegration) {
+    if ($GameIntegration) {
         & "$PWD\service\build.ps1"
-        & $Compiler /Qp "/DAppVersion=$Version" /DStudioGames "$PSScriptRoot\RgbHub.iss"
+        & $Compiler /Qp "/DAppVersion=$Version" "$PSScriptRoot\StudioGames.iss"
         if ($LASTEXITCODE) { throw 'Studio game installer compilation failed' }
         Write-SetupChecksum "$base-game-setup.exe"
     }

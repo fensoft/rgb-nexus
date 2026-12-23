@@ -15,7 +15,6 @@ extern "C" {
     fn studio_cleanup();
     fn studio_open_url(url: *const c_char);
     fn studio_choose_backup(save: bool, path: *mut *mut c_char) -> i32;
-    fn studio_previous_profile() -> *mut c_char;
     fn studio_free_path(path: *mut c_char);
 }
 
@@ -84,17 +83,5 @@ pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
             }
             _ => Err("Unable to read the selected file path".into()),
         }
-    }
-}
-
-pub fn previous_profile() -> Option<Vec<u8>> {
-    unsafe {
-        let data = studio_previous_profile();
-        if data.is_null() {
-            return None;
-        }
-        let profile = CStr::from_ptr(data).to_bytes().to_vec();
-        studio_free_path(data);
-        Some(profile)
     }
 }

@@ -316,14 +316,7 @@ fn initial(p: Profile) -> Shared {
 }
 
 fn start() -> Shared {
-    let p = match fs::read_to_string(Profile::path()) {
-        Ok(data) => Profile::parse(&data),
-        #[cfg(all(nexus_slint, target_os = "macos"))]
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => crate::platform::previous_profile()
-            .and_then(|bytes| ui::backup::decode(&bytes).ok())
-            .unwrap_or_default(),
-        Err(_) => Profile::default(),
-    };
+    let p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
     #[cfg(target_os = "macos")]
     {
         rgb_hub::mac_output::configure(&p.outputs);

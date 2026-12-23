@@ -191,6 +191,8 @@ mod tests {
     #[ignore = "local installed catalog"]
     fn audit() {
         let m = market::Market::new();
+        let report = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/native-audit.tsv");
+        fs::create_dir_all(report.parent().unwrap()).unwrap();
         let mut n = 0;
         let mut ok = 0;
         let mut times = vec![];
@@ -218,10 +220,10 @@ mod tests {
                 row.repo, row.title, ms, state, row.key
             );
             if n % 50 == 0 {
-                fs::write("target/native-audit.tsv", &log).unwrap();
+                fs::write(&report, &log).unwrap();
             }
         }
-        fs::write("target/native-audit.tsv", log).unwrap();
+        fs::write(&report, log).unwrap();
         times.sort();
         println!(
             "rendered {ok}/{n}, 12 frames p50 {}ms p95 {}ms",

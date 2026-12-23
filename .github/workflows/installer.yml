@@ -18,14 +18,6 @@ jobs:
   installer:
     runs-on: windows-2022
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: RGB-Nexus
-            args: ''
-          - name: RGB-Nexus-Studio
-            args: -Studio -GameIntegration
     env:
       DOTNET_INSTALL_DIR: ${{ github.workspace }}\service\.tools
       CARGO_TARGET_DIR: ${{ github.workspace }}\target
@@ -47,18 +39,17 @@ jobs:
           $sdk.DirectoryName >> $env:GITHUB_PATH
       - name: Test, build and package
         shell: pwsh
-        run: ./installer/build.ps1 ${{ matrix.args }}
+        run: ./installer/build.ps1 -GameIntegration
       - name: Verify installed and portable Studio in isolated folders
-        if: matrix.args != ''
         shell: pwsh
         run: ./installer/test-studio.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}-windows-x64
+          name: RGB-Nexus-Studio-windows-x64
           path: |
-            dist/*-setup.exe
-            dist/*-setup.exe.sha256
-            dist/*-portable.zip
-            dist/*-portable.zip.sha256
+            dist/RGB-Nexus-Studio-*-setup.exe
+            dist/RGB-Nexus-Studio-*-setup.exe.sha256
+            dist/RGB-Nexus-Studio-*-portable.zip
+            dist/RGB-Nexus-Studio-*-portable.zip.sha256
           if-no-files-found: error
           compression-level: 0

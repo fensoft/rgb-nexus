@@ -1,35 +1,18 @@
 use super::*;
-pub(super) mod backup;
+mod backup;
 mod catalog;
 mod choices;
 mod controls;
-#[cfg(nexus_slint)]
-#[path = "../../../studio/src/frontend.rs"]
+#[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
-#[cfg(nexus_slint)]
 pub use frontend::run;
-#[cfg(nexus_slint)]
 use frontend::{about_logo, Canvas};
 mod library;
-#[cfg(not(nexus_slint))]
-mod output_dialog;
 use choices::*;
 use controls::*;
 use lang::*;
 use library::*;
-#[cfg(not(nexus_slint))]
-use std::{
-    mem::zeroed,
-    ptr::{null, null_mut},
-};
-#[cfg(not(nexus_slint))]
-use windows_sys::Win32::{
-    Foundation::*,
-    Graphics::{Dwm::*, Gdi::*},
-    System::LibraryLoader::GetModuleHandleW,
-    UI::{HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
-};
 const W: i32 = 1100;
 const COLORS: [u32; 12] = [
     0xffffff, 0xffd69a, 0xff7832, 0xff3030, 0xff449b, 0xce55ff, 0x773bff, 0x346dff, 0x24d2ff,
@@ -41,90 +24,12 @@ const PANEL: u32 = 0x191d24;
 const MINT: u32 = 0x5de6bd;
 const DIM: u32 = 0x9ca8b8;
 const WHITE: u32 = 0xf2f5fc;
-#[cfg(not(nexus_slint))]
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain([0]).collect()
-}
-#[cfg(not(nexus_slint))]
-fn rgb(c: u32) -> u32 {
-    c.swap_bytes() >> 8
-}
 fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     let v = |a: u8| (a as f32 * k) as u32;
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
-#[cfg(not(nexus_slint))]
-struct Canvas(HDC);
-#[cfg(not(nexus_slint))]
-impl Canvas {
-    unsafe fn rect(&self, x: i32, y: i32, w: i32, h: i32, r: i32, c: u32) {
-        let brush = GetStockObject(DC_BRUSH);
-        SelectObject(self.0, brush);
-        SelectObject(self.0, GetStockObject(NULL_PEN));
-        SetDCBrushColor(self.0, rgb(c));
-        RoundRect(self.0, x, y, x + w + 1, y + h + 1, r, r);
-    }
-    unsafe fn text(
-        &self,
-        x: i32,
-        y: i32,
-        w: i32,
-        h: i32,
-        size: i32,
-        c: u32,
-        s: &str,
-        center: bool,
-    ) {
-        let f = CreateFontW(
-            -size,
-            0,
-            0,
-            0,
-            if size >= 20 || center { 600 } else { 400 },
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            wide("Segoe UI").as_ptr(),
-        );
-        let old = SelectObject(self.0, f);
-        SetTextColor(self.0, rgb(c));
-        SetBkMode(self.0, TRANSPARENT as i32);
-        let mut area = RECT {
-            left: x,
-            top: y,
-            right: x + w,
-            bottom: y + h,
-        };
-        DrawTextW(
-            self.0,
-            wide(tr(s)).as_ptr(),
-            -1,
-            &mut area,
-            DT_SINGLELINE
-                | DT_VCENTER
-                | DT_NOPREFIX
-                | DT_END_ELLIPSIS
-                | if center { DT_CENTER } else { 0 },
-        );
-        SelectObject(self.0, old);
-        DeleteObject(f);
-    }
-    unsafe fn label(&self, x: i32, y: i32, w: i32, size: i32, c: u32, s: &str) {
-        self.text(x, y, w, 32, size, c, s, false)
-    }
-    unsafe fn button(&self, x: i32, y: i32, w: i32, s: &str, on: bool) {
-        self.rect(x, y, w, 36, 13, if on { MINT } else { 0x272d37 });
-        self.text(x, y, w, 36, 15, if on { BG } else { WHITE }, s, true);
-    }
-}
 struct App {
     layout: Layout,
-    editing_field: Option<(String, String)>,
     fields: Vec<Value>,
     show_all: bool,
     output_page: usize,
@@ -157,7 +62,6 @@ impl App {
         let page = 0;
         let mut app = Self {
             layout: Layout { w: W, h: H },
-            editing_field: None,
             fields: vec![],
             show_all: false,
             output_page: 0,
@@ -207,7 +111,7 @@ impl App {
             .max(1);
         self.page = (self.page as i32 + step).rem_euclid(n as i32) as usize;
     }
-    unsafe fn draw(&self, c: &Canvas) {
+    fn draw(&self, c: &Canvas) {
         let (p, f, active, game, usb, connected, paused, failures, receiving, indexed) = {
             let s = self.shared.lock().unwrap();
             (
@@ -474,33 +378,7 @@ impl App {
                 for (ix, &cell) in CELLS.iter().enumerate() {
                     pixels[cell / 22 * 17 + cell % 22 - 1] = tone(sample[ix], 1.);
                 }
-                #[cfg(nexus_slint)]
                 c.bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
-                #[cfg(not(nexus_slint))]
-                {
-                    let mut info: BITMAPINFO = zeroed();
-                    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-                    info.bmiHeader.biWidth = 17;
-                    info.bmiHeader.biHeight = -6;
-                    info.bmiHeader.biPlanes = 1;
-                    info.bmiHeader.biBitCount = 32;
-                    SetStretchBltMode(c.0, HALFTONE);
-                    StretchDIBits(
-                        c.0,
-                        x + 5,
-                        y + 6,
-                        53,
-                        30,
-                        0,
-                        0,
-                        17,
-                        6,
-                        pixels.as_ptr() as _,
-                        &info,
-                        DIB_RGB_COLORS,
-                        SRCCOPY,
-                    );
-                }
                 let group = self.group(i);
                 c.text(
                     x + 64,
@@ -1247,7 +1125,7 @@ fn about_pixels() -> &'static (i32, i32, Vec<u32>) {
     static IMAGE: std::sync::OnceLock<(i32, i32, Vec<u32>)> = std::sync::OnceLock::new();
     IMAGE.get_or_init(|| {
         let img = tiny_skia::Pixmap::decode_png(include_bytes!("../../../assets/fensoft.png"))
-            .expect("MacLock logo");
+            .expect("Fensoft logo");
         let pixels = img
             .pixels()
             .iter()
@@ -1262,64 +1140,10 @@ fn about_pixels() -> &'static (i32, i32, Vec<u32>) {
     })
 }
 #[test]
-fn maclock_logo_decodes() {
+fn fensoft_logo_decodes() {
     let (w, h, pixels) = about_pixels();
     assert_eq!(pixels.len(), (w * h) as usize);
     assert!(pixels.iter().any(|&p| p != PANEL));
-}
-#[cfg(not(nexus_slint))]
-unsafe fn about_logo(c: &Canvas) {
-    let &(w, h, ref pixels) = about_pixels();
-    let mut info: BITMAPINFO = zeroed();
-    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-    info.bmiHeader.biWidth = w;
-    info.bmiHeader.biHeight = -h;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    let old = SetStretchBltMode(c.0, HALFTONE);
-    StretchDIBits(
-        c.0,
-        236,
-        415,
-        80 * w / h,
-        80,
-        0,
-        0,
-        w,
-        h,
-        pixels.as_ptr() as _,
-        &info,
-        DIB_RGB_COLORS,
-        SRCCOPY,
-    );
-    SetStretchBltMode(c.0, old);
-}
-#[cfg(not(nexus_slint))]
-unsafe fn logo() -> HICON {
-    let icon = LoadIconW(GetModuleHandleW(null()), 1 as *const u16);
-    if icon.is_null() {
-        LoadIconW(null_mut(), IDI_APPLICATION)
-    } else {
-        icon
-    }
-}
-#[cfg(not(nexus_slint))]
-unsafe fn tray(h: HWND, action: u32) {
-    let mut n: NOTIFYICONDATAW = zeroed();
-    n.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
-    n.hWnd = h;
-    n.uID = 1;
-    n.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
-    n.uCallbackMessage = WM_APP + 2;
-    n.hIcon = GetClassLongPtrW(h, GCLP_HICON) as HICON;
-    let tip = wide("RGB Nexus");
-    n.szTip[..tip.len()].copy_from_slice(&tip);
-    Shell_NotifyIconW(action, &n);
-}
-#[cfg(not(nexus_slint))]
-unsafe fn show(h: HWND) {
-    ShowWindow(h, SW_RESTORE);
-    SetForegroundWindow(h);
 }
 fn supported(id: &str) -> bool {
     !cfg!(target_os = "macos") || !matches!(id, "acer" | "asus" | "msi")
@@ -1338,450 +1162,6 @@ fn output_gear(
             .then_some(f)
     })
 }
-#[cfg(not(nexus_slint))]
-unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    let ptr = GetWindowLongPtrW(h, GWLP_USERDATA) as *mut App;
-    if ptr.is_null() {
-        return DefWindowProcW(h, msg, w, l);
-    }
-    let mut r: RECT = zeroed();
-    GetClientRect(h, &mut r);
-    let (ox, oy, cw, ch) = viewport(r.right, r.bottom);
-    let layout = Layout {
-        w: r.right.max(W),
-        h: r.bottom.max(H),
-    };
-    let layout = if r.right < W || r.bottom < H {
-        Layout { w: W, h: H }
-    } else {
-        layout
-    };
-    if msg == WM_SIZE && r.right > 0 && r.bottom > 0 {
-        let app = &mut *ptr;
-        let first = app.page * app.layout.count();
-        let anchor = {
-            let state = app.shared.lock().unwrap();
-            app.ids(&state.p)
-                .iter()
-                .position(|&i| app.selected_id(&state.p, i))
-                .filter(|&i| i / app.layout.count() == app.page)
-                .unwrap_or(first)
-        };
-        let field = app.field_page * app.layout.fields();
-        app.layout = layout;
-        app.page = anchor / layout.count();
-        app.field_page = field / layout.fields();
-        app.hover = -1;
-    }
-    let x = (l as i16 as i32 - ox) * layout.w / cw;
-    let y = ((l >> 16) as i16 as i32 - oy) * layout.h / ch;
-    if msg == WM_LBUTTONDOWN {
-        (*ptr).editing_field = None;
-    }
-    match msg {
-        WM_ERASEBKGND => return 1,
-        WM_PAINT => {
-            let mut ps = zeroed();
-            let dc = BeginPaint(h, &mut ps);
-            let mem = CreateCompatibleDC(dc);
-            let bmp = CreateCompatibleBitmap(dc, r.right.max(1), r.bottom.max(1));
-            let old = SelectObject(mem, bmp);
-            let brush = CreateSolidBrush(rgb(BG));
-            FillRect(mem, &r, brush);
-            DeleteObject(brush);
-            let saved = SaveDC(mem);
-            SetMapMode(mem, MM_ANISOTROPIC);
-            SetWindowExtEx(mem, layout.w, layout.h, null_mut());
-            SetViewportExtEx(mem, cw, ch, null_mut());
-            SetViewportOrgEx(mem, ox, oy, null_mut());
-            (*ptr).draw(&Canvas(mem));
-            RestoreDC(mem, saved);
-            BitBlt(dc, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
-            SelectObject(mem, old);
-            DeleteObject(bmp);
-            DeleteDC(mem);
-            EndPaint(h, &ps);
-            return 0;
-        }
-        WM_TIMER => {
-            if w == 1 && (*ptr).tab == 0 {
-                (*ptr).sync_fields();
-            }
-            if w == 2 {
-                let app = &mut *ptr;
-                app.market.poll();
-            }
-            if w == 1 && (*ptr).drag < 0 && ((*ptr).tab > 1 || (*ptr).picker.is_some()) {
-                return 0;
-            }
-        }
-        WM_LBUTTONDOWN if !(0..layout.w).contains(&x) || !(0..layout.h).contains(&y) => return 0,
-        WM_LBUTTONDOWN
-            if (*ptr).tab == 0
-                && y >= 212
-                && x >= layout.panel()
-                && (*ptr).field_click(h, x, y) =>
-        {
-            (*ptr).save();
-        }
-        WM_LBUTTONDOWN
-            if (*ptr).tab == 3
-                && (*ptr).picker.is_none()
-                && (318..354).contains(&y)
-                && ((236..416).contains(&x) || (428..608).contains(&x)) =>
-        {
-            backup::show(h, ptr, x >= 428);
-            return 0;
-        }
-        WM_LBUTTONDOWN
-            if (*ptr).tab == 3
-                && (*ptr).picker.is_none()
-                && (820..1048).contains(&x)
-                && (437..473).contains(&y) =>
-        {
-            if ShellExecuteW(
-                h,
-                wide("open").as_ptr(),
-                wide("https://github.com/fensoft").as_ptr(),
-                null(),
-                null(),
-                SW_SHOWNORMAL,
-            ) as usize
-                <= 32
-            {
-                MessageBoxW(
-                    h,
-                    wide("Could not open https://github.com/fensoft").as_ptr(),
-                    wide("RGB Nexus").as_ptr(),
-                    MB_OK | MB_ICONERROR,
-                );
-            }
-            return 0;
-        }
-        WM_LBUTTONDOWN => {
-            if (*ptr).tab == 5 {
-                let family = {
-                    let app = &*ptr;
-                    let s = app.shared.lock().unwrap();
-                    output_gear(
-                        layout,
-                        &keyboards::visible(
-                            app.output_page,
-                            app.show_all,
-                            &s.detected,
-                            &s.p.outputs,
-                        ),
-                        x,
-                        y,
-                    )
-                };
-                if let Some(f) = family {
-                    output_dialog::show(h, f);
-                    return 0;
-                }
-            }
-            if (*ptr).drag < 10 && (*ptr).click(x, y, GetKeyState(VK_CONTROL as i32) < 0) {
-                DestroyWindow(h);
-                return 0;
-            }
-            if (*ptr).drag >= 0 {
-                SetCapture(h);
-                (*ptr).moving(x, y);
-            } else {
-                (*ptr).save();
-            }
-        }
-        WM_MOUSEMOVE => {
-            (*ptr).moving(x, y);
-            if (*ptr).drag < 0 {
-                return 0;
-            }
-        }
-        WM_LBUTTONUP | WM_CAPTURECHANGED => {
-            if (*ptr).drag >= 0 {
-                (*ptr).drag = -1;
-                (*ptr).save();
-                ReleaseCapture();
-            }
-        }
-        WM_MOUSEWHEEL => {
-            let mut pt = POINT {
-                x: l as i16 as i32,
-                y: (l >> 16) as i16 as i32,
-            };
-            ScreenToClient(h, &mut pt);
-            let app = &mut *ptr;
-            if app.tab == 0
-                && (pt.x - ox) * layout.w / cw >= layout.panel()
-                && app.shared.lock().unwrap().p.mode == 2
-            {
-                let pages = app.fields.len().div_ceil(layout.fields()).max(1);
-                app.field_page = if (w >> 16) as i16 > 0 {
-                    app.field_page.saturating_sub(1)
-                } else {
-                    (app.field_page + 1).min(pages - 1)
-                };
-            } else if (*ptr).picker.is_some() || matches!((*ptr).tab, 0 | 4) {
-                (*ptr).turn(if (w >> 16) as i16 > 0 { -1 } else { 1 });
-            }
-        }
-        WM_KEYDOWN if (*ptr).editing_field.is_some() => {}
-        WM_CHAR if (*ptr).editing_field.is_some() => {
-            let app = &mut *ptr;
-            let (key, buf) = app.editing_field.as_mut().unwrap();
-            match w {
-                13 => {
-                    app.shared.lock().unwrap().p.params[&app.schema][&*key] = json!(buf);
-                    app.editing_field = None;
-                    app.save();
-                }
-                27 => app.editing_field = None,
-                8 => {
-                    buf.pop();
-                }
-                _ => {
-                    if let Some(ch) = char::from_u32(w as u32) {
-                        if !ch.is_control() && buf.chars().count() < 256 {
-                            buf.push(ch);
-                        }
-                    }
-                }
-            }
-        }
-        WM_CHAR if (*ptr).picker.is_some() => {
-            if let Some(list) = &mut (*ptr).picker {
-                list.input(w as u32);
-            }
-        }
-        WM_KEYDOWN if (*ptr).picker.is_some() => match w as u16 {
-            VK_ESCAPE => (*ptr).picker = None,
-            VK_RETURN => (*ptr).pick_choice(0),
-            VK_NEXT | VK_RIGHT => (*ptr).turn(1),
-            VK_PRIOR | VK_LEFT => (*ptr).turn(-1),
-            _ => {}
-        },
-        WM_CHAR if (*ptr).tab == 4 && (*ptr).market.editing => (*ptr).market.input(w as u32),
-        WM_KEYDOWN if (*ptr).tab == 4 && (*ptr).market.editing => {}
-        WM_KEYDOWN => match w as u16 {
-            VK_LEFT => (*ptr).turn(-1),
-            VK_RIGHT => (*ptr).turn(1),
-            VK_ESCAPE => {
-                ShowWindow(h, SW_HIDE);
-            }
-            VK_SPACE => {
-                let mut s = (*ptr).shared.lock().unwrap();
-                s.paused = !s.paused;
-            }
-            _ => {}
-        },
-        WM_CLOSE => {
-            ShowWindow(h, SW_HIDE);
-            return 0;
-        }
-        WM_SHOWWINDOW | WM_SIZE => {
-            InvalidateRect(h, null(), 0);
-            let visible = if msg == WM_SHOWWINDOW {
-                w != 0
-            } else {
-                w != SIZE_MINIMIZED as usize && IsWindowVisible(h) != 0
-            };
-            (*ptr).shared.lock().unwrap().visible = visible;
-            if visible {
-                SetTimer(h, 1, 67, None);
-                SetTimer(h, 2, 1000, None);
-            } else {
-                KillTimer(h, 1);
-                KillTimer(h, 2);
-            }
-            return DefWindowProcW(h, msg, w, l);
-        }
-        WM_DESTROY => {
-            tray(h, NIM_DELETE);
-            PostQuitMessage(0);
-            return 0;
-        }
-        m if m == WM_APP + 2 => match l as u32 {
-            WM_LBUTTONUP => show(h),
-            WM_RBUTTONUP => {
-                let menu = CreatePopupMenu();
-                let paused = (*ptr).shared.lock().unwrap().paused;
-                for (id, name) in [
-                    (1, "Ouvrir RGB Nexus"),
-                    (2, if paused { "Reprendre" } else { "Pause" }),
-                    (3, "Effet suivant"),
-                    (4, "Quitter"),
-                ] {
-                    AppendMenuW(menu, MF_STRING, id, wide(tr(name)).as_ptr());
-                }
-                let mut pt = zeroed();
-                GetCursorPos(&mut pt);
-                SetForegroundWindow(h);
-                let id = TrackPopupMenu(
-                    menu,
-                    TPM_RETURNCMD | TPM_RIGHTBUTTON,
-                    pt.x,
-                    pt.y,
-                    0,
-                    h,
-                    null(),
-                );
-                DestroyMenu(menu);
-                match id {
-                    1 => show(h),
-                    2 => (*ptr).shared.lock().unwrap().paused = !paused,
-                    3 => {
-                        let app = &mut *ptr;
-                        let mut s = app.shared.lock().unwrap();
-                        let ids = app.ids(&s.p);
-                        if !ids.is_empty() {
-                            let next = ids
-                                .iter()
-                                .position(|&i| app.selected_id(&s.p, i))
-                                .map_or(0, |i| (i + 1) % ids.len());
-                            app.choose(&mut s.p, ids[next]);
-                            app.page = next / app.layout.count();
-                            s.paused = false;
-                        }
-                        drop(s);
-                        (*ptr).save();
-                    }
-                    4 => {
-                        DestroyWindow(h);
-                        return 0;
-                    }
-                    _ => {}
-                }
-            }
-            _ => {}
-        },
-        _ => return DefWindowProcW(h, msg, w, l),
-    }
-    InvalidateRect(h, null(), 0);
-    0
-}
-#[cfg(not(nexus_slint))]
-fn ensure_chroma() {
-    use std::os::windows::process::CommandExt;
-    let Some(root) = std::env::var_os("SystemRoot") else {
-        return;
-    };
-    let system = PathBuf::from(root).join("System32");
-    if system.join("RzChromaSDK64.dll").is_file() {
-        return;
-    }
-    thread::spawn(move || {
-        let result =
-            std::process::Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"))
-                .args([
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    include_str!("../../../service/chroma.ps1"),
-                ])
-                .creation_flags(0x08000000)
-                .output();
-        if !result.is_ok_and(|o| o.status.success()) || !system.join("RzChromaSDK64.dll").is_file()
-        {
-            unsafe {
-                MessageBoxW(
-                    null_mut(),
-                    wide(tr(
-                        "SDK Razer non installé. Relancez RGB Nexus pour réessayer.",
-                    ))
-                    .as_ptr(),
-                    wide("RGB Nexus · Razer Chroma").as_ptr(),
-                    MB_ICONWARNING,
-                );
-            }
-        }
-    });
-}
-#[cfg(not(nexus_slint))]
-pub fn run() {
-    unsafe {
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        let class = wide("RgbHubNativeDesktop");
-        let existing = FindWindowW(class.as_ptr(), null());
-        if !existing.is_null() {
-            if !std::env::args().any(|a| a == "--tray") {
-                show(existing);
-            }
-            return;
-        }
-        let portable = std::env::current_exe()
-            .ok()
-            .filter(|p| p.with_file_name("portable.flag").is_file());
-        let mut bridge = if let Some(path) = portable {
-            if super::status().is_none() {
-                std::process::Command::new(path.with_file_name("RGB Bridge.exe"))
-                    .spawn()
-                    .ok()
-            } else {
-                None
-            }
-        } else {
-            ensure_chroma();
-            None
-        };
-        let instance = GetModuleHandleW(null());
-        let mut wc: WNDCLASSW = zeroed();
-        wc.lpfnWndProc = Some(proc);
-        wc.hIcon = logo();
-        wc.hInstance = instance;
-        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
-        wc.lpszClassName = class.as_ptr();
-        RegisterClassW(&wc);
-        let style = WS_OVERLAPPEDWINDOW;
-        let scale = (GetSystemMetrics(SM_CYSCREEN) as f32 / 810.)
-            .min(GetSystemMetrics(SM_CXSCREEN) as f32 / 1200.)
-            .min(GetDpiForSystem() as f32 / 96.);
-        let mut r = RECT {
-            left: 0,
-            top: 0,
-            right: (W as f32 * scale) as i32,
-            bottom: (H as f32 * scale) as i32,
-        };
-        AdjustWindowRect(&mut r, style, 0);
-        let h = CreateWindowExW(
-            0,
-            class.as_ptr(),
-            wide("RGB Nexus").as_ptr(),
-            style,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            r.right - r.left,
-            r.bottom - r.top,
-            null_mut(),
-            null_mut(),
-            instance,
-            null(),
-        );
-        if h.is_null() {
-            return;
-        }
-        let dark = 1i32;
-        DwmSetWindowAttribute(h, 20, &dark as *const _ as _, 4);
-        let mut app = Box::new(App::new());
-        SetWindowLongPtrW(h, GWLP_USERDATA, &mut *app as *mut App as isize);
-        SendMessageW(h, WM_SIZE, SIZE_RESTORED as usize, 0);
-        tray(h, NIM_ADD);
-        if std::env::args().any(|a| a == "--tray") {
-            app.shared.lock().unwrap().visible = false;
-        } else {
-            ShowWindow(h, SW_SHOW);
-        }
-        let mut m = zeroed();
-        while GetMessageW(&mut m, null_mut(), 0, 0) > 0 {
-            TranslateMessage(&m);
-            DispatchMessageW(&m);
-        }
-        if let Some(child) = bridge.as_mut() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
-}
-
 #[test]
 fn gear_targets_only_its_output() {
     for w in [1100, 1920, 2560] {

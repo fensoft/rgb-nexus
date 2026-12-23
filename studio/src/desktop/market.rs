@@ -264,7 +264,7 @@ impl Market {
     }
 
     // One worker limits peak memory to one script renderer and keeps making
-    // progress even while the native window's paint timers are suspended.
+    // progress even when the window is hidden.
     fn start_downloads(&mut self, jobs: Vec<(String, bool)>) {
         let (send, events) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));

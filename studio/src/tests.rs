@@ -25,23 +25,10 @@ fn all_screens_render_without_hardware() {
     for tab in 0..6 {
         app.tab = tab;
         let scene = Canvas::default();
-        unsafe {
-            app.draw(&scene);
-        }
+
+        app.draw(&scene);
         assert!(scene.items.borrow().len() > 20);
     }
-}
-
-#[test]
-fn legacy_mac_backup_maps_to_windows_limits() {
-    let mut old = json!({"format":"rgb-hub/macos","version":1,"effect":"aurora","brightness":0.42,"speed":4.0,"outputs":{"lamp":false}});
-    let p = backup::decode(old.to_string().as_bytes()).unwrap();
-    assert_eq!(
-        (p.level, p.speed, p.outputs["lamp"].as_bool()),
-        (42, 300, Some(false))
-    );
-    old["brightness"] = json!(-1);
-    assert!(backup::decode(old.to_string().as_bytes()).is_err());
 }
 
 #[test]
@@ -179,9 +166,8 @@ fn download_button_counts_all_pages_in_english() {
         .filter(|r| r.downloadable())
         .count();
     let canvas = Canvas::default();
-    unsafe {
-        app.market.draw(&canvas, &profile);
-    }
+
+    app.market.draw(&canvas, &profile);
     let label = format!("Download all ({count})");
     assert!(canvas
         .items

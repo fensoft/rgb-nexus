@@ -128,7 +128,7 @@ impl Choices {
     pub fn pick(&self, i: usize) -> Option<String> {
         Some(self.items[*self.hits.get(self.page * COUNT + i)?].0.clone())
     }
-    pub unsafe fn draw(&self, c: &Canvas, p: &Profile) {
+    pub fn draw(&self, c: &Canvas, p: &Profile) {
         c.rect(204, 66, 883, 597, 16, BG);
         c.rect(215, 78, 684, 42, 12, MINT);
         c.rect(216, 79, 682, 40, 12, PANEL);

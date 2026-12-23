@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: RGB-Nexus-*
+          pattern: RGB-Nexus-Studio-*
           merge-multiple: true
           path: dist
       - name: Verify the tagged packages and publish the release
@@ -80,15 +80,9 @@ jobs:
           notes="releases/$TAG.md"
           # A version tag without release notes is a build only.
           if [[ ! -s "$notes" ]]; then echo "No release notes for $version"; exit 0; fi
-          files=()
-          for edition in RGB-Nexus RGB-Nexus-Studio; do
-            for suffix in macos-universal.pkg windows-x64-setup.exe windows-x64-portable.zip; do
-              files+=("$edition-$version-$suffix")
-            done
-          done
-          files+=("RGB-Nexus-Studio-$version-windows-x64-game-setup.exe")
           assets=()
-          for file in "${files[@]}"; do
+          for suffix in macos-universal.pkg windows-x64-setup.exe windows-x64-portable.zip windows-x64-game-setup.exe; do
+            file="RGB-Nexus-Studio-$version-$suffix"
             test -s "dist/$file"
             (cd dist && sha256sum "$file" | diff -u --strip-trailing-cr "$file.sha256" -)
             assets+=("dist/$file" "dist/$file.sha256")

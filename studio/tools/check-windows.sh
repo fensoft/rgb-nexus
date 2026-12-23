@@ -32,11 +32,11 @@ case "${0##*/}" in
     windres) exec llvm-windres --target=pe-x86-64 "$@" ;;
 esac
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 tools="$PWD/target/windows-tools"
 mkdir -p "$tools"
 for name in x86_64-w64-mingw32-{gcc,g++,ar,dlltool} zig-link windres; do
-    ln -sf "$PWD/tools/check-windows.sh" "$tools/$name"
+    ln -sf "$PWD/studio/tools/check-windows.sh" "$tools/$name"
 done
 export PATH="$tools:$PATH:/opt/homebrew/opt/llvm/bin:/usr/local/opt/llvm/bin"
 export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc
@@ -47,4 +47,4 @@ if [[ "${STUDIO_WINDOWS_BUILD:-0}" == 1 ]]; then
     export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$tools/zig-link"
     exec cargo build --target x86_64-pc-windows-gnu "$@"
 fi
-exec cargo check --target x86_64-pc-windows-gnu --all-targets "$@"
+exec cargo check --workspace --features rgb-hub/windows-bridge --target x86_64-pc-windows-gnu --all-targets "$@"

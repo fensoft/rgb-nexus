@@ -1,8 +1,8 @@
 #ifndef AppVersion
-  #error AppVersion must be supplied by build.ps1 -Studio
+  #error AppVersion must be supplied by build.ps1
 #endif
 #ifndef StudioPayload
-  #error StudioPayload must be supplied by build.ps1 -Studio
+  #error StudioPayload must be supplied by build.ps1
 #endif
 
 [Setup]

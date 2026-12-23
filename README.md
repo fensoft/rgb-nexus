@@ -8,14 +8,14 @@ Control RGB keyboards, accessories and room lights from one desktop app on **mac
 
 ## Quick start
 
-Choose the **Studio** package for your system. If the original RGB Nexus is already running, quit it first. On Windows, closing its window leaves it running in the notification area.
+Choose the [Studio download](https://github.com/fensoft/rgb-nexus/releases/latest) for your system. Run one lighting controller at a time.
 
 | Package | How to start |
 | --- | --- |
 | macOS universal (Apple silicon or Intel) | Open the Studio `.pkg`, then launch **RGB Nexus Studio** from Applications. The local build is not notarized. |
 | Windows x64, per-user | Run the Studio installer and open **RGB Nexus Studio** from Start. No system service is installed. |
 | Windows x64, portable | Extract the **entire ZIP**. Run `RGB Nexus Studio.exe` with the bridge and assets beside it. |
-| Windows x64, game integration | Use the **game setup** installer as an administrator to install the game broker and login tasks. If the original broker is already installed, use per-user Studio with that broker instead. |
+| Windows x64, game integration | Use the **game setup** installer as an administrator to install the game broker and login tasks. If the broker is already installed, the per-user app can use it. |
 
 1. Connect your device. In **Output**, select **Keyboards**, **Accessories** or **LAN / Serial**. Click **Show all** if the device is missing.
 2. Click **Enable** if available. If the button says **Disable**, that output is already enabled. For a network or serial device, open its gear first and enter the connection details.
@@ -164,7 +164,7 @@ Open **Settings → Change** to search for a language by name or code. The picke
 </details>
 
 - **Export** saves a JSON backup of effects, favorites, layouts, effect parameters and output choices. Save it separately from the active settings files.
-- **Import** opens a backup and asks before replacing your profile. Studio accepts Windows and original macOS version 1 backups. Mac speeds above 3× are capped at 3×.
+- **Import** opens a backup and asks before replacing your profile. Studio backups work across Windows and macOS.
 - **Moving computers?** Install your Marketplace effects on the destination first. The backup does not include plugin files, audio input selection or device connection details. If the selected effect is missing, Studio falls back to a built-in effect.
 
 Closing the window keeps lighting running. Use the **macOS menu bar** or **Windows notification area** to reopen Studio, pause, advance to the next effect or quit. To exit from the window, choose **Settings → Quit RGB Nexus**.

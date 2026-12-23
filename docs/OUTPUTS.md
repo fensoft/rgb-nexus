@@ -1,4 +1,4 @@
-# RGB Nexus — lighting outputs
+# RGB Nexus Studio — lighting outputs
 
 ## macOS 12+ (Apple Silicon and Intel)
 
@@ -9,11 +9,11 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 bash installer/mac/build.sh
 ```
 
-Open RGB Nexus, select an effect and check the matching USB output. If macOS asks for Input Monitoring, allow RGB Nexus in Privacy & Security and reopen it. The app uses shared HID access, not a keyboard driver. It does not control built-in MacBook backlights. The Mac version provides native Rust effects, preview, speed, brightness and 38 output options. It excludes MSI, ASUS and Acer laptop controllers, Windows game inputs, audio and the Lightscript marketplace. Device support below is protocol-level; macOS may expose different HID interfaces.
+Open RGB Nexus Studio, select an effect and check the matching USB output. If macOS asks for Input Monitoring, allow Studio in Privacy & Security and reopen it. The app uses shared HID access, not a keyboard driver. It does not control built-in MacBook backlights. The Mac app supports 38 output families. MSI, ASUS and Acer laptop controllers and Windows game inputs are unavailable on Mac. For audio effects, select a device under **Inputs / Games → Audio input**. Device support below is protocol-level; macOS may expose different HID interfaces.
 
 ## Windows
 
-Extract the entire Windows x64 portable ZIP, then start RGB Nexus.exe. All outputs are enabled by default unless explicitly disabled. Use Show all to reveal missing or disabled outputs. USB × N counts open devices. TX indicates a successful send, not hardware confirmation. Exit from the tray to stop a bridge launched by this portable copy. A running installed bridge is shared; update it first. Preferences and downloaded effects use the same local app data as the installed edition.
+Extract the entire Windows x64 portable ZIP, then start `RGB Nexus Studio.exe`. All outputs are enabled by default unless explicitly disabled. Use Show all to reveal missing or disabled outputs. USB × N counts open devices. TX indicates a successful send, not hardware confirmation. Exit from the tray to stop a bridge launched by this portable copy. A running installed bridge is shared; update it first. Preferences and downloaded effects use the same local app data as the installed app.
 
 No driver installation, vendor SDK, OpenRGB server or administrator access is required for keyboard output. The portable launcher skips game-input SDK setup. Close competing lighting software if Windows denies access. Some firmware retains the last frame until unplugged.
 
@@ -67,7 +67,7 @@ Use only on trusted networks. Hue v1, Nanoleaf and non-TLS WebSockets transmit c
 
 ### Canvas
 
-The winning game or effect frame is shared by all enabled targets. Edit the global mapping or put a mapping object inside an output key to override individual values. Coordinates x/y and width/height are normalized to 0–1 in the file and shown as percentages in the Windows dialog. Rotation is 0, 90, 180 or 270 degrees. Mirror is horizontal. Brightness is 0–100; fps is an upper bound. Mode is canvas or average. For strips, columns defaults to the number of LEDs; set it to the matrix width and enable serpentine for alternating rows.
+The winning game or effect frame is shared by all enabled targets. Edit the global mapping or put a mapping object inside an output key to override individual values. Coordinates x/y and width/height are normalized to 0–1 in the file and shown as percentages in the Studio dialog. Rotation is 0, 90, 180 or 270 degrees. Mirror is horizontal. Brightness is 0–100; fps is an upper bound. Mode is canvas or average. For strips, columns defaults to the number of LEDs; set it to the matrix width and enable serpentine for alternating rows.
 
 Example replacement for the wled section only:
 

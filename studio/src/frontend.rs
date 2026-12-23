@@ -1,4 +1,4 @@
-//! Cross-platform window adapter for the Windows layout and interactions.
+//! Slint window events and retained scene updates.
 use super::*;
 use crate::platform;
 use slint::{
@@ -195,10 +195,7 @@ impl Session {
             previous: Some(self.model.clone()),
             items: RefCell::new(Vec::with_capacity(self.model.row_count())),
         };
-        // Only the native GDI backend uses unsafe operations in this shared method.
-        unsafe {
-            app.draw(&canvas);
-        }
+        app.draw(&canvas);
         let nodes = canvas.items.into_inner();
         if self.model.row_count() != nodes.len() {
             self.model.set_vec(nodes);

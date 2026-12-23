@@ -1,5 +1,4 @@
-//! Slint renders the same ordered scene as the native Windows studio. Keep the
-//! scene in logical pixels so hit testing, font scaling and previews agree.
+//! Use logical pixels so hit testing, font scaling and previews agree.
 slint::slint! {
     import { LineEdit, ComboBox, Button, Slider, Palette } from "std-widgets.slint";
 

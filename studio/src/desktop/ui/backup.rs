@@ -1,45 +1,13 @@
 use super::*;
-#[cfg(not(nexus_slint))]
-use std::os::windows::ffi::OsStringExt;
-#[cfg(not(nexus_slint))]
-use windows_sys::Win32::UI::Controls::Dialogs::*;
 
-pub(super) fn encode(p: &Profile) -> Vec<u8> {
+fn encode(p: &Profile) -> Vec<u8> {
     let profile: Value = serde_json::from_str(&p.encode()).unwrap();
     serde_json::to_vec_pretty(&json!({"format":"rgb-hub/windows","version":1,"profile":profile}))
         .unwrap()
 }
-pub(crate) fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
+fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     let invalid = "Invalid or incompatible RGB Nexus settings.";
     let v: Value = serde_json::from_slice(bytes).map_err(|_| invalid)?;
-    #[cfg(nexus_slint)]
-    if v["format"] == "rgb-hub/macos" && v["version"] == 1 {
-        let effect = EFFECTS
-            .iter()
-            .position(|e| v["effect"] == e.id)
-            .ok_or(invalid)?;
-        let level = v["brightness"]
-            .as_f64()
-            .filter(|n| (0.0..=1.0).contains(n))
-            .ok_or(invalid)?;
-        let speed = v["speed"]
-            .as_f64()
-            .filter(|n| (0.1..=4.0).contains(n))
-            .ok_or(invalid)?;
-        if !v["outputs"]
-            .as_object()
-            .is_some_and(|o| o.values().all(Value::is_boolean))
-        {
-            return Err(invalid);
-        }
-        return Ok(Profile {
-            effect,
-            level: (level * 100.).round() as i32,
-            speed: (speed * 100.).round().min(300.) as i32,
-            outputs: v["outputs"].clone(),
-            ..Profile::default()
-        });
-    }
     let p = &v["profile"];
     if v["format"] != "rgb-hub/windows"
         || v["version"] != 1
@@ -69,80 +37,6 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
         return Err(invalid);
     }
     Ok(Profile::parse(&p.to_string()))
-}
-#[cfg(not(nexus_slint))]
-unsafe fn choose(h: HWND, save: bool) -> Result<Option<PathBuf>, String> {
-    let mut buf = vec![0u16; 32768];
-    if save {
-        let name = wide("RGB Nexus settings.json");
-        buf[..name.len()].copy_from_slice(&name);
-    }
-    let filter = wide("RGB Nexus settings (*.json)\0*.json\0");
-    let ext = wide("json");
-    let mut of: OPENFILENAMEW = zeroed();
-    of.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
-    of.hwndOwner = h;
-    of.lpstrFile = buf.as_mut_ptr();
-    of.nMaxFile = buf.len() as u32;
-    of.lpstrFilter = filter.as_ptr();
-    of.lpstrDefExt = ext.as_ptr();
-    of.Flags = OFN_EXPLORER
-        | OFN_NOCHANGEDIR
-        | OFN_PATHMUSTEXIST
-        | OFN_DONTADDTORECENT
-        | if save {
-            OFN_OVERWRITEPROMPT
-        } else {
-            OFN_FILEMUSTEXIST
-        };
-    if (if save {
-        GetSaveFileNameW(&mut of)
-    } else {
-        GetOpenFileNameW(&mut of)
-    }) == 0
-    {
-        let err = CommDlgExtendedError();
-        return if err == 0 {
-            Ok(None)
-        } else {
-            Err(format!("File picker error: {err}"))
-        };
-    }
-    let len = buf.iter().position(|&x| x == 0).unwrap();
-    Ok(Some(std::ffi::OsString::from_wide(&buf[..len]).into()))
-}
-#[cfg(not(nexus_slint))]
-unsafe fn transfer(h: HWND, ptr: *mut App, save: bool) -> Result<(), String> {
-    let Some(path) = choose(h, save)? else {
-        return Ok(());
-    };
-    if save {
-        return export(&path, &(*ptr).shared.lock().unwrap().p);
-    }
-    let (p, msg) = prepare_import(&path, &(*ptr).market)?;
-    if MessageBoxW(
-        h,
-        wide(&msg).as_ptr(),
-        wide("Import settings").as_ptr(),
-        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
-    ) != IDYES
-    {
-        return Ok(());
-    }
-    restore(&mut *ptr, p)?;
-    InvalidateRect(h, null(), 0);
-    Ok(())
-}
-#[cfg(not(nexus_slint))]
-pub(super) unsafe fn show(h: HWND, ptr: *mut App, save: bool) {
-    if let Err(e) = transfer(h, ptr, save) {
-        MessageBoxW(
-            h,
-            wide(&e).as_ptr(),
-            wide("RGB Nexus").as_ptr(),
-            MB_OK | MB_ICONERROR,
-        );
-    }
 }
 
 pub(super) fn export(path: &std::path::Path, profile: &Profile) -> Result<(), String> {

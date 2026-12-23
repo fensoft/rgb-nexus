@@ -4,7 +4,7 @@ const DOWNLOAD_X: i32 = 640;
 const DOWNLOAD_WIDTH: i32 = 210;
 
 impl Market {
-    pub(super) unsafe fn draw(&self, c: &Canvas, profile: &Profile) {
+    pub(super) fn draw(&self, c: &Canvas, profile: &Profile) {
         let hits = self.matches();
         c.rect(
             215,
@@ -233,20 +233,7 @@ impl Market {
                 return self.uninstall(name);
             }
             if (778..902).contains(&x) && self.display(row).url.starts_with("https://") {
-                let url = self.display(row).url.clone();
-                #[cfg(nexus_slint)]
-                crate::platform::open_url(&url);
-                #[cfg(not(nexus_slint))]
-                thread::spawn(move || unsafe {
-                    ShellExecuteW(
-                        null_mut(),
-                        wide("open").as_ptr(),
-                        wide(&url).as_ptr(),
-                        null(),
-                        null(),
-                        SW_SHOWNORMAL,
-                    );
-                });
+                crate::platform::open_url(&self.display(row).url);
             }
         }
         None

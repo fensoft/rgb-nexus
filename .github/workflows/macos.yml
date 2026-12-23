@@ -17,27 +17,19 @@ jobs:
   package:
     # Both slices are built explicitly. Avoid the capacity-constrained ARM queue.
     runs-on: macos-15-intel
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: RGB-Nexus
-            args: ''
-          - name: RGB-Nexus-Studio
-            args: --studio
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source }}
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - run: bash installer/mac/build.sh ${{ matrix.args }}
+      - run: bash installer/mac/build.sh
       - name: Check packaged checksum
         working-directory: dist
-        run: shasum -a 256 -c *-macos-universal.pkg.sha256
+        run: shasum -a 256 -c RGB-Nexus-Studio-*-macos-universal.pkg.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}-macOS-universal
+          name: RGB-Nexus-Studio-macOS-universal
           path: |
-            dist/*-macos-universal.pkg
-            dist/*-macos-universal.pkg.sha256
+            dist/RGB-Nexus-Studio-*-macos-universal.pkg
+            dist/RGB-Nexus-Studio-*-macos-universal.pkg.sha256
           if-no-files-found: error

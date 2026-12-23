@@ -105,8 +105,6 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
         TRAY_MESSAGE if l as u32 == WM_LBUTTONUP => 1,
         TRAY_MESSAGE if l as u32 == WM_RBUTTONUP => menu(hwnd),
         SHOW_MESSAGE => 1,
-        // The original Studio calls ShowWindow(SW_RESTORE) on our class.
-        WM_SHOWWINDOW if w != 0 => 1,
         WM_CLOSE => 4,
         m if (m == WM_TIMER && w == 1) || (m != 0 && TASKBAR_CREATED.with(|id| *id == m)) => {
             register_tray(hwnd);
@@ -145,11 +143,10 @@ unsafe fn controller(class: &[u16]) -> HWND {
 pub fn install() -> bool {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        // Share the class to prevent concurrent writers to the profile and pipe.
-        let class = wide("RgbHubNativeDesktop");
+        let class = wide("RgbNexusStudioTray");
         let mutex = CreateMutexW(null(), 0, wide("Local\\RgbNexusStudio").as_ptr());
         let duplicate = !mutex.is_null() && GetLastError() == ERROR_ALREADY_EXISTS;
-        let mut existing = FindWindowW(class.as_ptr(), null());
+        let mut existing = FindWindowW(null(), wide(CONTROL_TITLE).as_ptr());
         if duplicate || !existing.is_null() {
             if !std::env::args_os().any(|arg| arg == "--tray") {
                 // A concurrent first launch may not have registered its class yet.
@@ -158,22 +155,13 @@ pub fn install() -> bool {
                         break;
                     }
                     thread::sleep(Duration::from_millis(25));
-                    existing = FindWindowW(class.as_ptr(), null());
+                    existing = FindWindowW(null(), wide(CONTROL_TITLE).as_ptr());
                 }
                 if !existing.is_null() {
                     let mut pid = 0;
                     GetWindowThreadProcessId(existing, &mut pid);
                     AllowSetForegroundWindow(pid);
-                    if FindWindowW(class.as_ptr(), wide(CONTROL_TITLE).as_ptr()) == existing {
-                        PostMessageW(existing, SHOW_MESSAGE, 0, 0);
-                    } else {
-                        MessageBoxW(
-                            null_mut(),
-                            wide("RGB Nexus is already controlling your lights. Quit it from the notification area, then open RGB Nexus Studio again. Closing its window alone keeps it running.").as_ptr(),
-                            wide("RGB Nexus Studio").as_ptr(),
-                            MB_ICONINFORMATION | MB_OK,
-                        );
-                    }
+                    PostMessageW(existing, SHOW_MESSAGE, 0, 0);
                 }
             }
             if !mutex.is_null() {
@@ -226,7 +214,6 @@ pub fn focus(window: &slint::Window) {
     let hwnd = raw.hwnd.get() as HWND;
     OWNER.set(hwnd);
     unsafe {
-        ShowWindow(TRAY.get(), SW_HIDE);
         let image = icon();
         SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, image as isize);
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, image as isize);

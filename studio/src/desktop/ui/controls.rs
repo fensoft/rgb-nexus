@@ -1,6 +1,4 @@
 use super::*;
-#[cfg(not(nexus_slint))]
-use windows_sys::Win32::UI::Controls::Dialogs::*;
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
     pub w: i32,
@@ -54,16 +52,6 @@ impl Layout {
         (idx < self.count()).then_some((idx, dx % pitch >= pitch - 33 && dy % 46 < 25))
     }
 }
-#[cfg(any(not(nexus_slint), test))]
-pub(super) fn viewport(w: i32, h: i32) -> (i32, i32, i32, i32) {
-    let width = w.min(h * W / H).max(1);
-    let height = h.min(w * H / W).max(1);
-    if w >= W && h >= H {
-        (0, 0, w, h)
-    } else {
-        ((w - width) / 2, (h - height) / 2, width, height)
-    }
-}
 fn prop(f: &Value, k: &str) -> f64 {
     f[k].as_str()
         .and_then(|v| v.parse().ok())
@@ -111,7 +99,7 @@ impl App {
         }
         self.schema = script;
     }
-    pub(super) unsafe fn draw_fields(&self, c: &Canvas, p: &Profile) {
+    pub(super) fn draw_fields(&self, c: &Canvas, p: &Profile) {
         let x = self.layout.panel() + 1;
         let per = self.layout.fields();
         if self.schema != p.script || self.fields.is_empty() {
@@ -161,11 +149,6 @@ impl App {
                 Value::Number(n) => format!("{}", n.as_f64().unwrap_or_default()),
                 _ => format!("{}  ▾", v.as_str().unwrap_or("")),
             };
-            if let Some((key, buf)) = &self.editing_field {
-                if f["property"] == *key {
-                    label = format!("{buf}│ ↵");
-                }
-            }
             if kind(f) == "sensor" {
                 label = v.as_str().unwrap_or("—").into();
             }
@@ -211,97 +194,6 @@ impl App {
             c.button(x + 207, y, 38, "›", false);
         }
     }
-    #[cfg(not(nexus_slint))]
-    pub(super) unsafe fn field_click(&mut self, h: HWND, x: i32, y: i32) -> bool {
-        let p = self.shared.lock().unwrap().p.clone();
-        if p.mode != 2 {
-            return false;
-        }
-        if self.schema != p.script || self.fields.is_empty() {
-            return true;
-        }
-        let per = self.layout.fields();
-        let pages = self.fields.len().div_ceil(per);
-        let dx = x - self.layout.panel() - 1;
-        if !(0..245).contains(&dx) {
-            return true;
-        }
-        let nav = self.layout.field_nav();
-        if pages > 1 && (nav..nav + 36).contains(&y) {
-            if dx >= 207 {
-                self.field_page = (self.field_page + 1) % pages
-            } else if dx < 38 {
-                self.field_page = (self.field_page + pages - 1) % pages
-            }
-            return true;
-        }
-        let row = (y - 212) / 58;
-        if y < 212 || row >= per as i32 || (y - 212) % 58 >= 52 {
-            return true;
-        }
-        let idx = self.field_page * per + row as usize;
-        let Some(f) = self.fields.get(idx).cloned() else {
-            return true;
-        };
-        let val = current(&p, &f);
-        let key = f["property"].as_str().unwrap_or("");
-        let v = match kind(&f).as_str() {
-            "textfield" | "text" => {
-                self.editing_field = Some((key.into(), val.as_str().unwrap_or("").into()));
-                return true;
-            }
-            "boolean" => json!(val != true),
-            "number" | "hue" => {
-                self.drag = 10 + idx as i32;
-                return false;
-            }
-            "color" => {
-                let mut colors = COLORS.map(rgb);
-                let mut cc: CHOOSECOLORW = zeroed();
-                cc.lStructSize = size_of::<CHOOSECOLORW>() as u32;
-                cc.hwndOwner = h;
-                cc.lpCustColors = colors.as_mut_ptr();
-                cc.Flags = CC_RGBINIT | CC_FULLOPEN;
-                cc.rgbResult = rgb(u32::from_str_radix(
-                    val.as_str().unwrap_or("").trim_start_matches('#'),
-                    16,
-                )
-                .unwrap_or_default());
-                if ChooseColorW(&mut cc) == 0 {
-                    return true;
-                }
-                json!(format!("#{:06x}", rgb(cc.rgbResult)))
-            }
-            "list" | "combobox" => {
-                let options: Vec<_> = f["values"]
-                    .as_str()
-                    .unwrap_or("")
-                    .split(',')
-                    .map(str::trim)
-                    .collect();
-                let menu = CreatePopupMenu();
-                for (i, o) in options.iter().enumerate() {
-                    AppendMenuW(
-                        menu,
-                        MF_STRING | if val == *o { MF_CHECKED } else { 0 },
-                        i + 1,
-                        wide(o).as_ptr(),
-                    );
-                }
-                let mut pt = zeroed();
-                GetCursorPos(&mut pt);
-                let n = TrackPopupMenu(menu, TPM_RETURNCMD, pt.x, pt.y, 0, h, null());
-                DestroyMenu(menu);
-                if n <= 0 {
-                    return true;
-                }
-                json!(options[n as usize - 1])
-            }
-            _ => return true,
-        };
-        self.shared.lock().unwrap().p.params[&p.script][key] = v;
-        true
-    }
     pub(super) fn adjust_field(&self, p: &mut Profile, x: i32) {
         let idx = (self.drag - 10) as usize;
         if let Some(f) = self.fields.get(idx) {
@@ -327,7 +219,6 @@ mod tests {
             }
             assert!(l.count() >= 18);
             assert!(l.fields() >= 7);
-            assert_eq!(viewport(l.w, l.h), (0, 0, l.w, l.h));
         }
     }
     #[test]
