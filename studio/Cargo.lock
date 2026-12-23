@@ -2436,7 +2436,7 @@ dependencies = [
 
 [[package]]
 name = "nexus-studio"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64",
  "cc",
@@ -3394,7 +3394,7 @@ dependencies = [
 
 [[package]]
 name = "rgb-hub"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64",
  "cpal",

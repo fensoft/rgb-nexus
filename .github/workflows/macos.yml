@@ -4,7 +4,6 @@ on:
   workflow_call:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
 
 permissions:
