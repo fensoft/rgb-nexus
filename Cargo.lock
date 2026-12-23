@@ -2443,6 +2443,7 @@ dependencies = [
  "cpal",
  "csscolorparser",
  "fontdue",
+ "i-slint-common",
  "raw-window-handle",
  "regex",
  "rgb-hub",

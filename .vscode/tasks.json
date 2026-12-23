@@ -1,0 +1,17 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run RGB Nexus Studio",
+			"type": "shell",
+			"command": "cargo",
+			"args": [
+				"run",
+				"--release",
+				"--locked"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

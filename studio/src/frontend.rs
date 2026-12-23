@@ -11,6 +11,43 @@ use std::{cell::RefCell, rc::Rc};
 mod window;
 use window::*;
 
+// Slint 1.12's software renderer opens and maps file-backed fonts for every
+// text measurement and paint. Cache just the two weights used in the scene,
+// before any Slint component has retained a face ID. Leave large collections
+// and explicit font overrides to Slint.
+fn cache_ui_fonts() {
+    use i_slint_common::sharedfontdb::{fontdb, FONT_DB};
+    FONT_DB.with_borrow_mut(|db| {
+        if !db.default_font_family_ids.is_empty() {
+            return;
+        }
+        for weight in [fontdb::Weight::NORMAL, fontdb::Weight::SEMIBOLD] {
+            let query = fontdb::Query {
+                weight,
+                ..Default::default()
+            };
+            let Some(id) = db.query_with_family(query, None) else {
+                continue;
+            };
+            let Some(mut face) = db.face(id).cloned() else {
+                continue;
+            };
+            if !matches!(face.source, fontdb::Source::File(_)) {
+                continue;
+            }
+            let Some(Some(bytes)) = db.with_face_data(id, |data, _| {
+                (data.len() <= 2 * 1024 * 1024).then(|| data.to_vec())
+            }) else {
+                continue;
+            };
+            face.source = fontdb::Source::Binary(Arc::new(bytes));
+            let fonts = db.make_mut();
+            fonts.remove_face(id);
+            fonts.push_face_info(face);
+        }
+    });
+}
+
 #[derive(Default)]
 pub(super) struct Canvas {
     items: RefCell<Vec<Node>>,
@@ -154,6 +191,24 @@ struct Session {
     last_scroll: Option<Instant>,
 }
 
+fn scene_size(w: i32, h: i32) -> (i32, i32) {
+    if w < W || h < H {
+        (W, H)
+    } else {
+        (w, h)
+    }
+}
+
+fn preview_interval(visible: bool, animated: bool) -> Duration {
+    Duration::from_millis(if !visible {
+        125
+    } else if animated {
+        33
+    } else {
+        80
+    })
+}
+
 impl Session {
     fn new(ui: &Studio, app: App) -> Self {
         let model = Rc::new(VecModel::default());
@@ -169,8 +224,7 @@ impl Session {
 
     fn draw(&mut self, ui: &Studio) {
         let app = &mut self.app;
-        let (w, h) = (ui.get_client_w(), ui.get_client_h());
-        let (w, h) = if w < W || h < H { (W, H) } else { (w, h) };
+        let (w, h) = scene_size(ui.get_client_w(), ui.get_client_h());
         if (w, h) != (app.layout.w, app.layout.h) {
             let p = &app.shared.lock().unwrap().p;
             let first = app.page * app.layout.count();
@@ -544,6 +598,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
+    cache_ui_fonts();
     if std::env::args_os().any(|a| a == "--self-test") {
         return self_test();
     }
@@ -596,60 +651,75 @@ pub fn run() -> Result<(), slint::PlatformError> {
             phase.set(phase.get() + 1);
         });
     }
-    let timer = Timer::default();
+    let timer = Rc::new(Timer::default());
+    let clock = Rc::downgrade(&timer);
     let weak = ui.as_weak();
-    timer.start(TimerMode::Repeated, Duration::from_millis(66), move || {
-        let Some(ui) = weak.upgrade() else { return };
-        let Ok(mut s) = session.try_borrow_mut() else {
-            return;
-        };
-        let paused = s.app.shared.lock().unwrap().paused;
-        let command = platform::poll(paused);
-        match command {
-            1 => {
-                let _ = show(&ui);
+    timer.start(
+        TimerMode::Repeated,
+        preview_interval(true, true),
+        move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let Ok(mut s) = session.try_borrow_mut() else {
+                return;
+            };
+            let paused = s.app.shared.lock().unwrap().paused;
+            let command = platform::poll(paused);
+            match command {
+                1 => {
+                    let _ = show(&ui);
+                }
+                2 => toggle_pause(&s.app),
+                3 => s.next_effect(),
+                4 => {
+                    let _ = slint::quit_event_loop();
+                    return;
+                }
+                _ => {}
             }
-            2 => toggle_pause(&s.app),
-            3 => s.next_effect(),
-            4 => {
-                let _ = slint::quit_event_loop();
+            let visible = ui.window().is_visible() && !ui.window().is_minimized();
+            let dialog = !ui.get_dialog().is_empty();
+            let animated = {
+                let mut g = s.app.shared.lock().unwrap();
+                g.visible = visible;
+                !dialog
+                    && s.app.tab <= 1
+                    && s.app.picker.is_none()
+                    && ((!g.paused && g.p.mode != 1)
+                        || g.wled_active
+                        || g.game_frame.is_some()
+                        || (s.app.tab == 0 && s.app.hover >= 0))
+            };
+            if let Some(clock) = clock.upgrade() {
+                let interval = preview_interval(visible, animated);
+                if clock.interval() != interval {
+                    clock.set_interval(interval);
+                }
+            }
+            let pending = s.app.market.pending.is_some();
+            if pending {
+                s.app.market.poll();
+            }
+            if !visible {
+                if s.model.row_count() > 0 {
+                    s.model.set_vec(Vec::new());
+                }
                 return;
             }
-            _ => {}
-        }
-        let visible = ui.window().is_visible() && !ui.window().is_minimized();
-        s.app.shared.lock().unwrap().visible = visible;
-        let pending = s.app.market.pending.is_some();
-        if pending {
-            s.app.market.poll();
-        }
-        if !visible {
-            if s.model.row_count() > 0 {
-                s.model.set_vec(Vec::new());
+            if dialog && s.model.row_count() > 0 {
+                return;
             }
-            return;
-        }
-        if !ui.get_dialog().is_empty() && s.model.row_count() > 0 {
-            return;
-        }
-        let animated = s.app.tab <= 1 && s.app.picker.is_none() && {
-            let g = s.app.shared.lock().unwrap();
-            (!g.paused && g.p.mode != 1)
-                || g.wled_active
-                || g.game_frame.is_some()
-                || s.app.hover >= 0
-        };
-        if s.model.row_count() == 0
-            || animated
-            || command != 0
-            || pending
-            || s.last_draw.elapsed() >= Duration::from_millis(500)
-            || (ui.get_client_w().max(W), ui.get_client_h().max(H))
-                != (s.app.layout.w, s.app.layout.h)
-        {
-            s.draw(&ui);
-        }
-    });
+            if s.model.row_count() == 0
+                || animated
+                || command != 0
+                || (pending && s.app.tab == 4)
+                || s.last_draw.elapsed() >= Duration::from_millis(500)
+                || scene_size(ui.get_client_w(), ui.get_client_h())
+                    != (s.app.layout.w, s.app.layout.h)
+            {
+                s.draw(&ui);
+            }
+        },
+    );
     let result = slint::run_event_loop_until_quit();
     timer.stop();
     result

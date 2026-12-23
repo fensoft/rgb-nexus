@@ -347,3 +347,84 @@ fn unchanged_previews_keep_their_image_handles() {
     b.bitmap(0, 0, 10, 10, 1, 1, &[0x227789]);
     assert_ne!(b.items.borrow()[0], first);
 }
+
+#[test]
+#[ignore = "timing benchmark; run in release mode"]
+fn prism_preview_benchmark() {
+    cache_ui_fonts();
+    use slint::platform::{
+        software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
+        Platform, WindowAdapter,
+    };
+    struct Display(Rc<MinimalSoftwareWindow>);
+    impl Platform for Display {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.0.clone())
+        }
+    }
+    let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Display(adapter.clone()))).unwrap();
+    let ui = Studio::new().unwrap();
+    adapter.set_size(slint::PhysicalSize::new(W as u32, H as u32));
+    let state = initial(Profile::parse(
+        r#"{"effect":"prism","level":100,"language":"en","speed":189}"#,
+    ));
+    let effect = &EFFECTS[state.lock().unwrap().p.effect];
+    let mut session = Session::new(&ui, App::with_state(state.clone()));
+    ui.show().unwrap();
+    let mut timings = Vec::new();
+    for frame in 0..65 {
+        state.lock().unwrap().frame = models::expand(effect.render(frame as f32 * 1.89 / 30.));
+        let start = Instant::now();
+        session.draw(&ui);
+        std::hint::black_box(ui.window().take_snapshot().unwrap());
+        if frame >= 5 {
+            timings.push(start.elapsed());
+        }
+    }
+    timings.sort();
+    println!(
+        "Prism (60 full previews): median {:?}, p95 {:?}",
+        timings[30], timings[56]
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
+fn preview_fonts_do_not_reopen_files_on_every_frame() {
+    use i_slint_common::sharedfontdb::{fontdb, FONT_DB};
+    cache_ui_fonts();
+    if std::env::var_os("SLINT_DEFAULT_FONT").is_some() {
+        return;
+    }
+    FONT_DB.with_borrow(|db| {
+        for weight in [fontdb::Weight::NORMAL, fontdb::Weight::SEMIBOLD] {
+            let query = fontdb::Query {
+                weight,
+                ..Default::default()
+            };
+            let id = db.query_with_family(query, None).unwrap();
+            let (source, _) = db.face_source(id).unwrap();
+            if let fontdb::Source::File(path) = source {
+                assert!(
+                    path.metadata().unwrap().len() > 2 * 1024 * 1024,
+                    "ordinary UI fonts should be cached"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn preview_ticks_follow_visibility_and_activity() {
+    assert_eq!(preview_interval(true, true), Duration::from_millis(33));
+    assert!(preview_interval(true, false) >= Duration::from_millis(66));
+    assert!(preview_interval(false, true) >= Duration::from_millis(100));
+}
+
+#[test]
+fn narrow_windows_use_the_same_geometry_for_draw_and_resize_checks() {
+    assert_eq!(scene_size(900, 850), (W, H));
+    assert_eq!(scene_size(1400, 620), (W, H));
+    assert_eq!(scene_size(1400, 850), (1400, 850));
+}
