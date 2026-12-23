@@ -4,6 +4,7 @@ slint::slint! {
 
     export struct Node {
         x: int, y: int, w: int, h: int, radius: int, ink: color,
+        crop-x: int, crop-y: int, crop-w: int, crop-h: int,
         label: string, size: int, center: bool, bitmap: image,
     }
     export struct FieldRow {
@@ -28,7 +29,8 @@ slint::slint! {
         private property <length> unit: zoom * 1px;
         callback pointer(int, int, int, bool);
         callback typed(string);
-        callback wheel(int, float);
+        callback wheel(int, int, float);
+        callback shortcut(string, bool);
         forward-focus: keys;
         keys := FocusScope {
             key-pressed(event) => {
@@ -36,14 +38,23 @@ slint::slint! {
                     if event.text == Key.Escape { root.respond(false); return accept; }
                     return reject;
                 }
-                root.typed(event.text);
+                if event.modifiers.control || event.modifiers.meta {
+                    root.shortcut(event.text,event.modifiers.shift);
+                } else {
+                    root.typed(event.text);
+                }
                 return accept;
             }
             Rectangle {
                 width: root.logical-w * root.unit;
                 height: root.logical-h * root.unit;
                 for item in root.scene: Rectangle {
-                    x: item.x * root.unit; y: item.y * root.unit;
+                    clip: item.crop-w > 0;
+                    x: (item.x + item.crop-x) * root.unit; y: (item.y + item.crop-y) * root.unit;
+                    width: (item.crop-w > 0 ? item.crop-w : item.w) * root.unit;
+                    height: (item.crop-h > 0 ? item.crop-h : item.h) * root.unit;
+                    Rectangle {
+                    x: -item.crop-x * root.unit; y: -item.crop-y * root.unit;
                     width: item.w * root.unit; height: item.h * root.unit;
                     background: item.size == 0 ? item.ink : transparent;
                     border-radius: item.radius * root.unit / 2;
@@ -60,18 +71,25 @@ slint::slint! {
                         width: parent.width; height: parent.height; source: item.bitmap;
                         image-fit: fill;
                     }
+                    }
                 }
                 area := TouchArea {
+                    changed has-hover => {
+                        if !self.has-hover && !self.pressed {root.pointer(0,-1,-1,false);}
+                    }
                     pointer-event(e) => {
                         if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
                             keys.focus();
                             root.pointer(1, floor(self.mouse-x / root.unit), floor(self.mouse-y / root.unit), e.modifiers.control || e.modifiers.meta);
-                        } else if e.kind == PointerEventKind.cancel || (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                        } else if e.kind == PointerEventKind.down && (e.button == PointerEventButton.middle || e.button == PointerEventButton.right) {
+                            keys.focus();
+                            root.pointer(e.button == PointerEventButton.middle ? 3 : 4, floor(self.mouse-x / root.unit), floor(self.mouse-y / root.unit), false);
+                        } else if e.kind == PointerEventKind.cancel || ((e.button == PointerEventButton.left || e.button == PointerEventButton.middle) && e.kind == PointerEventKind.up) {
                             root.pointer(2, 0, 0, false);
                         }
                     }
                     moved => { root.pointer(0, floor(self.mouse-x / root.unit), floor(self.mouse-y / root.unit), false); }
-                    scroll-event(e) => { root.wheel(floor(self.mouse-x / root.unit), e.delta-y / 1px); return accept; }
+                    scroll-event(e) => { root.wheel(floor(self.mouse-x / root.unit),floor(self.mouse-y / root.unit), e.delta-y / 1px); return accept; }
                 }
             }
         }

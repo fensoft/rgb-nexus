@@ -4,9 +4,12 @@ mod calibration;
 mod catalog;
 mod choices;
 mod controls;
+mod device_art;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
+mod layout_art;
+mod stage;
 mod telemetry;
 pub use frontend::run;
 use frontend::{about_logo, Canvas};
@@ -31,6 +34,7 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    stage: stage::Stage,
     cal: calibration::Calibration,
     layout: Layout,
     fields: Vec<Value>,
@@ -66,6 +70,7 @@ impl App {
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            stage: Default::default(),
             cal: Default::default(),
             layout: Layout { w: W, h: H },
             fields: vec![],
@@ -128,11 +133,21 @@ impl App {
     fn draw(&self, c: &Canvas) {
         let (p, f, active, game, usb, connected, paused, failures, receiving, indexed) = {
             let s = self.shared.lock().unwrap();
+            let mut display = s
+                .game_frame
+                .map(models::expand)
+                .unwrap_or_else(|| s.frame.clone());
+            if self.tab <= 1
+                && !(self.tab == 1 && self.stage.open)
+                && s.p.scene.enabled
+                && s.game_frame.is_none()
+                && !s.wled_active
+            {
+                workspace::keyboard_preview(&mut display, &s.tiles, &s.rig.boards, self.cal.target);
+            }
             (
                 s.p.clone(),
-                s.game_frame
-                    .map(models::expand)
-                    .unwrap_or_else(|| s.frame.clone()),
+                display,
                 s.active.clone(),
                 s.game.clone(),
                 s.usb,
@@ -145,6 +160,10 @@ impl App {
         };
         let l = self.layout;
         c.rect(0, 0, l.w, l.h, 0, BG);
+        if self.editing_stage() && self.stage.full {
+            self.draw_stage(c, &p, &f);
+            return;
+        }
         c.rect(0, 0, 190, l.h, 0, 0x15191f);
         for i in 0..3 {
             c.rect(24 + i * 8, 28 - i * 3, 5, 18 + i * 3, 5, MINT);
@@ -190,11 +209,20 @@ impl App {
             list.draw(c, &p);
             return;
         }
+        if self.tab == 1 && !self.cal.editing {
+            layout_art::tabs(c, self.stage.open);
+            if self.stage.open {
+                self.draw_stage(c, &p, &f);
+                return;
+            }
+        }
         let (live, bound, delivered) = {
             let s = self.shared.lock().unwrap();
             (s.wled_active, s.wled_bound, s.delivered)
         };
-        if self.tab <= 1 {
+        if self.tab == 0 && !p.scene.items.is_empty() && !indexed {
+            self.draw_lighting_scene(c, &p, &f);
+        } else if self.tab <= 1 {
             let (left, bw) = if self.tab == 0 {
                 (l.board_x(), l.board())
             } else {
@@ -228,44 +256,23 @@ impl App {
                 let edit = self.tab == 1;
                 let selected = edit && self.selected.contains(&i);
                 let led = f.get(sample).copied().unwrap_or_default();
-                let color = if selected {
-                    MINT
-                } else if edit {
-                    tone(led, 0.78) + 0x252a30
-                } else {
-                    tone(led, 1.)
-                };
-                if !edit {
-                    c.rect(x - 2, y - 2, kw + 4, kh + 4, 12, tone(led, 0.27));
-                }
-                c.rect(x, y, kw, kh, 10, color);
-                let inset = if selected { 3 } else { 2 };
-                c.rect(
-                    x + inset,
-                    y + inset,
-                    kw - 2 * inset,
-                    kh - 2 * inset,
-                    8,
-                    tone(led, 0.13) + if selected { 0x153b36 } else { 0x11151c },
-                );
                 if edit {
-                    // Independent light strip keeps the actual color visible inside the selection.
-                    let strip = (kw - 14).clamp(8, 36);
-                    let sx = x + (kw - strip) / 2;
-                    let sy = y + kh - 9;
-                    c.rect(sx - 2, sy - 1, strip + 4, 6, 6, 0x080b10);
-                    c.rect(sx, sy, strip, 4, 4, tone(led, 1.));
+                    layout_art::keycap(c, x, y, kw, kh, led, selected, &k.name);
+                } else {
+                    c.rect(x - 2, y - 2, kw + 4, kh + 4, 12, tone(led, 0.27));
+                    c.rect(x, y, kw, kh, 10, tone(led, 1.));
+                    c.rect(x + 2, y + 2, kw - 4, kh - 4, 8, tone(led, 0.13) + 0x11151c);
+                    c.text(
+                        x,
+                        y,
+                        kw,
+                        kh,
+                        if k.name.len() > 4 || kw < 31 { 11 } else { 14 },
+                        WHITE,
+                        &k.name,
+                        true,
+                    );
                 }
-                c.text(
-                    x,
-                    y,
-                    kw,
-                    if edit { kh - 7 } else { kh },
-                    if k.name.len() > 4 || kw < 31 { 11 } else { 14 },
-                    WHITE,
-                    &k.name,
-                    true,
-                );
             }
         }
         if self.tab == 0 && live && matches!(active.as_str(), "rust" | "desktop") {
@@ -518,41 +525,7 @@ impl App {
             }
         }
         if self.tab == 1 && !self.cal.editing {
-            c.label(
-                805,
-                495,
-                265,
-                15,
-                WHITE,
-                &format!("{} : {}", tr("Touches sélectionnées"), self.selected.len()),
-            );
-            c.button(
-                565,
-                383,
-                505,
-                &format!("{} : {}  ▾", tr("Clavier"), board_name(&p.keyboard)),
-                false,
-            );
-            c.label(218,430,846,16,DIM,"Glisse une touche pour déplacer son point lumineux. Ctrl + clic pour grouper les touches.");
-            c.button(
-                218,
-                383,
-                335,
-                &format!("{}  \u{25be}", models::title(&p.model)),
-                false,
-            );
-            c.button(218, 493, 170, "Grille de 5 px", p.snap);
-            c.button(405, 493, 175, "Aligner en ligne", false);
-            c.button(598, 493, 190, "Aligner en colonne", false);
-            c.button(218, 564, 180, "Réinitialiser", false);
-            c.label(
-                420,
-                565,
-                620,
-                16,
-                MINT,
-                "Les positions sont enregistrées automatiquement.",
-            );
+            layout_art::controls(c, &p, self.selected.len());
         }
         if self.tab == 1 {
             self.hardware_panel(c);
@@ -889,12 +862,19 @@ impl App {
         c.label(l.w - 119, l.h - 43, 104, 14, DIM, "RGB NEXUS");
     }
     fn click(&mut self, x: i32, y: i32, ctrl: bool) -> bool {
+        if self.editing_stage() && self.stage.full {
+            self.stage_click(x, y, ctrl);
+            return false;
+        }
         if x < 190 {
             for (i, top) in [90, 144, 198, self.layout.h - 72, 306, 252]
                 .into_iter()
                 .enumerate()
             {
                 if (top..top + 44).contains(&y) {
+                    if self.editing_stage() {
+                        self.leave_stage();
+                    }
                     self.end_calibration();
                     self.picker = None;
                     self.tab = i;
@@ -909,14 +889,29 @@ impl App {
             self.picker_click(x, y);
             return false;
         }
+        if self.tab == 1 && !self.cal.editing {
+            if (504..828).contains(&x) && (16..58).contains(&y) {
+                if self.stage.open && x < 666 {
+                    self.leave_stage();
+                }
+                self.stage.open = x >= 666;
+                self.shared.lock().unwrap().preview_scene = self.stage.open;
+                self.drag = -1;
+                return false;
+            }
+            if self.stage.open {
+                self.stage_click(x, y, ctrl);
+                return false;
+            }
+        }
         if self.tab == 1 && self.hardware_click(x, y) {
             return false;
         }
-        if self.tab == 1 && (383..420).contains(&y) && (218..553).contains(&x) {
+        if self.tab == 1 && (371..435).contains(&y) && (215..553).contains(&x) {
             self.picker = Some(Choices::new(Kind::Model));
             return false;
         }
-        if self.tab == 1 && (383..420).contains(&y) && x >= 565 {
+        if self.tab == 1 && (371..435).contains(&y) && (565..1075).contains(&x) {
             self.picker = Some(Choices::new(Kind::Keyboard));
             return false;
         }
@@ -943,6 +938,17 @@ impl App {
         }
         let l = self.layout;
         if self.tab == 0 {
+            {
+                let mut s = self.shared.lock().unwrap();
+                if !s.p.scene.items.is_empty() && s.game_frame.is_none() && !s.wled_active {
+                    if let Some(point) = self.scene_tap(&s.p.scene, x, y) {
+                        if s.p.mode == 2 {
+                            s.tap = Some(point);
+                        }
+                        return false;
+                    }
+                }
+            }
             let bx = (x - l.board_x()) * 866 / l.board() - 14;
             let by = (y - 76) * 866 / l.board() - 16;
             if (0..840).contains(&bx) && (0..252).contains(&by) {
@@ -1105,8 +1111,8 @@ impl App {
                         self.selected.clear();
                     }
                 }
-                if (493..530).contains(&y) {
-                    if (218..388).contains(&x) {
+                if (495..531).contains(&y) {
+                    if (231..389).contains(&x) {
                         p.snap = !p.snap;
                     }
                     if let Some(&i) = self.selected.first() {
@@ -1115,16 +1121,16 @@ impl App {
                         let b = k.y + p.offsets[i].1;
                         for &j in &self.selected {
                             let k = &self.keys[j];
-                            if (405..580).contains(&x) {
+                            if (400..587).contains(&x) {
                                 p.offsets[j].1 = b.min(252 - k.h) - k.y;
                             }
-                            if (598..788).contains(&x) {
+                            if (598..790).contains(&x) {
                                 p.offsets[j].0 = a.min(840 - k.w) - k.x;
                             }
                         }
                     }
                 }
-                if (564..600).contains(&y) && (218..398).contains(&x) {
+                if (495..531).contains(&y) && (920..1059).contains(&x) {
                     p.offsets.fill((0, 0));
                     self.selected.clear();
                 }
@@ -1139,12 +1145,19 @@ impl App {
         false
     }
     fn moving(&mut self, x: i32, y: i32) {
+        if (x, y) == (-1, -1) && self.drag >= 0 {
+            return;
+        }
         self.hover = if self.tab == 0 {
             self.layout.card(x, y).map_or(-1, |(i, _)| i as i32)
         } else {
             -1
         };
         if self.drag < 0 {
+            return;
+        }
+        if matches!(self.drag, 3..=9) {
+            self.move_stage(x, y);
             return;
         }
         let mut g = self.shared.lock().unwrap();

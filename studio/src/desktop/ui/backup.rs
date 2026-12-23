@@ -1,8 +1,12 @@
 use super::*;
 
 fn encode(p: &Profile) -> Vec<u8> {
-    let profile: Value = serde_json::from_str(&p.encode()).unwrap();
-    serde_json::to_vec_pretty(&json!({"format":"rgb-hub/windows","version":1,"profile":profile}))
+    let mut profile: Value = serde_json::from_str(&p.encode()).unwrap();
+    profile["scene"]["desk"]["image"] = json!("");
+    for item in profile["scene"]["items"].as_array_mut().unwrap() {
+        item.as_object_mut().unwrap().remove("binding");
+    }
+    serde_json::to_vec_pretty(&json!({"format":"rgb-hub/windows","version":2,"profile":profile}))
         .unwrap()
 }
 fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
@@ -10,7 +14,7 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     let v: Value = serde_json::from_slice(bytes).map_err(|_| invalid)?;
     let p = &v["profile"];
     if v["format"] != "rgb-hub/windows"
-        || v["version"] != 1
+        || !matches!(v["version"].as_u64(), Some(1 | 2))
         || !EFFECTS.iter().any(|e| p["effect"] == e.id)
         || !p["level"].as_i64().is_some_and(|x| (0..=100).contains(&x))
         || !p["speed"].as_i64().is_some_and(|x| (10..=300).contains(&x))
@@ -38,7 +42,22 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     {
         return Err(invalid);
     }
-    Ok(Profile::parse(&p.to_string()))
+    let mut restored = Profile::parse(&p.to_string());
+    if v["version"] == 2 {
+        let mut scene: scene::Scene =
+            serde_json::from_value(p["scene"].clone()).map_err(|_| invalid)?;
+        if !scene.valid() {
+            return Err(invalid);
+        }
+        for item in &mut scene.items {
+            item.binding.clear();
+        }
+        scene.desk.image.clear();
+        restored.scene = Arc::new(scene);
+    } else {
+        restored.scene = Default::default();
+    }
+    Ok(restored)
 }
 
 pub(super) fn export(path: &std::path::Path, profile: &Profile) -> Result<(), String> {
@@ -56,11 +75,18 @@ pub(super) fn export(path: &std::path::Path, profile: &Profile) -> Result<(), St
 }
 
 pub(super) fn verify_destination(path: &std::path::Path) -> Result<(), String> {
-    if path == Profile::path() || path == keyboards::settings_path() {
+    let protected = [
+        Profile::path(),
+        keyboards::settings_path(),
+        Profile::path().with_extension("pre-scene.json"),
+        Profile::path().with_file_name("calibration.json"),
+        Profile::path().with_file_name("layouts.json"),
+    ];
+    if protected.iter().any(|p| path == p) {
         return Err("Choose a backup file outside the active settings files.".into());
     }
     if let Ok(target) = path.canonicalize() {
-        if [Profile::path(), keyboards::settings_path()]
+        if protected
             .iter()
             .any(|file| file.canonicalize().is_ok_and(|f| f == target))
         {
@@ -103,7 +129,9 @@ pub(super) fn prepare_import(
     }
     Ok((p, msg))
 }
-pub(super) fn restore(app: &mut App, p: Profile) -> Result<(), String> {
+pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
+    workspace::reconcile(&mut p.scene, &app.shared.lock().unwrap().surfaces);
+    app.stage = Default::default();
     p.save().map_err(|e| e.to_string())?;
     use_language(&p.language);
     app.language_name = language_name(&p.language);
@@ -120,6 +148,29 @@ pub(super) fn restore(app: &mut App, p: Profile) -> Result<(), String> {
     Ok(())
 }
 #[test]
+fn canvas_backup_does_not_transfer_device_identity() {
+    let mut p = Profile::parse(r#"{"model":"tkl","keys":[[5,3]]}"#);
+    assert_eq!(p.offsets[0], (5, 3));
+    assert!(!p.scene.enabled);
+    let mut v: Value = serde_json::from_slice(&encode(&p)).unwrap();
+    v["version"] = json!(1);
+    v["profile"].as_object_mut().unwrap().remove("scene");
+    assert_eq!(
+        decode(&serde_json::to_vec(&v).unwrap()).unwrap().offsets[0],
+        (5, 3)
+    );
+    let surface = workspace::fixture("aura", 16, 1);
+    workspace::reconcile(&mut p.scene, &[surface]);
+    Arc::make_mut(&mut p.scene).enabled = true;
+    let saved = encode(&p);
+    let restored = decode(&saved).unwrap();
+    assert!(restored.scene.enabled);
+    assert_eq!(restored.scene.items[0].rect, p.scene.items[0].rect);
+    assert!(restored.scene.items[0].binding.is_empty());
+    assert_eq!(Profile::parse(&p.encode()).scene, p.scene);
+}
+
+#[test]
 fn round_trip() {
     let mut p = Profile::default();
     p.level = 37;
@@ -131,6 +182,6 @@ fn round_trip() {
     assert!(decode(b"{}").is_err());
     assert!(decode(b"not JSON").is_err());
     let mut v: Value = serde_json::from_slice(&bytes).unwrap();
-    v["version"] = json!(2);
+    v["version"] = json!(3);
     assert!(decode(&v.to_string().into_bytes()).is_err());
 }

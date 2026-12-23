@@ -59,6 +59,14 @@ fn color(value: u32) -> Color {
 // Do not rely on Segoe symbol glyphs or platform emoji substitution.
 fn symbol(s: &str) -> &'static str {
     match s {
+        "◉"=>"M2 12 Q12 -2 22 12 Q12 26 2 12 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12",
+        "◌"=>"M3 3 L21 21 M3 12 Q6 8 8 8 M11 5 Q18 6 22 12 L20 15 M3 12 Q9 21 16 17",
+        "🔒"=>"M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V17",
+        "🔓"=>"M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 M12 14 V17",
+        "↶"=>"M3 11 L9 5 M3 11 L9 17 M4 11 H15 Q21 11 21 17 V19",
+        "↷"=>"M21 11 L15 5 M21 11 L15 17 M20 11 H9 Q3 11 3 17 V19",
+        "⌄"=>"M6 9 L12 15 L18 9",
+        "↻"=>"M20 6 V12 H14 M20 12 A8 8 0 1 0 17 18",
         "★"|"☆"=>"M12 2 L15 8.6 L22 9.5 L16.8 14.5 L18 22 L12 18.4 L6 22 L7.2 14.5 L2 9.5 L9 8.6 Z",
         "⚙"=>"M10 2 H14 L15 5 L17 6 L20 5 L22 9 L19.7 11 V13 L22 15 L20 19 L17 18 L15 19 L14 22 H10 L9 19 L7 18 L4 19 L2 15 L4.3 13 V11 L2 9 L4 5 L7 6 L9 5 Z M12 8 A4 4 0 1 1 11.99 8 Z",
         "⌨"=>"M1 5 H23 V19 H1 Z M4 9 H6 M9 9 H11 M14 9 H16 M18 9 H20 M4 12 H6 M9 12 H11 M14 12 H16 M18 12 H20 M7 15 H17",
@@ -71,6 +79,53 @@ fn symbol(s: &str) -> &'static str {
 }
 
 impl Canvas {
+    pub(super) fn clipped(&self, bounds: (i32, i32, i32, i32), draw: impl FnOnce()) {
+        let start = self.items.borrow().len();
+        draw();
+        let mut nodes = self.items.borrow_mut();
+        let (x, y, w, h) = bounds;
+        for node in &mut nodes[start..] {
+            let left = x.max(node.x);
+            let top = y.max(node.y);
+            let right = (x + w).min(node.x + node.w);
+            let bottom = (y + h).min(node.y + node.h);
+            if left >= right || top >= bottom {
+                *node = Node::default();
+                continue;
+            }
+            if (right - left, bottom - top) != (node.w, node.h) {
+                node.crop_x = left - node.x;
+                node.crop_y = top - node.y;
+                node.crop_w = right - left;
+                node.crop_h = bottom - top;
+            }
+        }
+    }
+
+    pub(super) fn image_asset(&self, x: i32, y: i32, w: i32, h: i32, bitmap: Image) {
+        self.items.borrow_mut().push(Node {
+            x,
+            y,
+            w,
+            h,
+            size: -1,
+            bitmap,
+            ..Default::default()
+        });
+    }
+    pub(super) fn rgba(&self, x: i32, y: i32, w: i32, h: i32, map: &tiny_skia::Pixmap) {
+        let mut pixels = SharedPixelBuffer::<slint::Rgba8Pixel>::new(map.width(), map.height());
+        pixels.make_mut_bytes().copy_from_slice(map.data());
+        self.items.borrow_mut().push(Node {
+            x,
+            y,
+            w,
+            h,
+            size: -1,
+            bitmap: Image::from_rgba8_premultiplied(pixels),
+            ..Default::default()
+        });
+    }
     pub(super) fn rect(&self, x: i32, y: i32, w: i32, h: i32, radius: i32, c: u32) {
         self.items.borrow_mut().push(Node {
             x,
@@ -224,6 +279,9 @@ impl Session {
 
     fn draw(&mut self, ui: &Studio) {
         let app = &mut self.app;
+        if app.editing_stage() && ui.window().is_fullscreen() != app.stage.full {
+            ui.window().set_fullscreen(app.stage.full);
+        }
         let (w, h) = scene_size(ui.get_client_w(), ui.get_client_h());
         if (w, h) != (app.layout.w, app.layout.h) {
             let p = &app.shared.lock().unwrap().p;
@@ -340,9 +398,15 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.editing_stage() && app.stage_key(ch, false, false) {
+                continue;
+            }
             let is = |key: K| ch == char::from(key);
             if is(K::Escape) {
-                if app.cal.editing {
+                if app.tab == 1 && app.stage.open {
+                    app.stage.open = false;
+                    app.shared.lock().unwrap().preview_scene = false;
+                } else if app.cal.editing {
                     app.end_calibration();
                 } else if app.picker.is_some() {
                     app.picker = None;
@@ -408,9 +472,14 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
         if !ui.get_dialog().is_empty() {
             return;
         }
-        let mut s = state.borrow_mut();
+        let Ok(mut s) = state.try_borrow_mut() else {
+            return;
+        };
         match kind {
             1 => s.press(&ui, x, y, group),
+            3 if s.app.editing_stage() => s.app.pan_start(x, y),
+            4 if s.app.editing_stage() => s.app.context_stage(x, y),
+            2 if s.app.editing_stage() && s.app.drag >= 0 => s.app.stage_release(),
             2 if s.app.drag >= 0 => {
                 s.app.drag = -1;
                 s.app.save();
@@ -437,9 +506,18 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
     });
     let state = session.clone();
     let weak = ui.as_weak();
-    ui.on_wheel(move |x, dy| {
+    ui.on_wheel(move |x, y, dy| {
         if let Some(ui) = weak.upgrade() {
             let mut s = state.borrow_mut();
+            if !ui.get_dialog().is_empty() {
+                return;
+            }
+            if s.app.editing_stage() && dy != 0. {
+                s.app
+                    .zoom_stage(x, y, if dy > 0. { 1.15 } else { 1. / 1.15 });
+                s.draw(&ui);
+                return;
+            }
             if dy == 0.
                 || s.last_scroll
                     .is_some_and(|t| t.elapsed() < Duration::from_millis(110))
@@ -460,6 +538,16 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
                 app.turn(step);
             }
             s.draw(&ui);
+        }
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_shortcut(move |key, shift| {
+        if let (Some(ui), Some(ch)) = (weak.upgrade(), key.chars().next()) {
+            let mut s = state.borrow_mut();
+            if s.app.editing_stage() && s.app.stage_key(ch, true, shift) {
+                s.draw(&ui);
+            }
         }
     });
     let state = session.clone();
@@ -532,7 +620,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..10 {
+    for tab in 0..23 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -560,6 +648,200 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 }
             }
             s.draw(&ui);
+        } else if tab >= 17 {
+            let mut s = session.borrow_mut();
+            let app = &mut s.app;
+            match tab {
+                17 => {
+                    app.click(35, 155, false);
+                    if !app.stage.open {
+                        app.click(715, 35, false);
+                    }
+                    app.fit_stage();
+                    let mut g = app.shared.lock().unwrap();
+                    let scene = Arc::make_mut(&mut g.p.scene);
+                    for item in &mut scene.items {
+                        let (x, y, w, h) = match item.family.as_str() {
+                            "hid" => (135, 574, 535, 346),
+                            "kone" => (749, 640, 92, 246),
+                            _ => (160, 115, 685, 313),
+                        };
+                        item.rect = scene::Placement {
+                            x,
+                            y,
+                            w,
+                            h,
+                            ..Default::default()
+                        };
+                    }
+                    drop(g);
+                    app.click(350, 137, false);
+                    assert!(app.stage.tool == stage::Tool::Devices);
+                }
+                18 => {
+                    app.click(450, 139, false);
+                    assert!(app.stage.tool == stage::Tool::Strips);
+                    app.click(1001, 227, false);
+                }
+                19 => {
+                    app.click(550, 137, false);
+                    assert!(app.stage.tool == stage::Tool::Zones);
+                    app.click(869, 224, false);
+                    app.click(877, 458, false);
+                    app.click(860, 543, false);
+                    for ch in "Gaming".chars() {
+                        app.stage_key(ch, false, false);
+                    }
+                    app.click(1027, 540, false);
+                    assert!(!app.shared.lock().unwrap().p.scene.zones.named.is_empty());
+                }
+                20 => {
+                    app.click(652, 140, false);
+                    assert!(app.stage.tool == stage::Tool::Desk);
+                    app.click(1001, 156, false);
+                    app.click(1001, 277, false);
+                }
+                21 => {
+                    app.click(452, 136, false);
+                    app.click(921, 349, false);
+                }
+                _ => {
+                    app.click(753, 140, false);
+                    assert!(app.stage.tool == stage::Tool::Layouts);
+                    app.click(905, 409, false);
+                    for ch in "Studio".chars() {
+                        app.stage_key(ch, false, false);
+                    }
+                    app.click(1001, 491, false);
+                }
+            }
+            {
+                let mut g = app.shared.lock().unwrap();
+                let mut points = models::centers(&app.keys, &g.p);
+                g.tiles = Arc::new(workspace::compile(
+                    &g.p.scene,
+                    &g.surfaces,
+                    &g.rig.boards,
+                    &mut points,
+                ));
+                workspace::append_backdrop(&mut points);
+                g.preview_points = Arc::new(points.clone());
+                g.frame = points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[x, y])| EFFECTS[20].at(1., i, x as f32 / 320., y as f32 / 200.))
+                    .collect();
+                g.backdrop = g.frame[g.frame.len() - workspace::BACKDROP_LEN..].to_vec();
+            }
+            s.draw(&ui);
+        } else if tab >= 13 {
+            let mut s = session.borrow_mut();
+            if tab == 13 {
+                s.app.click(715, 35, false);
+                s.app.fit_stage();
+                let mut g = s.app.shared.lock().unwrap();
+                let scene = Arc::make_mut(&mut g.p.scene);
+                scene.background = true;
+                let strip = scene.items.iter_mut().find(|i| i.family == "aura").unwrap();
+                strip.rect = scene::Placement {
+                    x: 130,
+                    y: 650,
+                    w: 764,
+                    h: 220,
+                    ..Default::default()
+                };
+                strip.bend = 82;
+                let mut points = models::centers(&s.app.keys, &g.p);
+                g.tiles = Arc::new(workspace::compile(
+                    &g.p.scene,
+                    &g.surfaces,
+                    &g.rig.boards,
+                    &mut points,
+                ));
+                workspace::append_backdrop(&mut points);
+                g.preview_points = Arc::new(points.clone());
+                g.frame = points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[x, y])| EFFECTS[20].at(1., i, x as f32 / 320., y as f32 / 200.))
+                    .collect();
+                g.backdrop = g.frame[g.frame.len() - workspace::BACKDROP_LEN..].to_vec();
+                drop(g);
+                s.app.click(1034, 147, false);
+            } else if tab == 14 {
+                s.app.zoom_stage(475, 305, 1.8);
+            } else if tab == 16 {
+                s.app.hover = 1;
+            } else {
+                s.app.click(64, 106, false);
+            }
+            s.draw(&ui);
+        } else if tab == 12 {
+            let mut s = session.borrow_mut();
+            s.draw(&ui);
+        } else if tab == 10 || tab == 11 {
+            let mut s = session.borrow_mut();
+            s.app.end_calibration();
+            s.app.click(715, 35, false);
+            assert!(s.app.stage.open);
+            {
+                let mut g = s.app.shared.lock().unwrap();
+                let live = vec![
+                    workspace::fixture("hid", 87, 1),
+                    workspace::fixture("kone", 1, 2),
+                    workspace::fixture("aura", 16, 3),
+                ];
+                let leds: Vec<_> = CELLS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &cell)| (i, cell))
+                    .collect();
+                g.apply_status(json!({"active":"rust","outputActive":true,"effectsVersion":2,"surfaces":live,
+                    "keyboards":[{"device":1,"revision":7,"name":"SMK X51","stable":null,"model":"tkl:smk-x51","leds":leds,"zones":0}]}));
+                Arc::make_mut(&mut g.p.scene).enabled = true;
+                if tab == 11 {
+                    g.p.auto_model = false;
+                    g.p.switch_model("mini:ansi-61-fn-right".into());
+                    g.p.keyboard = "00000409".into();
+                    g.p.language = "en".into();
+                    use_language("en");
+                    for item in &mut Arc::make_mut(&mut g.p.scene).items {
+                        let (x, y, w, h) = match item.family.as_str() {
+                            "hid" => (215, 318, 300, 223),
+                            "kone" => (540, 378, 36, 88),
+                            _ => (410, 935, 356, 38),
+                        };
+                        item.rect = scene::Placement {
+                            x,
+                            y,
+                            w,
+                            h,
+                            ..Default::default()
+                        };
+                    }
+                }
+            }
+            if tab == 11 {
+                s.app.keys = models::shape("mini:ansi-61-fn-right", legends("00000409"));
+            }
+            s.app.sync_hardware();
+            {
+                let mut g = s.app.shared.lock().unwrap();
+                let mut points = models::centers(&s.app.keys, &g.p);
+                g.tiles = Arc::new(workspace::compile(
+                    &g.p.scene,
+                    &g.surfaces,
+                    &g.rig.boards,
+                    &mut points,
+                ));
+                g.frame = points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[x, y])| EFFECTS[20].at(1., i, x as f32 / 320., y as f32 / 200.))
+                    .collect();
+            }
+            s.draw(&ui);
+            s.app.click(570, 35, false);
         } else if tab >= 8 {
             let mut s = session.borrow_mut();
             if tab == 8 {
@@ -640,6 +922,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
         }
     }
     session.borrow_mut().app.end_calibration();
+    session.borrow_mut().app.hover = -1;
+    session.borrow_mut().app.stage.open = false;
     // Exercise live key routing and the searchable layout picker without writing a profile.
     ui.invoke_pointer(1, 40, 152, false);
     ui.invoke_pointer(1, 275, 399, false);
@@ -746,6 +1030,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let animated = {
                 let mut g = s.app.shared.lock().unwrap();
                 g.visible = visible;
+                g.preview_scene = visible
+                    && (s.app.editing_stage() || (s.app.tab == 0 && !g.p.scene.items.is_empty()));
                 !dialog
                     && s.app.tab <= 1
                     && s.app.picker.is_none()

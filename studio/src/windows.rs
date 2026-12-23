@@ -299,13 +299,32 @@ pub fn open_url(url: &str) {
 }
 
 pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
+    choose_file(save, false, false)
+}
+pub fn choose_image() -> Result<Option<PathBuf>, String> {
+    choose_file(false, true, false)
+}
+pub fn choose_layout(save: bool) -> Result<Option<PathBuf>, String> {
+    choose_file(save, false, true)
+}
+fn choose_file(save: bool, image: bool, layout: bool) -> Result<Option<PathBuf>, String> {
     let mut buf = vec![0u16; 32768];
     if save {
-        let name = wide("RGB Nexus settings.json");
+        let name = wide(if layout {
+            "RGB Nexus layout.json"
+        } else {
+            "RGB Nexus settings.json"
+        });
         buf[..name.len()].copy_from_slice(&name);
     }
-    let filter = wide("RGB Nexus settings (*.json)\0*.json\0");
-    let ext = wide("json");
+    let filter = wide(if image {
+        "PNG, JPEG (*.png;*.jpg;*.jpeg)\0*.png;*.jpg;*.jpeg\0"
+    } else if layout {
+        "RGB Nexus layout (*.json)\0*.json\0"
+    } else {
+        "RGB Nexus settings (*.json)\0*.json\0"
+    });
+    let ext = wide(if image { "png" } else { "json" });
     unsafe {
         let mut picker: OPENFILENAMEW = zeroed();
         picker.lStructSize = size_of::<OPENFILENAMEW>() as u32;

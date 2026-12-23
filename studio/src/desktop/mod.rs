@@ -18,6 +18,35 @@ mod store;
 mod profile_tests {
     use super::*;
     #[test]
+    fn identify_expires_and_cannot_resume_after_an_external_takeover() {
+        let shared = initial(Profile::default());
+        let mut s = shared.lock().unwrap();
+        let surface = workspace::fixture("wled", 3, 5);
+        s.apply_status(json!({"active":"rust","effectsVersion":2,"surfaces":[surface]}));
+        s.connected = true;
+        s.native_channel = true;
+        let now = Instant::now();
+        s.identify = Some((surface.device, now));
+        assert_eq!(
+            s.identifying(now, false),
+            Some((surface.device, Duration::ZERO))
+        );
+        assert_eq!(s.identifying(now + Duration::from_secs(2), false), None);
+        assert!(s.identify.is_none());
+        s.identify = Some((surface.device, now));
+        assert_eq!(s.identifying(now, true), None);
+        assert_eq!(s.identifying(now, false), None);
+        s.identify = Some((surface.device, now));
+        s.active = "sdk".into();
+        assert_eq!(s.identifying(now, false), None);
+        s.active = "rust".into();
+        assert_eq!(s.identifying(now, false), None);
+        s.identify = Some((surface.device, now));
+        s.visible = false;
+        assert_eq!(s.identifying(now, false), None);
+    }
+
+    #[test]
     fn model_positions_round_trip() {
         let mut p = Profile::default();
         p.offsets[0] = (10, 0);
@@ -57,10 +86,12 @@ mod profile_tests {
 mod market;
 mod models;
 pub(crate) mod ui;
+mod workspace;
 use rgb_hub::plugins;
 pub use ui::run;
 #[derive(Clone, PartialEq)]
 pub struct Profile {
+    scene: Arc<scene::Scene>,
     pub effect: usize,
     pub level: i32,
     speed: i32,
@@ -83,6 +114,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            scene: Default::default(),
             effect: 20,
             level: 55,
             speed: 100,
@@ -106,13 +138,20 @@ impl Default for Profile {
 }
 impl Profile {
     pub fn encode(&self) -> String {
-        json!({"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"version":2,"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
         let Ok(v) = serde_json::from_str::<Value>(s) else {
             return p;
         };
+        if v["version"] == 2 {
+            if let Ok(scene) = serde_json::from_value::<scene::Scene>(v["scene"].clone()) {
+                if scene.valid() {
+                    p.scene = Arc::new(scene);
+                }
+            }
+        }
         if v["outputs"].is_object() {
             p.outputs = v["outputs"].clone();
         }
@@ -186,6 +225,7 @@ impl Profile {
     fn save(&self) -> std::io::Result<()> {
         let path = Self::path();
         fs::create_dir_all(path.parent().unwrap())?;
+        store::preserve_legacy(&path)?;
         let tmp = path.with_extension("tmp");
         fs::write(&tmp, self.encode())?;
         fs::rename(tmp, path)
@@ -252,6 +292,12 @@ pub fn layout() -> Vec<Key> {
     keys
 }
 struct State {
+    surfaces: Arc<Vec<scene::Surface>>,
+    tiles: Arc<Vec<workspace::Tile>>,
+    preview_points: Arc<models::Points>,
+    pub(super) backdrop: Vec<[u8; 3]>,
+    pub(super) identify: Option<(u64, Instant)>,
+    preview_scene: bool,
     rig: bindings::Rig,
     p: Profile,
     frame: models::Preview,
@@ -284,6 +330,26 @@ struct State {
     restart_audio: bool,
 }
 impl State {
+    fn identifying(&mut self, now: Instant, wled: bool) -> Option<(u64, Duration)> {
+        let (device, started) = self.identify?;
+        let elapsed = now.saturating_duration_since(started);
+        if elapsed >= Duration::from_secs(2)
+            || !self.visible
+            || !self.connected
+            || !self.native_channel
+            || !self.rig.v2
+            || self.suspended
+            || wled
+            || self.rig.probe.is_some()
+            || !(self.active == "rust" || (cfg!(target_os = "macos") && self.active == "desktop"))
+            || !self.surfaces.iter().any(|s| s.device == device)
+        {
+            self.identify = None;
+            return None;
+        }
+        Some((device, elapsed))
+    }
+
     fn bridge_label(&self) -> &'static str {
         if !self.bridge_online {
             "Hors ligne"
@@ -297,6 +363,17 @@ impl State {
     }
 
     fn apply_status(&mut self, mut v: Value) -> bool {
+        let mut live: Vec<scene::Surface> = v
+            .get_mut("surfaces")
+            .and_then(|v| serde_json::from_value(v.take()).ok())
+            .unwrap_or_default();
+        live.retain(|d| d.valid() && keyboards::FAMILIES.iter().any(|f| f.id == d.family));
+        live.sort_by_key(|s| (s.keyboard.is_none(), s.family.clone(), s.binding.clone()));
+        live.truncate(scene::MAX_DEVICES);
+        if *self.surfaces != live {
+            workspace::reconcile(&mut self.p.scene, &live);
+            self.surfaces = Arc::new(live);
+        }
         self.rig.status(&mut v);
         self.bridge_online = v.is_object();
         self.suspended = v["suspended"] == true;
@@ -344,6 +421,12 @@ pub(crate) fn status() -> Option<Value> {
 }
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
+        surfaces: Default::default(),
+        tiles: Default::default(),
+        preview_points: Default::default(),
+        backdrop: Vec::new(),
+        identify: None,
+        preview_scene: false,
         p,
         frame: vec![[0; 3]; 87],
         rig: Default::default(),
@@ -441,12 +524,19 @@ fn start_engine(
         let mut boards = Arc::new(Vec::new());
         let mut offsets = Vec::new();
         let mut points = Arc::new(Vec::new());
+        let mut script_layout: Option<Arc<inputs::ScriptLayout>> = None;
         let mut routes = Vec::new();
+        let mut surfaces = Arc::new(Vec::new());
+        let mut scene = Arc::new(scene::Scene::default());
+        let mut preview = false;
+        let mut scene_level = -1;
+        let mut identifying = false;
+        let mut tiles = Arc::new(Vec::new());
         let mut clock = 0.;
         let mut last = Instant::now();
         let mut next = last;
         loop {
-            let (p, paused, tap, next_boards, probe, v2) = {
+            let (p, paused, tap, next_boards, probe, v2, live_surfaces, show_scene, identify) = {
                 let mut g = s.lock().unwrap();
                 #[cfg(target_os = "macos")]
                 if std::mem::take(&mut g.restart_audio) {
@@ -464,6 +554,9 @@ fn start_engine(
                     g.rig.boards.clone(),
                     probe,
                     g.rig.v2,
+                    g.surfaces.clone(),
+                    g.preview_scene && g.visible,
+                    g.identify.is_some(),
                 )
             };
             let now = Instant::now();
@@ -476,9 +569,7 @@ fn start_engine(
                 feed = None;
                 frozen = None;
                 mode = p.mode;
-            }
-            if mode >= 2 && feed.is_none() {
-                feed = inputs::Feed::configured(mode, &script, p.params[&script].clone()).ok();
+                script_layout = None;
             }
             if out.is_none() {
                 out = open();
@@ -495,22 +586,90 @@ fn start_engine(
                 retry = now + Duration::from_secs(1);
             }
             let live = udp.as_ref().and_then(|u| u.read());
-            if let (Some(input), Some(point)) = (feed.as_mut(), tap) {
-                input.tap(point);
-            }
             let render_started = Instant::now();
-            if model != p.model || offsets != p.offsets || !Arc::ptr_eq(&boards, &next_boards) {
+            if model != p.model
+                || offsets != p.offsets
+                || !Arc::ptr_eq(&boards, &next_boards)
+                || !Arc::ptr_eq(&surfaces, &live_surfaces)
+                || !Arc::ptr_eq(&scene, &p.scene)
+                || preview != show_scene
+                || scene_level != p.level
+                || (mode == 2 && script_layout.is_none())
+            {
                 model.clone_from(&p.model);
+                scene = p.scene.clone();
+                surfaces = live_surfaces;
+                preview = show_scene;
+                scene_level = p.level;
                 offsets.clone_from(&p.offsets);
                 boards = next_boards;
                 let mut next_points = models::centers(&models::shape(&model, layout()), &p);
                 routes = bindings::routes(&boards, &mut next_points);
-                points = Arc::new(next_points);
+                let legacy = next_points.len();
+                tiles = if scene.enabled || preview {
+                    Arc::new(workspace::compile_with_level(
+                        &scene,
+                        &surfaces,
+                        &boards,
+                        &mut next_points,
+                        p.level,
+                    ))
+                } else {
+                    Default::default()
+                };
+                if preview && scene.background {
+                    workspace::append_backdrop(&mut next_points);
+                }
+                if mode == 2 {
+                    let output =
+                        workspace::output_sites(&next_points, legacy, &tiles, scene.enabled);
+                    if *points != next_points
+                        || script_layout.as_ref().is_none_or(|l| l.output != output)
+                    {
+                        points = Arc::new(next_points);
+                        script_layout =
+                            Some(Arc::new(inputs::ScriptLayout::new(points.clone(), output)));
+                    }
+                } else if *points != next_points {
+                    points = Arc::new(next_points);
+                }
+            }
+            if mode >= 2 && feed.is_none() {
+                feed = inputs::Feed::configured(
+                    mode,
+                    &script,
+                    p.params[&script].clone(),
+                    script_layout.clone(),
+                )
+                .ok();
+            }
+            if let (Some(input), Some(point)) = (feed.as_ref(), tap) {
+                input.tap(point);
             }
             let render_error = feed
                 .as_ref()
-                .and_then(|f| f.update(&p, paused, points.clone()));
-            let external = feed.as_ref().and_then(|input| input.read());
+                .and_then(|f| f.update(&p, paused, script_layout.clone()));
+            let external = feed.as_ref().and_then(|input| {
+                if mode == 2 {
+                    input.read_at(&points)
+                } else {
+                    input.read()
+                }
+            });
+            // Hold the previous coherent output until the script has rendered
+            // the new layout. Never delay a takeover or a blink cancellation.
+            if mode == 2
+                && feed.is_some()
+                && frozen.is_some()
+                && external.is_none()
+                && render_error.is_none()
+                && live.is_none()
+                && !identify
+                && !identifying
+            {
+                thread::sleep(Duration::from_millis(4));
+                continue;
+            }
             if !paused || frozen.is_none() || p.mode == 2 {
                 frozen = external;
             }
@@ -534,8 +693,25 @@ fn start_engine(
                 *c = (*c as i32 * p.level / 100) as u8;
             }
             let rendered = Instant::now();
-            if let Some((_, send)) = &mut out {
-                if send(bindings::batch(&f, if wled { &[] } else { &routes }, probe)).is_err() {
+            identifying = false;
+            if let Some((native, send)) = &mut out {
+                let spatial =
+                    scene.enabled && !wled && !surfaces.is_empty() && f.len() == points.len();
+                let mut packet =
+                    bindings::batch(&f, if wled || spatial { &[] } else { &routes }, probe);
+                if spatial {
+                    packet.devices = tiles.iter().filter_map(|t| t.frame(&f, probe)).collect();
+                }
+                if *native && identify {
+                    let active = s.lock().unwrap().identifying(Instant::now(), wled);
+                    if let Some((device, elapsed)) = active {
+                        if let Some(surface) = surfaces.iter().find(|t| t.device == device) {
+                            workspace::identify(&mut packet, surface, elapsed, p.level);
+                            identifying = true;
+                        }
+                    }
+                }
+                if send(packet).is_err() {
                     out = None;
                 }
             }
@@ -549,6 +725,9 @@ fn start_engine(
                     .map(|f| f.render.clone());
                 g.connected = out.is_some();
                 g.native_channel = matches!(out, Some((true, _)));
+                if !g.native_channel {
+                    g.identify = None;
+                }
                 if g.connected {
                     g.sent.record(sent, Some(sent - rendered));
                 }
@@ -556,7 +735,20 @@ fn start_engine(
                 g.render_error = render_error;
                 g.wled_active = wled;
                 g.wled_bound = udp.is_some();
+                g.backdrop.clear();
+                if preview
+                    && scene.background
+                    && !wled
+                    && g.game_frame.is_none()
+                    && (mode != 2 || frozen.is_some())
+                    && f.len() == points.len()
+                {
+                    g.backdrop
+                        .extend_from_slice(&f[f.len() - workspace::BACKDROP_LEN..]);
+                }
                 g.frame = f;
+                g.tiles = tiles.clone();
+                g.preview_points = points.clone();
             }
             next += Duration::from_nanos(16_666_667);
             if out.is_none() || (!p.wled && (paused || p.mode == 1)) {

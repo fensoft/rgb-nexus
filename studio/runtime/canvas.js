@@ -73,9 +73,19 @@ class Context{
 }
 G.Path2D=class extends Context{constructor(){super(main)}}
 G.CanvasPattern=class{};G.CanvasGradient=Gradient;G.CanvasRenderingContext2D=Context
-G.__xs=Array.from({length:22},(_,i)=>Math.floor((i+.5)*320/22))
-G.__ys=Array.from({length:6},(_,i)=>Math.floor((i+.5)*200/6))
-G.__indices=__ys.flatMap(y=>__xs.map(x=>y*320+x))
+// Dense pixel kernels use the same sites as the sampler, including off-grid
+// LED positions. Keep nested loops sparse rather than crossing all x and y.
+G.__sites=indices=>{
+ G.__indices=indices
+ const rows=G.__rows=[], cols=G.__cols=[]
+ for(const i of indices){
+  const y=Math.floor(i/320), x=i%320
+  ;(rows[y]??=[]).push(x)
+  ;(cols[x]??=[]).push(y)
+ }
+ G.__ys=Object.keys(rows).map(Number)
+ G.__xs=Object.keys(cols).map(Number)
+}
 let n=0
 class Canvas{
  constructor(w=320,h=200){this.idn=n++;this.width=w;this.height=h;this.style={};this.ctx=new Context(this)}
@@ -97,6 +107,7 @@ G.document={body:{appendChild(){},style:{}},fonts:{ready:Promise.resolve()},hidd
  getElementsByTagName:()=>canvases,getElementById:id=>canvases.find(c=>c.id===id)||main,querySelector:s=>s.startsWith("meta")?meta.find(f=>s.includes(f.property))||null:main,querySelectorAll:s=>s.startsWith("meta")?meta:canvases,createElement:()=>new Canvas()}
 G.__ready=()=>{for(const n of ['DOMContentLoaded','load'])for(const cb of listeners[n]||[])cb()
  G.onload?.();G.onEngineReady?.();if(!G.onEngineReady)G.onReady?.()}
+G.__idle=()=>raf.size===0 && timers.size===0
 G.__tick=(t,audio,tap)=>{now=t;if(audio)Object.assign(engine.audio,audio);if(tap)G.onCanvasTapped?.(...tap)
  for(const [id,v] of [...timers])if(t>=v[0]){if(v[1])v[0]=t+v[1];else timers.delete(id);v[2](...v[3])}
  const callbacks=[...raf.values()];raf.clear();for(const f of callbacks)f(t)}

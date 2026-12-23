@@ -1,6 +1,91 @@
 use super::*;
 
 #[test]
+fn canvas_zoom_pan_and_fit_do_not_change_profile() {
+    let shared = initial(Profile::default());
+    workspace::reconcile(
+        &mut shared.lock().unwrap().p.scene,
+        &[
+            workspace::fixture("hid", 87, 1),
+            workspace::fixture("kone", 1, 2),
+        ],
+    );
+    let mut app = App::with_state(shared.clone());
+    app.tab = 1;
+    app.click(715, 35, false);
+    let scene = shared.lock().unwrap().p.scene.clone();
+    let before = app.stage_center(scene.items[0].rect);
+    app.zoom_stage(before.0, before.1, 1.5);
+    let after = app.stage_center(scene.items[0].rect);
+    assert!((before.0 - after.0).abs() <= 1 && (before.1 - after.1).abs() <= 1);
+    app.pan_start(before.0, before.1);
+    app.moving(before.0 - 50, before.1 + 20);
+    assert_eq!(
+        app.stage_center(scene.items[0].rect),
+        (after.0 - 50, after.1 + 20)
+    );
+    app.stage_release();
+    app.fit_stage();
+    assert_eq!(app.stage_center(scene.items[0].rect), before);
+    assert_eq!(shared.lock().unwrap().p.scene, scene);
+}
+
+#[test]
+fn layout_switch_is_explicit_and_never_changes_the_scene() {
+    let shared = initial(Profile::default());
+    let mut app = App::with_state(shared.clone());
+    app.tab = 1;
+    for (x, open) in [(715, true), (715, true), (570, false), (570, false)] {
+        app.click(x, 35, false);
+        assert_eq!(app.stage.open, open);
+        assert!(!shared.lock().unwrap().p.scene.enabled);
+    }
+}
+
+#[test]
+fn canvas_editor_moves_scales_and_keeps_offline_devices() {
+    let shared = initial(Profile::default());
+    let surfaces = vec![
+        workspace::fixture("hid", 87, 1),
+        workspace::fixture("kone", 1, 2),
+        workspace::fixture("aura", 16, 3),
+    ];
+    shared
+        .lock()
+        .unwrap()
+        .apply_status(json!({"surfaces":surfaces,"effectsVersion":2}));
+    let mut app = App::with_state(shared.clone());
+    app.tab = 1;
+    app.click(715, 35, false);
+    assert!(app.stage.open);
+    app.click(965, 92, false);
+    let scene = shared.lock().unwrap().p.scene.clone();
+    assert!(scene.enabled);
+    let rect = scene.items[0].rect;
+    let (x, y) = app.stage_center(rect);
+    app.click(x, y, false);
+    app.moving(x + 45, y + 22);
+    app.finish_stage_drag();
+    app.drag = -1;
+    let moved = shared.lock().unwrap().p.scene.items[0].rect;
+    assert_ne!(moved.x, rect.x);
+    app.click(915, 631, false);
+    assert!(shared.lock().unwrap().p.scene.items[0].rect.w > moved.w);
+    app.click(1020, 428, false);
+    for ch in ['9', '0'] {
+        app.stage_key(ch, false, false);
+    }
+    app.click(854, 474, false);
+    let mut state = shared.lock().unwrap();
+    assert!(state.p.scene.items[0].rect.mirror);
+    assert_eq!(state.p.scene.items[0].rect.rotation, 90);
+    state.apply_status(json!({"surfaces":[],"effectsVersion":2}));
+    assert_eq!(state.p.scene.items.len(), 3);
+    let saved = Profile::parse(&state.p.encode());
+    assert_eq!(saved.scene, state.p.scene);
+}
+
+#[test]
 fn v2_layout_detection_probe_and_cancel_are_scoped() {
     let shared = initial(Profile::default());
     let t = scene::Topology {
@@ -183,7 +268,7 @@ fn editor_groups_snaps_aligns_and_resets() {
     app.click(610, 500, false);
     let x = |n: usize| app.keys[n].x + app.shared.lock().unwrap().p.offsets[n].0;
     assert_eq!(x(0), x(1));
-    app.click(220, 570, false);
+    app.click(955, 510, false);
     assert_eq!(app.shared.lock().unwrap().p.offsets, [(0, 0); 104]);
     assert!(app.selected.is_empty());
 }
@@ -302,6 +387,7 @@ fn offline_workflows() {
         values[brightness] = "110".into();
         assert!(output_form::save("mqtt", &values).is_err());
         assert_eq!(output_form::load("mqtt").unwrap()[brightness].value, "38");
+        canvas_shortcuts_in_disposable_profile();
         filtered_downloads(&root);
         return;
     }
@@ -317,6 +403,51 @@ fn offline_workflows() {
         .unwrap();
     fs::remove_dir_all(&dir).unwrap();
     assert!(result.success());
+}
+
+fn canvas_shortcuts_in_disposable_profile() {
+    let shared = initial(Profile::default());
+    let devices = [
+        workspace::fixture("hid", 87, 1),
+        workspace::fixture("kone", 1, 2),
+    ];
+    shared
+        .lock()
+        .unwrap()
+        .apply_status(json!({"surfaces":devices,"effectsVersion":2}));
+    let mut app = App::with_state(shared.clone());
+    app.tab = 1;
+    app.click(715, 35, false);
+    let scene = || shared.lock().unwrap().p.scene.clone();
+    let saved = || Profile::parse(&fs::read_to_string(Profile::path()).unwrap()).scene;
+    // Commit a numeric field by clicking on the mouse without moving it.
+    let (x, y) = app.stage_center(scene().items[1].rect);
+    app.click(855, 319, false);
+    for ch in "12.5".chars() {
+        app.stage_key(ch, false, false);
+    }
+    app.click(x, y, false);
+    app.stage_release();
+    assert_eq!(saved().items[0].rect.x, 125);
+    let (kx, ky) = app.stage_center(scene().items[0].rect);
+    app.click(kx, ky, true);
+    app.stage_key('g', true, false);
+    let group = scene().items[0].group;
+    assert!(group != 0 && group == scene().items[1].group);
+    let old = scene();
+    app.stage_key(slint::platform::Key::RightArrow.into(), false, false);
+    assert_eq!(scene().items[1].rect.x, old.items[1].rect.x + 1);
+    app.stage_key('z', true, false);
+    assert_eq!(scene(), old);
+    app.stage_key('y', true, false);
+    assert_eq!(saved().items[0].rect.x, 126);
+    app.context_stage(kx, ky);
+    app.click(kx + 30, ky.min(434) + 55, false);
+    assert!(scene().items.iter().all(|i| i.locked));
+    app.stage_key(slint::platform::Key::F11.into(), false, false);
+    assert!(app.stage.full);
+    app.stage_key(slint::platform::Key::Escape.into(), false, false);
+    assert!(app.stage.open && !app.stage.full);
 }
 
 #[test]

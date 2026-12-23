@@ -2,7 +2,7 @@ use super::*;
 
 #[derive(Default)]
 pub(super) struct Calibration {
-    target: Option<u64>,
+    pub(super) target: Option<u64>,
     pub editing: bool,
     choice: Option<(usize, usize)>,
     reset: bool,
@@ -90,34 +90,38 @@ impl App {
             } else {
                 String::new()
             };
-            c.button(
-                218,
-                610,
-                434,
-                &format!("{prefix}{}  ·  {count}", t.name),
+            c.rect(233, 618, 8, 8, 8, MINT);
+            let name = t.name.split(" · ").next().unwrap_or(&t.name);
+            c.text(
+                254,
+                602,
+                394,
+                22,
+                15,
+                WHITE,
+                &format!("{prefix}{name}"),
                 false,
             );
+            c.text(254, 624, 394, 18, 13, DIM, &count, false);
             if t.model.is_some() {
-                c.button(
-                    664,
-                    610,
-                    175,
-                    if s.p.auto_model && s.rig.boards.len() == 1 {
-                        "Auto ✓"
-                    } else {
-                        "Utiliser le modèle"
-                    },
-                    s.p.auto_model && s.rig.boards.len() == 1,
+                let auto = s.p.auto_model && s.rig.boards.len() == 1;
+                layout_art::action(
+                    c,
+                    656,
+                    604,
+                    185,
+                    if auto { "Auto" } else { "Utiliser le modèle" },
+                    auto,
                 );
             } else {
-                c.label(670, 612, 169, 14, DIM, "Modèle manuel");
+                c.label(666, 606, 170, 14, DIM, "Modèle manuel");
             }
             if t.zones > 0 {
-                c.label(860, 612, 210, 14, DIM, "Zones uniquement");
+                c.label(860, 606, 210, 14, DIM, "Zones uniquement");
             } else if ready(&s) {
-                c.button(851, 610, 219, "Calibrer les LED", false);
+                c.button(851, 604, 208, "Calibrer les LED", true);
             } else {
-                c.label(851, 612, 219, 14, DIM, "Source Studio requise");
+                c.label(851, 606, 214, 14, DIM, "Source Studio requise");
             }
             return;
         }
@@ -229,7 +233,7 @@ impl App {
     }
 
     pub(super) fn hardware_click(&mut self, x: i32, y: i32) -> bool {
-        if !self.cal.editing && !(610..646).contains(&y) {
+        if !self.cal.editing && !(604..640).contains(&y) {
             return false;
         }
         let shared = self.shared.clone();
@@ -244,9 +248,9 @@ impl App {
         };
         let id = b.t.device;
         if !self.cal.editing {
-            if (218..652).contains(&x) {
+            if (218..649).contains(&x) {
                 self.cal.target = Some(boards[(pos + 1) % boards.len()].t.device);
-            } else if (664..839).contains(&x) {
+            } else if (656..841).contains(&x) {
                 if let Some(model) = &b.t.model {
                     if models::items().iter().any(|r| r.0 == *model) {
                         s.p.auto_model = boards.len() == 1;
@@ -255,7 +259,7 @@ impl App {
                         self.selected.clear();
                     }
                 }
-            } else if (851..1070).contains(&x) && b.t.zones == 0 && ready(&s) {
+            } else if (851..1059).contains(&x) && b.t.zones == 0 && ready(&s) {
                 self.cal.editing = true;
                 self.selected.clear();
                 self.drag = -1;

@@ -1,4 +1,33 @@
 use super::*;
+
+#[test]
+fn original_profile_is_preserved_once() {
+    let path = std::env::temp_dir().join(format!("rgb-migration-{}.json", std::process::id()));
+    let copy = path.with_extension("pre-scene.json");
+    let old = br#"{"model":"tkl","keys":[[1,2]]}"#;
+    fs::write(&path, old).unwrap();
+    preserve_legacy(&path).unwrap();
+    fs::write(&path, "{}").unwrap();
+    preserve_legacy(&path).unwrap();
+    assert_eq!(fs::read(&copy).unwrap(), old);
+    fs::remove_file(copy).unwrap();
+    fs::remove_file(path).unwrap();
+}
+
+/// Keep the original file byte-for-byte before the first v2 profile save.
+pub(super) fn preserve_legacy(path: &std::path::Path) -> std::io::Result<()> {
+    let backup = path.with_extension("pre-scene.json");
+    if backup.exists() || !path.exists() {
+        return Ok(());
+    }
+    let original = fs::read(path)?;
+    if serde_json::from_slice::<Value>(&original).is_ok_and(|v| v["version"] == 2) {
+        return Ok(());
+    }
+    let tmp = path.with_extension("pre-scene.tmp");
+    fs::write(&tmp, original)?;
+    fs::rename(tmp, backup)
+}
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
