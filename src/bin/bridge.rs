@@ -10,7 +10,7 @@ use std::{
 };
 #[cfg(any(test, target_os = "macos"))]
 #[path = "hub/mac.rs"]
-mod mac;
+pub(crate) mod mac;
 #[path = "hub/outputs.rs"]
 mod outputs;
 #[cfg(target_os = "macos")]

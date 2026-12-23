@@ -146,6 +146,10 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
         (_, _, _, 0xff60, 0x61) => return vec![Vial, Qmk],
         _ => return extras::identify(v, p, i, page, u).into_iter().collect(),
     };
+    #[cfg(target_os = "macos")]
+    if matches!(kind, Acer | Asus | Msi) {
+        return Vec::new();
+    }
     vec![kind]
 }
 fn sample(g: &Grid, x: usize, y: usize) -> Color {
@@ -865,7 +869,11 @@ fn stream(device: &Device, stop: &AtomicBool) -> Result<()> {
             }
             check = Instant::now()
         }
-        wait(device.interval.max(lighting::interval(device.kind.id())))
+        let interval = device.interval.max(lighting::interval(device.kind.id()));
+        #[cfg(target_os = "macos")]
+        mac::wait_frame(interval, generation);
+        #[cfg(not(target_os = "macos"))]
+        wait(interval);
     }
     if last.is_some() {
         device.release()
@@ -1054,6 +1062,11 @@ mod tests {
     use super::*;
     #[test]
     fn allowlist() {
+        #[cfg(target_os = "macos")]
+        {
+            assert!(identify(0x0cf2, 0x5130, 0, 0xff5a, 1).is_empty());
+            assert!(identify(0x1770, 0xff00, 0, 0, 0).is_empty());
+        }
         assert_eq!(identify(0x046d, 0xc336, 1, 0xff43, 0x602), [Protocol::G213]);
         assert!(identify(0x046d, 0xc336, 1, 1, 6).is_empty());
         assert!(identify(0x1532, 0xffff, 2, 1, 2).is_empty());

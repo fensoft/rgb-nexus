@@ -9,10 +9,84 @@ pub struct Capture {
 pub fn silence() -> Value {
     json!({"level":-100,"freq":vec![0;200],"density":0,"status":"off"})
 }
+#[cfg(target_os = "macos")]
+#[test]
+fn loopback_requires_an_explicit_unambiguous_name() {
+    let devices = [
+        ("Built-in Mic", 0),
+        ("BlackHole 2ch", 1),
+        ("USB", 2),
+        ("USB", 3),
+    ];
+    let select = |name| select_loopback(name, devices.into_iter());
+    assert_eq!(select("BlackHole 2ch"), Some(1));
+    assert_eq!(select("BlackHole"), None);
+    assert_eq!(select("USB"), None);
+    assert_eq!(select(""), None);
+}
+
+#[cfg(target_os = "macos")]
+fn select_loopback<T, N: AsRef<str>>(
+    name: &str,
+    devices: impl Iterator<Item = (N, T)>,
+) -> Option<T> {
+    if name.trim().is_empty() {
+        return None;
+    }
+    let mut matches = devices.filter(|(candidate, _)| candidate.as_ref() == name);
+    let (_, device) = matches.next()?;
+    matches.next().is_none().then_some(device)
+}
+
+#[cfg(target_os = "macos")]
+pub fn selection() -> String {
+    fs::read_to_string(keyboards::settings_path().with_file_name("audio-input.txt"))
+        .or_else(|_| std::env::var("RGB_NEXUS_LOOPBACK_DEVICE"))
+        .unwrap_or_default()
+}
+#[cfg(target_os = "macos")]
+pub fn choices() -> Vec<String> {
+    cpal::default_host()
+        .input_devices()
+        .into_iter()
+        .flatten()
+        .filter_map(|d| d.name().ok())
+        .collect()
+}
+#[cfg(target_os = "macos")]
+pub fn choose(name: &str) -> Result<(), String> {
+    let path = keyboards::settings_path().with_file_name("audio-input.txt");
+    fs::create_dir_all(path.parent().unwrap())
+        .and_then(|_| fs::write(path, name))
+        .map_err(|e| e.to_string())
+}
+#[cfg(target_os = "macos")]
+fn source() -> Option<(cpal::Device, cpal::SupportedStreamConfig)> {
+    // CoreAudio does not expose WASAPI-style loopback. A user can route
+    // playback to a virtual device; never fall back to the default input.
+    let name = selection();
+    if name.is_empty() {
+        return None;
+    }
+    let devices = cpal::default_host().input_devices().ok()?;
+    let device = select_loopback(
+        &name,
+        devices.filter_map(|device| Some((device.name().ok()?, device))),
+    )?;
+    let config = device.default_input_config().ok()?;
+    Some((device, config))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn source() -> Option<(cpal::Device, cpal::SupportedStreamConfig)> {
+    let device = cpal::default_host().default_output_device()?;
+    let config = device.default_output_config().ok()?;
+    Some((device, config))
+}
+
 impl Capture {
     pub fn open() -> Option<Self> {
-        let device = cpal::default_host().default_output_device()?;
-        let supported = device.default_output_config().ok()?;
+        let (device, supported) = source()?;
         let cfg = supported.config();
         let rate = cfg.sample_rate.0 as f32;
         let channels = cfg.channels as usize;

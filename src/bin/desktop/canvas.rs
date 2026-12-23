@@ -283,7 +283,12 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface) -> rquickjs::Result<()> {
                 static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
                 let Some(face) = FONT.get_or_init(|| {
                     fontdue::Font::from_bytes(
-                        fs::read("C:/Windows/Fonts/segoeui.ttf").ok()?,
+                        fs::read(if cfg!(target_os = "macos") {
+                            "/System/Library/Fonts/Supplemental/Arial.ttf"
+                        } else {
+                            "C:/Windows/Fonts/segoeui.ttf"
+                        })
+                        .ok()?,
                         Default::default(),
                     )
                     .ok()

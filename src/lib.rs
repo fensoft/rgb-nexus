@@ -2,10 +2,16 @@
 extern crate self as rgb_hub;
 mod effects;
 pub mod keyboards;
-pub mod output_form;
 #[cfg(target_os = "macos")]
 #[path = "bin/bridge.rs"]
 mod mac_bridge;
+pub mod output_form;
+#[cfg(target_os = "macos")]
+pub mod mac_output {
+    pub use crate::mac_bridge::mac::{
+        configure, hub_start as start, hub_suspend as suspend, send, status, stop,
+    };
+}
 pub mod plugins;
 pub use effects::*;
 pub type Frame = [[u8; 3]; 87];

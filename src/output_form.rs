@@ -17,6 +17,10 @@ fn read() -> Result<Value, String> {
 pub fn load(id: &str) -> Result<Vec<Field>, String> {
     Ok(fields(id, &read()?))
 }
+/// Factory values for a disconnected preview; never opens or creates user files.
+pub fn defaults(id: &str) -> Vec<Field> {
+    fields(id, &Value::Null)
+}
 fn fields(id: &str, data: &Value) -> Vec<Field> {
     let defaults: Value = serde_json::from_str(DEFAULTS).unwrap();
     let mut fields = Vec::new();
@@ -98,7 +102,11 @@ fn update(data: &mut Value, id: &str, values: &[String]) -> Result<(), String> {
     let mut next = data.clone();
     for (field, input) in schema.iter().zip(values) {
         let k = field.key;
-        let s = if k == "password" { input.as_str() } else { input.trim() };
+        let s = if k == "password" {
+            input.as_str()
+        } else {
+            input.trim()
+        };
         let invalid = || format!("Invalid {}", field.label);
         if !field.choices.is_empty() && !field.choices.contains(&s) {
             return Err(invalid());
@@ -116,7 +124,8 @@ fn update(data: &mut Value, id: &str, values: &[String]) -> Result<(), String> {
                 }
                 json!(ids)
             }
-            "broker" | "username" | "password" | "topic" | "host" | "token" | "entity" | "protocol" | "mode" => json!(s),
+            "broker" | "username" | "password" | "topic" | "host" | "token" | "entity"
+            | "protocol" | "mode" => json!(s),
             "port" if id == "adalight" => json!(s),
             "mirror" | "tls" | "serpentine" => json!(s == "true"),
             "x" | "y" | "width" | "height" => {

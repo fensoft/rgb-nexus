@@ -3,7 +3,8 @@ use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 static ROWS: LazyLock<Vec<Value>> = LazyLock::new(|| {
-    let v: Value = serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json")).unwrap();
+    let v: Value =
+        serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json")).unwrap();
     let mut a = v["effects"].as_array().unwrap().clone();
     for src in [
         include_str!("../../../assets/catalogs/pixelblaze.json"),
@@ -62,7 +63,12 @@ pub fn load(id: &str) -> Result<String, String> {
     } else {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         exe.ancestors()
-            .map(|d| d.join("assets").join(id))
+            .flat_map(|d| {
+                [
+                    d.join("assets").join(id),
+                    d.join("Resources/assets").join(id),
+                ]
+            })
             .find(|p| p.is_file())
             .ok_or("Local script missing")?
     };
