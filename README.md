@@ -4,7 +4,7 @@ Control RGB keyboards, accessories and room lights from one desktop app on **mac
 
 [Quick start](#quick-start) · [Lighting](#lighting) · [Marketplace](#marketplace) · [Layout](#layout) · [Output](#output) · [Inputs and games](#inputs-and-games) · [Settings and backups](#settings-and-backups) · [Troubleshooting](#troubleshooting)
 
-![Lighting with Aurora selected and starred, a colorful keyboard preview, and brightness and speed controls](docs/screenshots/lighting.png)
+![RGB Nexus Studio speeds up Aurora, switches to Plasma, then shows Layout, Inputs / Games, Output, and Marketplace](docs/screenshots/lighting.gif)
 
 ## Quick start
 
