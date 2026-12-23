@@ -1,5 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
-use rgb_hub::CELLS;
+use rgb_hub::{diagnostics, CELLS};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -27,6 +27,10 @@ const BLACK: Grid = [[0; 3]; 132];
 #[derive(Default)]
 struct State {
     sources: Vec<(String, Grid)>,
+    diagnostics: diagnostics::Outputs,
+    revision: u64,
+    studio_frames: u64,
+    received: Option<Instant>,
     cells: Vec<usize>,
     detected: std::collections::HashSet<&'static str>,
     outputs: HashMap<&'static str, usize>,
@@ -42,8 +46,15 @@ struct State {
 }
 impl State {
     fn set(&mut self, id: &str, g: Option<Grid>) {
+        let was_active = self.winner().is_some_and(|v| v.0 == id);
         if let Some(g) = g {
+            if id == "rust" || (cfg!(target_os = "macos") && id == "desktop") {
+                self.studio_frames += 1;
+            }
             if let Some(v) = self.sources.iter_mut().find(|x| x.0 == id) {
+                if v.1 == g {
+                    return;
+                }
                 v.1 = g
             } else {
                 self.sources.push((id.into(), g))
@@ -51,6 +62,24 @@ impl State {
         } else {
             self.sources.retain(|v| v.0 != id)
         }
+        if was_active || self.winner().is_some_and(|v| v.0 == id) {
+            self.received = self.winner().map(|_| Instant::now());
+            if self.received.is_some() {
+                self.revision += 1;
+            }
+        }
+    }
+    fn read_frame(&mut self, key: diagnostics::Key) -> Option<(Grid, Option<Instant>)> {
+        if self.suspended {
+            return None;
+        }
+        let grid = self.winner()?.1;
+        let stamp = self.diagnostics.observe(key, self.revision, self.received?);
+        Some((grid, stamp))
+    }
+    fn written(&mut self, key: diagnostics::Key, stamp: Option<Instant>, now: Instant) {
+        self.delivered += 1;
+        self.diagnostics.written(key, stamp, now);
     }
     fn winner(&self) -> Option<&(String, Grid)> {
         self.sources.iter().min_by_key(|v| match v.0.as_str() {
@@ -63,7 +92,21 @@ impl State {
     fn status(&self) -> Value {
         let w = self.winner();
         let a = w.map(|v| v.0.as_str());
-        json!({"active":a,"gameRGB":w.filter(|v|v.0!="desktop").map(|v|v.1.as_flattened()),"gameName":a.and_then(|k|self.names.get(k)).map(String::as_str).unwrap_or(""),"gauges":if a==Some("ambient"){self.gauges.clone()}else{json!({})},"sources":self.sources.iter().map(|v|&v.0).collect::<Vec<_>>(),"usb":self.outputs.keys().any(|id|!outputs::lighting::remote(id)),"outputActive":!self.outputs.is_empty(),"detected":self.detected,"outputs":self.outputs,"outputNotes":self.output_notes,"outputErrors":self.errors,"cells":self.cells,"broker":self.broker,"delivered":self.delivered,"failures":self.failures,"suspended":self.suspended,"resumes":self.resumes})
+        json!({
+            "diagnostics": self.diagnostics.snapshot(Instant::now()),
+            "studioFrames": self.studio_frames,
+            "active": a,
+            "gameRGB": w.filter(|v| v.0 != "desktop").map(|v| v.1.as_flattened()),
+            "gameName": a.and_then(|k| self.names.get(k)).map(String::as_str).unwrap_or(""),
+            "gauges": if a == Some("ambient") { self.gauges.clone() } else { json!({}) },
+            "sources": self.sources.iter().map(|v| &v.0).collect::<Vec<_>>(),
+            "usb": self.outputs.keys().any(|id| !outputs::lighting::remote(id)),
+            "outputActive": !self.outputs.is_empty(),
+            "detected": self.detected, "outputs": self.outputs,
+            "outputNotes": self.output_notes, "outputErrors": self.errors, "cells": self.cells,
+            "broker": self.broker, "delivered": self.delivered, "failures": self.failures,
+            "suspended": self.suspended, "resumes": self.resumes
+        })
     }
 }
 static HUB: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
@@ -134,4 +177,31 @@ fn priority() {
         s.set(k, None)
     }
     assert!(s.winner().is_none())
+}
+
+#[test]
+fn diagnostics_follow_only_visible_changes() {
+    let mut s = State::default();
+    let key = ("lamp", 42);
+    s.diagnostics.open(key);
+    s.set("rust", Some(BLACK));
+    let (_, first) = s.read_frame(key).unwrap();
+    assert!(first.is_some());
+    s.set("rust", Some(BLACK));
+    assert!(s.read_frame(key).unwrap().1.is_none());
+    s.set("sdk", Some([[1; 3]; 132]));
+    s.set("rust", Some([[2; 3]; 132]));
+    s.set("rust", Some([[3; 3]; 132]));
+    s.set("sdk", None);
+    let (frame, time) = s.read_frame(key).unwrap();
+    assert_eq!(frame[0], [3; 3]);
+    s.written(key, time, Instant::now());
+    let status = s.status();
+    assert_eq!(status["studioFrames"], 4);
+    assert_eq!(status["diagnostics"][0]["writes"], 1);
+    assert_eq!(status["diagnostics"][0]["replaced"], 1);
+    assert_eq!(status["delivered"], 1);
+    assert_eq!(status["active"], "rust");
+    s.suspended = true;
+    assert!(s.read_frame(key).is_none());
 }

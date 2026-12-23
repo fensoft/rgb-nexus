@@ -287,7 +287,7 @@ impl Session {
                     platform::open_url("https://github.com/fensoft");
                     return;
                 }
-                5 => {
+                5 if !app.diagnostics => {
                     let family = {
                         let s = app.shared.lock().unwrap();
                         let rows = keyboards::visible(
@@ -499,7 +499,13 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
     });
 }
 
-fn self_test() -> Result<(), slint::PlatformError> {
+fn headless_window() -> Result<
+    (
+        Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
+        Studio,
+    ),
+    slint::PlatformError,
+> {
     use slint::platform::{
         software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
         Platform, WindowAdapter,
@@ -510,22 +516,47 @@ fn self_test() -> Result<(), slint::PlatformError> {
             Ok(self.0.clone())
         }
     }
-    let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    let adapter = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
     slint::platform::set_platform(Box::new(Headless(adapter.clone()))).unwrap();
     let ui = Studio::new()?;
     adapter.set_size(slint::PhysicalSize::new(W as u32, H as u32));
+    Ok((adapter, ui))
+}
+
+fn self_test() -> Result<(), slint::PlatformError> {
+    let (_adapter, ui) = headless_window()?;
     let state = initial(Profile::default());
     state.lock().unwrap().frame = models::expand(EFFECTS[20].render(1.));
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..7 {
+    for tab in 0..8 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
                 .borrow_mut()
                 .edit
                 .configure(&ui, f, output_form::defaults(f.id));
+        } else if tab == 7 {
+            ui.invoke_respond(false);
+            ui.invoke_pointer(1, 715, 35, false);
+            let mut s = session.borrow_mut();
+            assert!(s.app.diagnostics);
+            {
+                let mut g = s.app.shared.lock().unwrap();
+                g.apply_status(json!({"active":"rust","outputActive":true,"delivered":3215,"failures":1,"diagnostics":[
+                    {"id":"lamp","instance":1,"online":true,"fps":57.5,"p50Us":4512,"p95Us":15992,"ageMs":9,"errors":0,"replaced":80,"reconnects":1},
+                    {"id":"wled","instance":2,"online":true,"fps":30,"p50Us":11000,"p95Us":27912,"ageMs":22,"errors":0,"replaced":406,"reconnects":0},
+                    {"id":"hid","instance":3,"online":false,"fps":0,"ageMs":12000,"errors":1,"replaced":0,"reconnects":0}
+                ]}));
+                g.connected = true;
+                let now = Instant::now();
+                for _ in 0..120 {
+                    g.render.record(now, Some(Duration::from_micros(450)));
+                    g.sent.record(now, Some(Duration::from_micros(80)));
+                }
+            }
+            s.draw(&ui);
         } else {
             let y = [105., 155., 210., 660., 319., 265.][tab];
             let position = slint::LogicalPosition::new(72., y);

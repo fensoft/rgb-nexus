@@ -1,6 +1,39 @@
 use super::*;
 
 #[test]
+fn diagnostics_navigation_never_toggles_a_device() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.tab = 5;
+    app.show_all = true;
+    let before = app.shared.lock().unwrap().p.clone();
+    app.click(715, 35, false);
+    assert!(app.diagnostics);
+    app.click(590, 110, false);
+    {
+        let mut s = app.shared.lock().unwrap();
+        assert!(s.p == before);
+        assert_eq!(s.bridge_label(), "Hors ligne");
+        s.apply_status(json!({"active":"rust","outputs":{"lamp":1}}));
+        assert_eq!(s.bridge_label(), "Ancienne version");
+        s.connected = true;
+        s.apply_status(json!({"active":"rust","diagnostics":[{"id":"lamp","online":false}]}));
+        assert_eq!(s.bridge_label(), "En ligne");
+        assert!(!s.usb);
+        assert_eq!(s.devices[0]["online"], false);
+        s.apply_status(Value::Null);
+        assert!(s.devices.is_null());
+        assert_eq!(s.bridge_label(), "Hors ligne");
+    }
+    app.shared.lock().unwrap().devices = json!(vec![json!({"id":"lamp","online":true}); 7]);
+    app.click(1050, 605, false);
+    assert_eq!(app.diagnostic_page, 1);
+    app.click(950, 605, false);
+    assert_eq!(app.diagnostic_page, 0);
+    app.click(715, 35, false);
+    assert!(!app.diagnostics);
+}
+
+#[test]
 fn editor_groups_snaps_aligns_and_resets() {
     let mut app = App::with_state(initial(Profile::default()));
     app.tab = 1;

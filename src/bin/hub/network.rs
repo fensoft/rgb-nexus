@@ -275,6 +275,7 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
     let mut send = open(id, cfg)?;
     {
         let mut s = state();
+        s.diagnostics.open((id, 0));
         s.errors.remove(id);
         s.output_notes.insert(id, "Ready");
     }
@@ -288,11 +289,8 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
     };
     while !quit.load(Ordering::Relaxed) {
         let delay = interval(id).max(limit);
-        let g = {
-            let s = state();
-            s.winner().filter(|_| !s.suspended).map(|p| p.1)
-        };
-        if let Some(g) = g {
+        let sample = state().read_frame((id, 0));
+        if let Some((g, stamp)) = sample {
             let frame = mapped(id, &g);
             if matches!(id, "ha" | "hue" | "govee" | "lifx" | "yeelight") {
                 let c = zone(&frame, 0, 1);
@@ -303,12 +301,13 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
                 previous = Some(c);
             }
             send(&frame, seq)?;
+            let now = Instant::now();
             seq = seq.wrapping_add(1).max(1);
             let mut s = state();
             s.output_notes.remove(id);
             s.outputs.insert(id, 1);
             s.errors.remove(id);
-            s.delivered += 1;
+            s.written((id, 0), stamp, now);
         }
         wait(delay.max(16))
     }

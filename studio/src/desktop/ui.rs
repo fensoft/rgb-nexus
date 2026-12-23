@@ -6,6 +6,7 @@ mod controls;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
+mod telemetry;
 pub use frontend::run;
 use frontend::{about_logo, Canvas};
 mod library;
@@ -33,6 +34,8 @@ struct App {
     fields: Vec<Value>,
     show_all: bool,
     output_page: usize,
+    diagnostics: bool,
+    diagnostic_page: usize,
     field_page: usize,
     schema: String,
     language_name: String,
@@ -65,6 +68,8 @@ impl App {
             fields: vec![],
             show_all: false,
             output_page: 0,
+            diagnostics: false,
+            diagnostic_page: 0,
             field_page: 0,
             schema: String::new(),
             language_name: language_name(&p.language),
@@ -103,6 +108,12 @@ impl App {
         }
         if self.tab == 4 {
             return self.market.turn(step);
+        }
+        if self.tab == 5 && self.diagnostics {
+            let pages = self.diagnostic_pages();
+            self.diagnostic_page =
+                (self.diagnostic_page as i32 + step).rem_euclid(pages as i32) as usize;
+            return;
         }
         let n = self
             .ids(&self.shared.lock().unwrap().p)
@@ -619,6 +630,11 @@ impl App {
             }
         }
         if self.tab == 5 {
+            c.button(l.w - 436, 19, 164, "Diagnostics", self.diagnostics);
+            if self.diagnostics {
+                self.draw_diagnostics(c);
+                return;
+            }
             let (outputs, errors, notes, detected) = {
                 let s = self.shared.lock().unwrap();
                 (
@@ -961,6 +977,24 @@ impl App {
             let dx = x - 212 - l.width() / 2;
             if (l.h - 94..l.h - 58).contains(&y) && (58..=100).contains(&dx.abs()) {
                 self.turn(dx.signum());
+                return false;
+            }
+        }
+        if self.tab == 5 {
+            if (19..55).contains(&y) && (l.w - 436..l.w - 272).contains(&x) {
+                self.diagnostics = !self.diagnostics;
+                self.diagnostic_page = 0;
+                return false;
+            }
+            if self.diagnostics {
+                if (591..627).contains(&y) {
+                    if (l.w - 166..l.w - 124).contains(&x) {
+                        self.turn(-1);
+                    }
+                    if (l.w - 68..l.w - 26).contains(&x) {
+                        self.turn(1);
+                    }
+                }
                 return false;
             }
         }

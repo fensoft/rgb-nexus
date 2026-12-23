@@ -831,20 +831,21 @@ impl<T: Transport> Device<T> {
     }
 }
 
-fn stream(device: &Device, stop: &AtomicBool) -> Result<()> {
+fn stream(device: &Device, stop: &AtomicBool, key: diagnostics::Key) -> Result<()> {
     let mut last = None;
     let generation = state().resumes;
     let mut last_send = Instant::now();
     let mut check = Instant::now();
     loop {
-        let g = {
-            let s = state();
+        let sample = {
+            let mut s = state();
             if stop.load(Ordering::Relaxed) || s.suspended || s.resumes != generation {
                 break;
             }
-            s.winner().map(|v| v.1)
+            s.read_frame(key)
         };
-        let g = g.map(|frame| lighting::mapped(device.kind.id(), &frame));
+        let (grid, stamp) = sample.unzip();
+        let g = grid.map(|frame| lighting::mapped(device.kind.id(), &frame));
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
             || matches!(device.kind, Protocol::Peripheral("node", _))
                 && last_send.elapsed() >= Duration::from_secs(1);
@@ -855,7 +856,7 @@ fn stream(device: &Device, stop: &AtomicBool) -> Result<()> {
                 }
                 device.frame(&frame)?;
                 last_send = Instant::now();
-                state().delivered += 1;
+                state().written(key, stamp.flatten(), last_send);
             } else {
                 device.release()
             }
@@ -890,6 +891,10 @@ fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
     let stop = Arc::new(AtomicBool::new(false));
     let quit = stop.clone();
     let handle = thread::spawn(move || {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hash = DefaultHasher::new();
+        path.hash(&mut hash);
+        let instance = hash.finish();
         let mut id = allowed[0].id();
         let result = (|| -> Result<()> {
             let api = HidApi::new()?;
@@ -922,16 +927,20 @@ fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
             {
                 let mut s = state();
                 *s.outputs.entry(id).or_default() += 1;
+                s.diagnostics.open((id, instance));
                 s.errors.remove(id);
                 if id == "lamp" {
                     s.cells = dev.map.clone()
                 }
             }
-            let result = stream(&dev, &quit);
+            let result = stream(&dev, &quit, (id, instance));
             if result.is_err() {
                 dev.release()
             }
             let mut s = state();
+            if result.is_ok() {
+                s.diagnostics.close((id, instance), false);
+            }
             if let Some(n) = s.outputs.get_mut(id) {
                 *n -= 1;
                 if *n == 0 {
@@ -945,6 +954,7 @@ fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
         })();
         if let Err(e) = result {
             let mut s = state();
+            s.diagnostics.close((id, instance), true);
             s.failures += 1;
             s.errors.insert(id, e.to_string());
         }

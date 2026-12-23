@@ -256,6 +256,12 @@ struct State {
     output_status: Value,
     output_notes: Value,
     output_errors: Value,
+    bridge_online: bool,
+    suspended: bool,
+    devices: Value,
+    render: diagnostics::Meter,
+    script_render: Option<Arc<Mutex<diagnostics::Meter>>>,
+    sent: diagnostics::Meter,
     connected: bool,
     receiving: bool,
     render_error: Option<String>,
@@ -269,6 +275,46 @@ struct State {
     wled_bound: bool,
     #[cfg(target_os = "macos")]
     restart_audio: bool,
+}
+impl State {
+    fn bridge_label(&self) -> &'static str {
+        if !self.bridge_online {
+            "Hors ligne"
+        } else if self.suspended {
+            "En veille"
+        } else if !self.devices.is_array() {
+            "Ancienne version"
+        } else {
+            "En ligne"
+        }
+    }
+
+    fn apply_status(&mut self, mut v: Value) -> bool {
+        self.bridge_online = v.is_object();
+        self.suspended = v["suspended"] == true;
+        self.devices = v
+            .get_mut("diagnostics")
+            .map(Value::take)
+            .unwrap_or_default();
+        self.usb = v["outputActive"] == true || v["usb"] == true;
+        self.detected = serde_json::from_value(v["detected"].clone()).unwrap_or_default();
+        self.output_status = v["outputs"].clone();
+        self.output_notes = v["outputNotes"].clone();
+        self.output_errors = v["outputErrors"].clone();
+        self.delivered = v["delivered"].as_u64().unwrap_or(0);
+        self.failures = v["failures"].as_u64().unwrap_or(0);
+        self.active = v["active"].as_str().unwrap_or("").into();
+        self.game = v["gameName"].as_str().unwrap_or("").into();
+        let game = !matches!(self.active.as_str(), "rust" | "desktop" | "");
+        self.game_frame = if game && v["gameRGB"].as_array().is_some_and(|a| a.len() == 396) {
+            Some(std::array::from_fn(|i| {
+                std::array::from_fn(|c| v["gameRGB"][CELLS[i] * 3 + c].as_u64().unwrap_or(0) as u8)
+            }))
+        } else {
+            None
+        };
+        game
+    }
 }
 type Shared = Arc<Mutex<State>>;
 #[cfg(target_os = "macos")]
@@ -299,6 +345,12 @@ fn initial(p: Profile) -> Shared {
         output_status: Value::Null,
         output_notes: Value::Null,
         output_errors: Value::Null,
+        bridge_online: false,
+        suspended: false,
+        devices: Value::Null,
+        render: Default::default(),
+        script_render: None,
+        sent: Default::default(),
         connected: false,
         receiving: false,
         render_error: None,
@@ -328,25 +380,7 @@ fn start() -> Shared {
         let wait = {
             let v = status().unwrap_or_default();
             let mut g = s.lock().unwrap();
-            g.usb = v["outputActive"] == true || v["usb"] == true;
-            g.detected = serde_json::from_value(v["detected"].clone()).unwrap_or_default();
-            g.output_status = v["outputs"].clone();
-            g.output_notes = v["outputNotes"].clone();
-            g.output_errors = v["outputErrors"].clone();
-            g.delivered = v["delivered"].as_u64().unwrap_or(0);
-            g.failures = v["failures"].as_u64().unwrap_or(0);
-            g.active = v["active"].as_str().unwrap_or("").into();
-            g.game = v["gameName"].as_str().unwrap_or("").into();
-            let game = !matches!(g.active.as_str(), "rust" | "desktop" | "");
-            g.game_frame = if game && v["gameRGB"].as_array().is_some_and(|a| a.len() == 396) {
-                Some(std::array::from_fn(|i| {
-                    std::array::from_fn(|c| {
-                        v["gameRGB"][CELLS[i] * 3 + c].as_u64().unwrap_or(0) as u8
-                    })
-                }))
-            } else {
-                None
-            };
+            let game = g.apply_status(v);
             if !g.visible {
                 2000
             } else if game {
@@ -357,7 +391,26 @@ fn start() -> Shared {
         };
         thread::sleep(Duration::from_millis(wait));
     });
-    let s = shared.clone();
+    start_engine(shared.clone(), open_output);
+    shared
+}
+
+fn open_output() -> Option<plugins::Output> {
+    #[cfg(target_os = "macos")]
+    {
+        Some(Box::new(|frame| {
+            if rgb_hub::mac_output::send(frame) {
+                Ok(())
+            } else {
+                Err(std::io::ErrorKind::Interrupted.into())
+            }
+        }))
+    }
+    #[cfg(not(target_os = "macos"))]
+    plugins::open(plugins::OUTPUTS, "hub").ok()
+}
+
+fn start_engine(s: Shared, open: impl Fn() -> Option<plugins::Output> + Send + 'static) {
     thread::spawn(move || {
         let mut out = None;
         let mut feed = None;
@@ -395,17 +448,7 @@ fn start() -> Shared {
                 feed = inputs::Feed::configured(mode, &script, p.params[&script].clone()).ok();
             }
             if out.is_none() {
-                #[cfg(target_os = "macos")]
-                {
-                    out = Some(Box::new(|frame: &Frame| {
-                        rgb_hub::mac_output::send(frame);
-                        Ok(())
-                    }) as plugins::Output);
-                }
-                #[cfg(not(target_os = "macos"))]
-                {
-                    out = plugins::open(plugins::OUTPUTS, "hub").ok();
-                }
+                out = open();
             }
             if !p.wled {
                 udp = None;
@@ -417,6 +460,7 @@ fn start() -> Shared {
             if let (Some(input), Some(point)) = (feed.as_mut(), tap) {
                 input.tap(point);
             }
+            let render_started = Instant::now();
             if model != p.model {
                 model.clone_from(&p.model);
                 keys = models::shape(&model, layout());
@@ -442,14 +486,24 @@ fn start() -> Shared {
             for c in f.as_flattened_mut() {
                 *c = (*c as i32 * p.level / 100) as u8;
             }
+            let rendered = Instant::now();
             if let Some(send) = &mut out {
                 if send(f[..87].try_into().unwrap()).is_err() {
                     out = None;
                 }
             }
+            let sent = Instant::now();
             {
                 let mut g = s.lock().unwrap();
+                g.render.record(rendered, Some(rendered - render_started));
+                g.script_render = feed
+                    .as_ref()
+                    .filter(|_| p.mode == 2 && live.is_none())
+                    .map(|f| f.render.clone());
                 g.connected = out.is_some();
+                if g.connected {
+                    g.sent.record(sent, Some(sent - rendered));
+                }
                 g.receiving = frozen.is_some();
                 g.render_error = render_error;
                 g.wled_active = live.is_some();
@@ -464,5 +518,4 @@ fn start() -> Shared {
             thread::sleep(next.saturating_duration_since(Instant::now()));
         }
     });
-    shared
 }

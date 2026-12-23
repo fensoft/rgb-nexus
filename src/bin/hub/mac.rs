@@ -14,11 +14,12 @@ pub fn configure(outputs: &Value) {
     }
 }
 
-pub fn send(frame: &rgb_hub::Frame) {
+pub fn send(frame: &rgb_hub::Frame) -> bool {
     let mut s = state();
     if !s.suspended {
         s.set("desktop", Some(rgb_hub::grid(frame)));
     }
+    !s.suspended
 }
 
 pub fn status() -> Value {

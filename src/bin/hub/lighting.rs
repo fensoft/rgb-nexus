@@ -158,6 +158,7 @@ pub(super) fn refresh(enabled_ids: &Value) {
             while !quit.load(Ordering::Relaxed) {
                 let result = network::stream(id, &settings, &quit);
                 let mut s = state();
+                s.diagnostics.close((id, 0), result.is_err());
                 s.outputs.remove(id);
                 s.output_notes.remove(id);
                 if let Err(e) = result {

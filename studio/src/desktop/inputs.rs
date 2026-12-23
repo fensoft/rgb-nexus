@@ -55,6 +55,7 @@ mod tests {
 
 // One-slot mailbox: never queue stale frames behind a slow device.
 pub(super) struct Feed {
+    pub(super) render: Arc<Mutex<diagnostics::Meter>>,
     latest: Arc<Mutex<Option<models::Preview>>>,
     control: Arc<Mutex<Control>>,
 }
@@ -94,6 +95,8 @@ impl Feed {
             ..Control::default()
         }));
         if mode == 2 {
+            let render = Arc::new(Mutex::new(diagnostics::Meter::default()));
+            let meter = render.clone();
             let ctl = control.clone();
             let id = script.to_owned();
             thread::Builder::new()
@@ -149,7 +152,9 @@ impl Feed {
                                 None => models::expand(render.tick(t, &audio, tap)?),
                             };
                             if let Some(slot) = weak.upgrade() {
-                                *slot.lock().unwrap() = Some(frame)
+                                *slot.lock().unwrap() = Some(frame);
+                                let finished = Instant::now();
+                                meter.lock().unwrap().record(finished, Some(finished - now));
                             }
                             thread::sleep(
                                 Duration::from_micros(16667).saturating_sub(now.elapsed()),
@@ -161,10 +166,13 @@ impl Feed {
                         ctl.lock().unwrap().error = Some(e);
                     }
                 })?;
-        } else {
-            return Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?);
+            return Ok(Self {
+                latest,
+                control,
+                render,
+            });
         }
-        Ok(Self { latest, control })
+        Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?)
     }
     pub(super) fn listen(socket: std::net::UdpSocket) -> io::Result<Self> {
         let latest = Arc::new(Mutex::new(None));
@@ -190,6 +198,10 @@ impl Feed {
                 }
             }
         });
-        Ok(Self { latest, control })
+        Ok(Self {
+            latest,
+            control,
+            render: Default::default(),
+        })
     }
 }

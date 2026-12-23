@@ -9,6 +9,10 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Hors ligne","Offline"),("En ligne","Online"),("Ancienne version","Older version"),("Rendu","Render"),("Envoi","Send"),("Pont","Bridge"),("Canal fermé","Channel closed"),("Source inactive","No source"),
+ ("Périphérique","Device"),("État","State"),("Dernier envoi","Last write"),("Remplacées","Replaced"),("Erreurs","Errors"),("Reconnexions","Reconnects"),
+ ("Aucune sortie ouverte depuis le démarrage.","No output opened this session."),("Mets à jour le pont pour afficher les mesures par périphérique.","Update the bridge for per-device metrics."),("Pont indisponible. Nouvelle tentative automatique…","Bridge unavailable. Retrying automatically…"),
+ ("FPS sur 2 s   ·   p50 / p95 en ms   ·   délai par sortie : réception → écriture","FPS over 2 s   ·   p50 / p95 in ms   ·   output delay: receipt → write"),("Écritures","Writes"),("Désactivé","Disabled"),("En veille","Suspended"),("Canal ouvert","Channel open"),
  ("Tout télécharger","Download all"),("Téléchargement","Downloading"),("Annulation…","Cancelling…"),("Annulé","Cancelled"),("Terminé","Finished"),("échecs","failed"),
  ("Pixelblaze · API non prise en charge","Pixelblaze · Unsupported runtime"),("Adaptation non disponible","No local adaptation"),("Non compatible","Unsupported"),("Capture d’écran SignalRGB requise","Requires SignalRGB screen capture"),("Module externe manquant : /src/main.ts","Missing external module: /src/main.ts"),("API SignalRGB Vision requise","Requires SignalRGB Vision API"),("Télémétrie iRacing requise","Requires iRacing telemetry"),
  ("Entrées / Jeux","Inputs / Games"),("Port indisponible","Port unavailable"),("■ Fixe","■ Solid"),("♫ Lightscript audio","♫ Audio Lightscript"),("◈ Lightscript visuel","◈ Visual Lightscript"),

@@ -120,6 +120,7 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
     let mut s = connect(cfg)?;
     {
         let mut st = state();
+        st.diagnostics.open(("mqtt", 0));
         st.errors.remove("mqtt");
         st.output_notes.insert("mqtt", "Ready");
     }
@@ -127,11 +128,8 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
     let mut last = Instant::now();
     let mut id = 1u16;
     while !quit.load(Ordering::Relaxed) {
-        let frame = {
-            let st = state();
-            st.winner().filter(|_| !st.suspended).map(|p| p.1)
-        };
-        if let Some(grid) = frame {
+        let frame = state().read_frame(("mqtt", 0));
+        if let Some((grid, stamp)) = frame {
             let rgb = zone(&mapped("mqtt", &grid), 0, 1);
             if previous != Some(rgb) {
                 publish(&mut *s, field(cfg, "topic"), id, rgb)?;
@@ -141,7 +139,7 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
                 let mut st = state();
                 st.output_notes.remove("mqtt");
                 st.outputs.insert("mqtt", 1);
-                st.delivered += 1;
+                st.written(("mqtt", 0), stamp, last);
             }
         }
         if last.elapsed() >= Duration::from_secs(15) {
