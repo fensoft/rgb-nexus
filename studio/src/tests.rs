@@ -1,5 +1,73 @@
 use super::*;
 
+#[test]
+fn v2_layout_detection_probe_and_cancel_are_scoped() {
+    let shared = initial(Profile::default());
+    let t = scene::Topology {
+        device: 22,
+        revision: 8,
+        name: "test".into(),
+        stable: None,
+        model: Some("full:iso-105".into()),
+        zones: 0,
+        leds: vec![(0, 24), (1, 106), (2, 90)],
+    };
+    let mut app = App::with_state(shared.clone());
+    {
+        let mut s = shared.lock().unwrap();
+        s.apply_status(json!({"active":"rust","keyboards":[t],"effectsVersion":2}));
+        s.connected = true;
+        s.native_channel = true;
+    }
+    app.tab = 1;
+    app.sync_hardware();
+    assert_eq!(app.keys.len(), 105);
+    assert_eq!(shared.lock().unwrap().p.keyboard, "0000040c");
+    app.click(995, 630, false);
+    app.click(228 + app.keys[98].x, 94 + app.keys[98].y, false);
+    assert_eq!(
+        shared.lock().unwrap().rig.probe.map(|(id, i, _)| (id, i)),
+        Some((22, 1))
+    );
+    app.click(50, 103, false);
+    assert!(shared.lock().unwrap().rig.probe.is_none());
+    assert_eq!(shared.lock().unwrap().rig.boards[0].keys[1], Some(98));
+}
+
+#[test]
+fn v2_full_iso_and_calibration_keep_individual_samples() {
+    let mut p = Profile::default();
+    p.switch_model("full:iso-105".into());
+    let keys = models::shape(&p.model, layout());
+    assert_eq!(keys.len(), 105);
+    p.offsets[104] = (2, 0);
+    assert_eq!(Profile::parse(&p.encode()).offsets[104], (2, 0));
+    let mut rig = bindings::Rig::default();
+    let t = scene::Topology {
+        device: 22,
+        revision: 8,
+        name: "test".into(),
+        stable: None,
+        model: None,
+        zones: 0,
+        leds: vec![(0, 24), (1, 106), (2, 90)],
+    };
+    rig.update(vec![t.clone()]);
+    let mut points = models::centers(&keys, &p);
+    let routes = bindings::routes(&rig.boards, &mut points);
+    assert_eq!(routes[0].indices, [17, 98, 104]);
+    let mut colors = vec![[0; 3]; points.len()];
+    colors[17] = [0, 0, 255];
+    colors[98] = [255, 0, 0];
+    let batch = bindings::batch(&colors, &routes, None);
+    assert_eq!(batch.devices[0].colors, [[0, 0, 255], [255, 0, 0], [0; 3]]);
+    rig.assign(22, 17, 1).unwrap();
+    assert_eq!(rig.boards[0].keys, [Some(98), Some(17), Some(104)]);
+    rig.update(vec![]);
+    rig.update(vec![t]);
+    assert_eq!(rig.boards[0].keys[0], Some(17));
+}
+
 #[cfg(windows)]
 #[test]
 #[ignore = "run via tools/benchmark-diagnostics.ps1"]
@@ -22,7 +90,10 @@ fn benchmark_studio() {
             .write(true)
             .open(format!(r"\\.\pipe\RgbBench-{pid}"))
             .ok()?;
-        Some(Box::new(move |f| pipe.write_all(grid(f).as_flattened())))
+        Some((
+            false,
+            Box::new(move |f| pipe.write_all(grid(&f.legacy).as_flattened())),
+        ))
     });
     cache_ui_fonts();
     let (adapter, ui) = headless_window().unwrap();

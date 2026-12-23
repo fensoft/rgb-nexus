@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 mod audio;
+mod bindings;
 mod canvas;
 mod inputs;
 mod native;
@@ -63,7 +64,8 @@ pub struct Profile {
     pub effect: usize,
     pub level: i32,
     speed: i32,
-    pub offsets: [(i32, i32); 104],
+    pub offsets: Vec<(i32, i32)>,
+    auto_model: bool,
     snap: bool,
     mode: usize,
     script: String,
@@ -84,7 +86,8 @@ impl Default for Profile {
             effect: 20,
             level: 55,
             speed: 100,
-            offsets: [(0, 0); 104],
+            offsets: vec![(0, 0); 104],
+            auto_model: true,
             snap: true,
             mode: 0,
             script: String::new(),
@@ -103,7 +106,7 @@ impl Default for Profile {
 }
 impl Profile {
     pub fn encode(&self) -> String {
-        json!({"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
@@ -145,6 +148,7 @@ impl Profile {
                 .map(|(i, _)| i)
                 .collect();
         }
+        p.auto_model = v["auto_model"].as_bool().unwrap_or(v["model"].is_null());
         if let Some(id) = v["model"].as_str() {
             if models::items().iter().any(|r| r.0 == id) {
                 p.model = id.into();
@@ -166,8 +170,9 @@ impl Profile {
         self.restore_positions(&positions[&self.model]);
     }
     fn restore_positions(&mut self, values: &Value) {
-        self.offsets = [(0, 0); 104];
-        for (i, k) in models::shape(&self.model, layout()).iter().enumerate() {
+        let keys = models::shape(&self.model, layout());
+        self.offsets = vec![(0, 0); keys.len().max(104)];
+        for (i, k) in keys.iter().enumerate() {
             let o = &values[i];
             self.offsets[i] = (
                 (o[0].as_i64().unwrap_or(0).clamp(-900, 900) as i32).clamp(-k.x, 840 - k.x - k.w),
@@ -247,6 +252,7 @@ pub fn layout() -> Vec<Key> {
     keys
 }
 struct State {
+    rig: bindings::Rig,
     p: Profile,
     frame: models::Preview,
     active: String,
@@ -263,6 +269,7 @@ struct State {
     script_render: Option<Arc<Mutex<diagnostics::Meter>>>,
     sent: diagnostics::Meter,
     connected: bool,
+    native_channel: bool,
     receiving: bool,
     render_error: Option<String>,
     paused: bool,
@@ -290,6 +297,7 @@ impl State {
     }
 
     fn apply_status(&mut self, mut v: Value) -> bool {
+        self.rig.status(&mut v);
         self.bridge_online = v.is_object();
         self.suspended = v["suspended"] == true;
         self.devices = v
@@ -331,13 +339,14 @@ pub(crate) fn status() -> Option<Value> {
         .write_all(b"GET /rgbhub/status HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         .ok()?;
     let mut s = String::new();
-    stream.take(65536).read_to_string(&mut s).ok()?;
+    stream.take(512 * 1024).read_to_string(&mut s).ok()?;
     serde_json::from_str(s.split_once("\r\n\r\n")?.1).ok()
 }
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
         p,
-        frame: [[0; 3]; 104],
+        frame: vec![[0; 3]; 87],
+        rig: Default::default(),
         active: String::new(),
         game: String::new(),
         usb: false,
@@ -352,6 +361,7 @@ fn initial(p: Profile) -> Shared {
         script_render: None,
         sent: Default::default(),
         connected: false,
+        native_channel: false,
         receiving: false,
         render_error: None,
         paused: false,
@@ -375,6 +385,7 @@ fn start() -> Shared {
         rgb_hub::mac_output::start();
     }
     let shared = initial(p);
+    shared.lock().unwrap().rig = bindings::Rig::load();
     let s = shared.clone();
     thread::spawn(move || loop {
         let wait = {
@@ -395,43 +406,65 @@ fn start() -> Shared {
     shared
 }
 
-fn open_output() -> Option<plugins::Output> {
+fn open_output() -> Option<(bool, plugins::SceneOutput)> {
     #[cfg(target_os = "macos")]
     {
-        Some(Box::new(|frame| {
-            if rgb_hub::mac_output::send(frame) {
-                Ok(())
-            } else {
-                Err(std::io::ErrorKind::Interrupted.into())
-            }
-        }))
+        Some((
+            true,
+            Box::new(|frame| {
+                if rgb_hub::mac_output::send_batch(frame) {
+                    Ok(())
+                } else {
+                    Err(std::io::ErrorKind::Interrupted.into())
+                }
+            }),
+        ))
     }
     #[cfg(not(target_os = "macos"))]
-    plugins::open(plugins::OUTPUTS, "hub").ok()
+    plugins::scene_output().ok()
 }
 
-fn start_engine(s: Shared, open: impl Fn() -> Option<plugins::Output> + Send + 'static) {
+fn start_engine(
+    s: Shared,
+    open: impl Fn() -> Option<(bool, plugins::SceneOutput)> + Send + 'static,
+) {
     thread::spawn(move || {
         let mut out = None;
         let mut feed = None;
         let mut udp = None;
         let mut retry = Instant::now();
+        let mut upgrade = retry;
         let mut mode = 0;
         let mut script = String::new();
         let mut frozen = None;
         let mut model = String::new();
-        let mut keys = Vec::new();
+        let mut boards = Arc::new(Vec::new());
+        let mut offsets = Vec::new();
+        let mut points = Arc::new(Vec::new());
+        let mut routes = Vec::new();
         let mut clock = 0.;
         let mut last = Instant::now();
         let mut next = last;
         loop {
-            let (p, paused, tap) = {
+            let (p, paused, tap, next_boards, probe, v2) = {
                 let mut g = s.lock().unwrap();
                 #[cfg(target_os = "macos")]
                 if std::mem::take(&mut g.restart_audio) {
                     feed = None;
                 }
-                (g.p.clone(), g.paused, g.tap.take())
+                let probe = g
+                    .rig
+                    .probe
+                    .filter(|p| g.visible && p.2.elapsed() < Duration::from_secs(5))
+                    .map(|p| (p.0, p.1));
+                (
+                    g.p.clone(),
+                    g.paused,
+                    g.tap.take(),
+                    g.rig.boards.clone(),
+                    probe,
+                    g.rig.v2,
+                )
             };
             let now = Instant::now();
             if !paused {
@@ -449,6 +482,11 @@ fn start_engine(s: Shared, open: impl Fn() -> Option<plugins::Output> + Send + '
             }
             if out.is_none() {
                 out = open();
+            } else if v2 && matches!(out, Some((false, _))) && now >= upgrade {
+                upgrade = now + Duration::from_secs(1);
+                if let Some(new @ (true, _)) = open() {
+                    out = Some(new);
+                }
             }
             if !p.wled {
                 udp = None;
@@ -461,34 +499,43 @@ fn start_engine(s: Shared, open: impl Fn() -> Option<plugins::Output> + Send + '
                 input.tap(point);
             }
             let render_started = Instant::now();
-            if model != p.model {
+            if model != p.model || offsets != p.offsets || !Arc::ptr_eq(&boards, &next_boards) {
                 model.clone_from(&p.model);
-                keys = models::shape(&model, layout());
+                offsets.clone_from(&p.offsets);
+                boards = next_boards;
+                let mut next_points = models::centers(&models::shape(&model, layout()), &p);
+                routes = bindings::routes(&boards, &mut next_points);
+                points = Arc::new(next_points);
             }
-            let points = models::centers(&keys, &p);
-            let render_error = feed.as_ref().and_then(|f| f.update(&p, paused, points));
+            let render_error = feed
+                .as_ref()
+                .and_then(|f| f.update(&p, paused, points.clone()));
             let external = feed.as_ref().and_then(|input| input.read());
             if !paused || frozen.is_none() || p.mode == 2 {
                 frozen = external;
             }
-            let mut f = if let Some(frame) = live.or(frozen) {
+            let wled = live.is_some();
+            let mut f = if let Some(frame) = live.or_else(|| frozen.clone()) {
                 frame
             } else if p.mode == 2 {
-                [[0; 3]; 104]
+                vec![[0; 3]; points.len()]
             } else if p.mode == 1 {
-                [[(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8]; 104]
+                vec![[(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8]; points.len()]
             } else {
-                std::array::from_fn(|i| {
-                    let [x, y] = points[i];
-                    EFFECTS[p.effect].at(clock, i, x as f32 / 320., y as f32 / 200.)
-                })
+                points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[x, y])| {
+                        EFFECTS[p.effect].at(clock, i, x as f32 / 320., y as f32 / 200.)
+                    })
+                    .collect()
             };
             for c in f.as_flattened_mut() {
                 *c = (*c as i32 * p.level / 100) as u8;
             }
             let rendered = Instant::now();
-            if let Some(send) = &mut out {
-                if send(f[..87].try_into().unwrap()).is_err() {
+            if let Some((_, send)) = &mut out {
+                if send(bindings::batch(&f, if wled { &[] } else { &routes }, probe)).is_err() {
                     out = None;
                 }
             }
@@ -498,15 +545,16 @@ fn start_engine(s: Shared, open: impl Fn() -> Option<plugins::Output> + Send + '
                 g.render.record(rendered, Some(rendered - render_started));
                 g.script_render = feed
                     .as_ref()
-                    .filter(|_| p.mode == 2 && live.is_none())
+                    .filter(|_| p.mode == 2 && !wled)
                     .map(|f| f.render.clone());
                 g.connected = out.is_some();
+                g.native_channel = matches!(out, Some((true, _)));
                 if g.connected {
                     g.sent.record(sent, Some(sent - rendered));
                 }
                 g.receiving = frozen.is_some();
                 g.render_error = render_error;
-                g.wled_active = live.is_some();
+                g.wled_active = wled;
                 g.wled_bound = udp.is_some();
                 g.frame = f;
             }

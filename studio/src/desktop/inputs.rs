@@ -44,7 +44,10 @@ mod tests {
         for _ in 0..3000 {
             if let Some(frame) = feed.read() {
                 println!("first frame {script}: {:?}", start.elapsed());
-                assert_ne!(frame, [[16, 24, 40]; 104], "renderer fallback");
+                assert!(
+                    frame.iter().any(|c| *c != [16, 24, 40]),
+                    "renderer fallback"
+                );
                 return;
             }
             thread::sleep(Duration::from_millis(5));
@@ -61,7 +64,7 @@ pub(super) struct Feed {
 }
 #[derive(Default)]
 struct Control {
-    points: Option<models::Points>,
+    points: Option<Arc<models::Points>>,
     tap: Option<[u16; 2]>,
     values: Value,
     paused: bool,
@@ -71,7 +74,7 @@ impl Feed {
     pub fn tap(&self, point: [u16; 2]) {
         self.control.lock().unwrap().tap = Some(point)
     }
-    pub fn update(&self, p: &Profile, paused: bool, points: models::Points) -> Option<String> {
+    pub fn update(&self, p: &Profile, paused: bool, points: Arc<models::Points>) -> Option<String> {
         let mut c = self.control.lock().unwrap();
         c.paused = paused;
         c.points = Some(points);
@@ -82,7 +85,7 @@ impl Feed {
         c.error.clone()
     }
     pub fn read(&self) -> Option<models::Preview> {
-        *self.latest.lock().unwrap()
+        self.latest.lock().unwrap().clone()
     }
     pub fn open(mode: usize, script: &str) -> io::Result<Self> {
         Self::configured(mode, script, Value::Null)
@@ -119,7 +122,7 @@ impl Feed {
                                     c.tap.take(),
                                     c.paused,
                                     (values != c.values).then(|| c.values.clone()),
-                                    c.points,
+                                    c.points.clone(),
                                 )
                             };
                             if let Some(new) = changes {

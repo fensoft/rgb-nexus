@@ -23,7 +23,9 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
             .as_object()
             .is_some_and(|o| o.values().all(Value::is_object))
         || !p["positions"].is_object()
-        || !p["keys"].as_array().is_some_and(|a| a.len() == 104)
+        || !p["keys"]
+            .as_array()
+            .is_some_and(|a| a.len() == 104 || (a.len() == 105 && p["model"] == "full:iso-105"))
         || !["snap", "wled"].iter().all(|k| p[*k].is_boolean())
         || !["favorites", "extra_favs"].iter().all(|k| {
             p[*k]

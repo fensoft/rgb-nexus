@@ -17,6 +17,16 @@ const GROUPS:&[(&str,&str,&str)]=&[
 ];
 pub fn items() -> Vec<(String, String, String)> {
     let mut v = vec![];
+    for (id, title) in [
+        ("tkl:smk-x51", "TKL · SMK X51"),
+        ("tkl:wooting-80he", "TKL · Wooting 80HE"),
+        ("full:logitech-g513", "100% · Logitech G513"),
+        ("full:logitech-g810", "100% · Logitech G810"),
+        ("full:logitech-g910", "100% · Logitech G910"),
+        ("full:iso-105", "100% · ISO 105"),
+    ] {
+        v.push((id.into(), title.into(), title.to_lowercase()));
+    }
     for &(kind, size, names) in GROUPS {
         for (i, name) in names.split('|').enumerate() {
             let id = if i == 0 {
@@ -56,7 +66,10 @@ pub fn shape(id: &str, mut keys: Vec<Key>) -> Vec<Key> {
             key.w = span[1] - span[0] - 4;
         }
         keys[73].name.push_str(" ↑");
-        for (key, name) in keys[80..84].iter_mut().zip(["Alt ←", "Menu ↓", "Ctrl →", "Fn"]) {
+        for (key, name) in keys[80..84]
+            .iter_mut()
+            .zip(["Alt ←", "Menu ↓", "Ctrl →", "Fn"])
+        {
             key.name = name.into();
         }
     }
@@ -141,6 +154,19 @@ pub fn shape(id: &str, mut keys: Vec<Key>) -> Vec<Key> {
             });
         }
     }
+    if id == "full:iso-105" {
+        let shift = &mut keys[63];
+        shift.w -= 45;
+        let x = shift.x + shift.w + 4;
+        let y = shift.y;
+        keys.push(Key {
+            x,
+            y,
+            w: 41,
+            h: 36,
+            name: "<>".into(),
+        });
+    }
     let width = keys
         .iter()
         .filter(|k| k.w > 0)
@@ -154,6 +180,27 @@ pub fn shape(id: &str, mut keys: Vec<Key>) -> Vec<Key> {
     }
     keys
 }
+#[test]
+fn detected_models_are_selectable() {
+    let items = items();
+    for (vendor, driver, count) in [
+        (0x046d, "logi", 104),
+        (0x31e3, "wooting", 126),
+        (0x1532, "razer", 132),
+        (0x258a, "hid", 87),
+        (0x1038, "steel", 0),
+    ] {
+        let matches: std::collections::HashSet<_> = (0..=u16::MAX)
+            .filter_map(|pid| keyboards::detected_model(vendor, pid, driver, count))
+            .collect();
+        assert!(!matches.is_empty());
+        for id in matches {
+            assert!(items.iter().any(|r| r.0 == id), "{id}");
+        }
+    }
+    assert!(keyboards::detected_model(0x046d, 0xffff, "logi", 104).is_none());
+}
+
 #[test]
 fn templates_fit() {
     let mut ids = std::collections::HashSet::new();
@@ -175,8 +222,8 @@ fn templates_fit() {
     }
 }
 
-pub type Points = [[u16; 2]; 104];
-pub type Preview = [[u8; 3]; 104];
+pub type Points = Vec<[u16; 2]>;
+pub type Preview = Vec<[u8; 3]>;
 pub fn pixel(x: i32, y: i32) -> [u16; 2] {
     [
         (x.clamp(0, 839) * 320 / 840) as u16,
@@ -184,21 +231,21 @@ pub fn pixel(x: i32, y: i32) -> [u16; 2] {
     ]
 }
 pub fn centers(keys: &[Key], p: &Profile) -> Points {
-    std::array::from_fn(|i| {
-        if let Some(k) = keys.get(i).filter(|k| k.w > 0) {
-            let (dx, dy) = p.offsets[i];
-            pixel(k.x + dx + k.w / 2, k.y + dy + k.h / 2)
-        } else {
-            let cell = CELLS[i.min(86)];
-            [
-                (((cell % 22) * 2 + 1) * 320 / 44) as u16,
-                (((cell / 22) * 2 + 1) * 200 / 12) as u16,
-            ]
-        }
-    })
+    (0..keys.len())
+        .map(|i| {
+            if let Some(k) = keys.get(i).filter(|k| k.w > 0) {
+                let (dx, dy) = p.offsets.get(i).copied().unwrap_or_default();
+                pixel(k.x + dx + k.w / 2, k.y + dy + k.h / 2)
+            } else {
+                let cell = CELLS[i.min(86)];
+                [
+                    (((cell % 22) * 2 + 1) * 320 / 44) as u16,
+                    (((cell / 22) * 2 + 1) * 200 / 12) as u16,
+                ]
+            }
+        })
+        .collect()
 }
 pub fn expand(frame: Frame) -> Preview {
-    let mut out = [[0; 3]; 104];
-    out[..87].copy_from_slice(&frame);
-    out
+    frame.to_vec()
 }

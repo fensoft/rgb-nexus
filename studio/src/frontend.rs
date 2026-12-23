@@ -342,7 +342,9 @@ impl Session {
         for ch in text.chars() {
             let is = |key: K| ch == char::from(key);
             if is(K::Escape) {
-                if app.picker.is_some() {
+                if app.cal.editing {
+                    app.end_calibration();
+                } else if app.picker.is_some() {
                     app.picker = None;
                 } else if app.tab == 4 && app.market.editing {
                     app.market.editing = false;
@@ -530,7 +532,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..8 {
+    for tab in 0..10 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -550,11 +552,43 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     {"id":"hid","instance":3,"online":false,"fps":0,"ageMs":12000,"errors":1,"replaced":0,"reconnects":0}
                 ]}));
                 g.connected = true;
+                g.native_channel = true;
                 let now = Instant::now();
                 for _ in 0..120 {
                     g.render.record(now, Some(Duration::from_micros(450)));
                     g.sent.record(now, Some(Duration::from_micros(80)));
                 }
+            }
+            s.draw(&ui);
+        } else if tab >= 8 {
+            let mut s = session.borrow_mut();
+            if tab == 8 {
+                s.app.tab = 1;
+                let leds: Vec<_> = CELLS
+                    .iter()
+                    .chain(&scene::PAD)
+                    .chain(&[90])
+                    .enumerate()
+                    .map(|(i, &cell)| (i, cell))
+                    .collect();
+                s.app.shared.lock().unwrap().apply_status(json!({"active":"rust","outputActive":true,"effectsVersion":2,
+                    "keyboards":[{"device":1,"revision":7,"name":"ISO 105 · USB","stable":null,"model":"full:iso-105","leds":leds,"zones":0}]}));
+                s.app.sync_hardware();
+                assert_eq!(s.app.keys.len(), 105);
+                let mut g = s.app.shared.lock().unwrap();
+                g.frame = models::centers(&s.app.keys, &g.p)
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &[x, y])| EFFECTS[20].at(1., i, x as f32 / 320., y as f32 / 200.))
+                    .collect();
+                g.frame[17] = [0, 0, 255];
+                g.frame[98] = [255, 0, 0];
+            } else {
+                s.app.click(995, 630, false);
+                let k = &s.app.keys[98];
+                let (x, y) = (228 + k.x, 94 + k.y);
+                s.app.click(x, y, false);
+                assert_eq!(s.app.shared.lock().unwrap().rig.probe.unwrap().1, 98);
             }
             s.draw(&ui);
         } else {
@@ -605,7 +639,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
-    ui.invoke_respond(false);
+    session.borrow_mut().app.end_calibration();
     // Exercise live key routing and the searchable layout picker without writing a profile.
     ui.invoke_pointer(1, 40, 152, false);
     ui.invoke_pointer(1, 275, 399, false);
@@ -720,6 +754,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                         || g.game_frame.is_some()
                         || (s.app.tab == 0 && s.app.hover >= 0))
             };
+            s.app.sync_hardware();
             if let Some(clock) = clock.upgrade() {
                 let interval = preview_interval(visible, animated);
                 if clock.interval() != interval {

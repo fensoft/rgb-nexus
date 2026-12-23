@@ -1,5 +1,6 @@
 use super::*;
 mod backup;
+mod calibration;
 mod catalog;
 mod choices;
 mod controls;
@@ -30,6 +31,7 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    cal: calibration::Calibration,
     layout: Layout,
     fields: Vec<Value>,
     show_all: bool,
@@ -50,7 +52,7 @@ struct App {
     drag: i32,
     anchor: (i32, i32),
     selected: Vec<usize>,
-    before: [(i32, i32); 104],
+    before: Vec<(i32, i32)>,
     only_favs: bool,
     error: bool,
     hover: i32,
@@ -64,6 +66,7 @@ impl App {
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            cal: Default::default(),
             layout: Layout { w: W, h: H },
             fields: vec![],
             show_all: false,
@@ -88,7 +91,7 @@ impl App {
             drag: -1,
             anchor: (0, 0),
             selected: vec![],
-            before: [(0, 0); 104],
+            before: Vec::new(),
             only_favs: false,
             error: false,
             hover: -1,
@@ -127,7 +130,9 @@ impl App {
             let s = self.shared.lock().unwrap();
             (
                 s.p.clone(),
-                s.game_frame.map(models::expand).unwrap_or(s.frame),
+                s.game_frame
+                    .map(models::expand)
+                    .unwrap_or_else(|| s.frame.clone()),
                 s.active.clone(),
                 s.game.clone(),
                 s.usb,
@@ -222,7 +227,7 @@ impl App {
                 let kh = k.h * bw / 866;
                 let edit = self.tab == 1;
                 let selected = edit && self.selected.contains(&i);
-                let led = f[sample];
+                let led = f.get(sample).copied().unwrap_or_default();
                 let color = if selected {
                     MINT
                 } else if edit {
@@ -512,7 +517,7 @@ impl App {
                 _ => self.draw_fields(c, &p),
             }
         }
-        if self.tab == 1 {
+        if self.tab == 1 && !self.cal.editing {
             c.label(
                 805,
                 495,
@@ -548,6 +553,9 @@ impl App {
                 MINT,
                 "Les positions sont enregistrées automatiquement.",
             );
+        }
+        if self.tab == 1 {
+            self.hardware_panel(c);
         }
         if self.tab == 2 {
             #[cfg(target_os = "macos")]
@@ -887,6 +895,7 @@ impl App {
                 .enumerate()
             {
                 if (top..top + 44).contains(&y) {
+                    self.end_calibration();
                     self.picker = None;
                     self.tab = i;
                     if i == 0 {
@@ -898,6 +907,9 @@ impl App {
         }
         if self.picker.is_some() {
             self.picker_click(x, y);
+            return false;
+        }
+        if self.tab == 1 && self.hardware_click(x, y) {
             return false;
         }
         if self.tab == 1 && (383..420).contains(&y) && (218..553).contains(&x) {
@@ -1086,7 +1098,7 @@ impl App {
                                 self.selected.push(i);
                             }
                             self.drag = 2;
-                            self.before = p.offsets;
+                            self.before.clone_from(&p.offsets);
                             self.anchor = (x, y);
                         }
                     } else {
@@ -1113,7 +1125,7 @@ impl App {
                     }
                 }
                 if (564..600).contains(&y) && (218..398).contains(&x) {
-                    p.offsets = [(0, 0); 104];
+                    p.offsets.fill((0, 0));
                     self.selected.clear();
                 }
             }

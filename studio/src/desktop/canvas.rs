@@ -337,10 +337,13 @@ pub fn surface() -> Surface {
 }
 pub fn sample(images: &Surface, points: &models::Points) -> models::Preview {
     let all = images.borrow();
-    points.map(|[x, y]| {
-        let c = all[0].pixels()[320 * y as usize + x as usize];
-        [c.red(), c.green(), c.blue()]
-    })
+    points
+        .iter()
+        .map(|&[x, y]| {
+            let c = all[0].pixels()[320 * y as usize + x as usize];
+            [c.red(), c.green(), c.blue()]
+        })
+        .collect()
 }
 
 #[test]

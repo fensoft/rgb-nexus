@@ -137,6 +137,7 @@ impl App {
                 s.p.keyboard = id;
             }
             Kind::Model => {
+                s.p.auto_model=false;
                 if s.p.model != id {
                     self.keys = models::shape(&id, legends(&s.p.keyboard));
                     s.p.switch_model(id);
