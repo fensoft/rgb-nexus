@@ -1,0 +1,188 @@
+# RGB Nexus Studio
+
+Control RGB keyboards, accessories and room lights from one desktop app on **macOS and Windows**. Preview an effect on the virtual keyboard, adjust it, then send it to the devices you choose.
+
+[Quick start](#quick-start) · [Lighting](#lighting) · [Marketplace](#marketplace) · [Layout](#layout) · [Output](#output) · [Inputs and games](#inputs-and-games) · [Settings and backups](#settings-and-backups) · [Troubleshooting](#troubleshooting)
+
+![Lighting with Aurora selected and starred, a colorful keyboard preview, and brightness and speed controls](docs/screenshots/lighting.png)
+
+## Quick start
+
+Choose the **Studio** package for your system. If the original RGB Nexus is already running, quit it first. On Windows, closing its window leaves it running in the notification area.
+
+| Package | How to start |
+| --- | --- |
+| macOS universal (Apple silicon or Intel) | Open the Studio `.pkg`, then launch **RGB Nexus Studio** from Applications. The local build is not notarized. |
+| Windows x64, per-user | Run the Studio installer and open **RGB Nexus Studio** from Start. No system service is installed. |
+| Windows x64, portable | Extract the **entire ZIP**. Run `RGB Nexus Studio.exe` with the bridge and assets beside it. |
+| Windows x64, game integration | Use the **game setup** installer as an administrator to install the game broker and login tasks. If the original broker is already installed, use per-user Studio with that broker instead. |
+
+1. Connect your device. In **Output**, select **Keyboards**, **Accessories** or **LAN / Serial**. Click **Show all** if the device is missing.
+2. Click **Enable** if available. If the button says **Disable**, that output is already enabled. For a network or serial device, open its gear first and enter the connection details.
+3. Open **Lighting**, choose an effect and adjust **Brightness**. The keyboard preview works without hardware. **No active output** means Studio is not currently driving a device.
+
+**Need English?** If the interface opens in French, choose **Réglages → Changer**, type `en`, then select **English**. This changes the interface, not the keyboard layout.
+
+## Lighting
+
+Click an effect card to apply it. The selected card has a green outline. Hover over a built-in **Rust** effect to preview it in its thumbnail without changing the active effect.
+
+| To… | Use… |
+| --- | --- |
+| Adjust an animation | **Brightness** changes the light level. **Speed** adjusts built-in animations from 0.1× to 3×. Installed effects can have their own controls. |
+| Keep a favorite | Click the star on its card. The **★** above the cards toggles the favorites filter. Click it again to see other effects. |
+| Find an effect | Filter by type or source. Use **‹** / **›**, the mouse wheel or the left and right arrow keys to change pages. |
+| Freeze the desktop animation | Click **Pause** or press **Space** outside a text field. Use **Resume** or **Space** to continue. |
+| Set one color | Choose **Solid**, click the **Solid color** card, then choose a swatch on the right. |
+
+<details>
+<summary>See the solid color palette</summary>
+
+![Solid color selected with a green swatch and its hexadecimal value displayed](docs/screenshots/solid.png)
+
+</details>
+
+## Marketplace
+
+Search by effect name or repository. The top row filters by **All**, **Audio**, **No audio** or **Installed**. The second row filters by source. Use **Source** to inspect an effect's origin or **Install** to add just one.
+
+### Download all matching effects
+
+1. Open **Marketplace**. For the example below, type `rain` and select **WLED**.
+2. Check **Download all (N)** at the bottom. **N counts compatible, uninstalled matches across every page**, not just the visible rows. Here, seven rows are visible, but all 12 matches on both pages are eligible.
+3. Click **Download all (12)** once. You can change pages or filters while it runs. The batch keeps the selection you started with.
+
+![Marketplace showing the search rain, the WLED source, page 1 of 2 and Download all (12)](docs/screenshots/marketplace.png)
+
+Studio checks and tests each effect before installation. **Cancel** stops the batch after the current effect finishes. Completed installs stay in your library. If one fails, the rest continue. Use **Retry** on the failed row.
+
+<details>
+<summary>See a batch in progress and the finished result</summary>
+
+The footer shows **Downloading 3 / 12**. The first three rows now offer **Uninstall**, and the fourth is being tested.
+
+![Three effects installed, Rainbow testing, and Cancel available in the footer](docs/screenshots/downloading.png)
+
+**Finished 12 / 12 · 0 failed** means all 12 succeeded. **Download all (0)** is disabled because nothing eligible remains under these filters.
+
+![Finished batch with zero failures and no remaining downloads](docs/screenshots/downloaded.png)
+
+</details>
+
+### Play an installed effect
+
+Return to **Lighting** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
+
+![Rainbow selected in the WLED library, with its script controls on the right](docs/screenshots/rainbow.png)
+
+To remove an effect, open **Marketplace → Installed** and click **Uninstall**. Removing the active script switches back to a built-in effect.
+
+> **WLED has three different uses.** In Marketplace it is an effect collection. In [Output](#send-lighting-to-a-wled-controller) it is a device you send colors to. In [Inputs / Games](#receive-wled-data) it lets another program send colors to Studio. You do not need a WLED device to use the effects.
+
+## Layout
+
+**Layout** controls where each key samples color from the effect. It does not remap what you type or select which physical device receives the lighting.
+
+1. Click the model name below the keyboard on the left. Search for a model or choose a size such as **TKL**. Use the selector on the right to change key labels, such as **QWERTY · US**.
+2. Drag a key to move its lighting point. To move several together, select the first and **Ctrl-click** the others (**Command-click** also works on Mac). Drag a selected key to move the group.
+3. Toggle **5 px grid** for snapping. **Align row** or **Align column** uses the first selected key as the reference. Click empty space on the keyboard to clear the selection.
+
+![Layout showing W, A, S and D selected as a group, with snapping and alignment controls](docs/screenshots/layout.png)
+
+Positions save automatically for each model. **Reset** clears the current model's offsets, including keys outside the selection. Switching models preserves the other layouts.
+
+<details>
+<summary>Find a keyboard preset by name</summary>
+
+![Searching for Keychron in the model picker, with results grouped by keyboard size](docs/screenshots/models.png)
+
+A matching preset describes the shape of the keyboard. It does not guarantee hardware compatibility.
+
+</details>
+
+## Output
+
+Each output takes the active lighting pattern and sends it to a device. Choose a group at the bottom, then use **Show all** to reveal disabled or disconnected devices. **Active only** returns to the shorter list.
+
+![Output showing keyboard families, configuration gears and the three device groups](docs/screenshots/outputs.png)
+
+A gray USB switch means Studio hasn't detected a compatible device. **× N** counts open devices. **TX** means Studio sent data, not that the lights confirmed it. **Setup**, **Net error** or **Port error** means you should check the row's message and open its gear.
+
+### Adjust brightness and mapping
+
+Click the **gear** beside the output. Use **Brightness (%)** to dim just that output and **Frame rate (FPS)** to limit how often Studio sends frames. Click **Save** to apply changes or **Cancel** to discard them.
+
+![LampArray output settings with a sample preview, mapping controls and canvas region](docs/screenshots/mapping.png)
+
+- **canvas** preserves the spatial pattern. **average** gives the lights a single blended color.
+- **Rotation** and **Mirror** correct the direction of a strip or display.
+- **Canvas region** selects the area sampled by an output. To use only the right half, set **Left** to 50%, **Top** to 0%, **Width** to 50% and **Height** to 100%.
+
+### Send lighting to a WLED controller
+
+Open **Output → LAN / Serial** and click the gear beside **WLED**. Enter the controller's IPv4 address under **Host / IP**. Do not enter the local input address `127.0.0.1` for a separate controller.
+
+![WLED device settings with Host / IP, Protocol, LED count, Columns and Serpentine](docs/screenshots/wled.png)
+
+For a straight 60-LED strip, choose **ddp**, set **LED count** and **Columns** to **60**, and leave **Serpentine** set to **false**. For a matrix, set **Columns** to the width of one row and enable **Serpentine** if alternate rows run in opposite directions. Save, enable the output and check the lights.
+
+DDP supports up to 4,096 LEDs here. DRGB supports up to 490. See the [device and protocol reference](docs/OUTPUTS.md#accessories-and-room-lighting) for Art-Net, sACN, Adalight, Hue, MQTT and other destinations.
+
+## Inputs and games
+
+**Inputs / Games** shows which external sources can take over the desktop effect. On Windows the priority is **active game → WLED UDP → selected desktop effect**. On macOS, WLED UDP takes priority over the desktop effect.
+
+### Windows games
+
+Start a supported game with lighting integration enabled. Check its row for the active game name or **Live**. **Waiting** means Studio has no active signal from that integration. Exit the game to return control to the next source.
+
+![Windows Inputs / Games screen showing the game integrations and WLED UDP control](docs/screenshots/inputs-windows.png)
+
+### Receive WLED data
+
+Click **+ WLED UDP**. Configure the sending application **on the same computer** to send DRGB data for **87 LEDs** to `127.0.0.1:21324`. Look for **Live**. When the signal expires, your desktop effect resumes. Click the WLED button again to turn off the listener.
+
+### Audio effects on macOS and Windows
+
+Choose **Lighting → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS**, open **Inputs / Games → Audio input…** and select a microphone or a virtual device carrying the audio you want to use. Allow microphone access if prompted. Choose **Off** to stop using that input.
+
+![macOS Inputs / Games with the Audio input button and Windows-only game integrations](docs/screenshots/inputs-macos.png)
+
+The Windows game integrations and Acer Nitro, ASUS ROG and MSI laptop lighting controls are unavailable on macOS. Studio does not control a MacBook's built-in keyboard backlight.
+
+## Settings and backups
+
+Open **Settings → Change** to search for a language by name or code. The picker indicates whether the interface is fully or partially translated.
+
+![Settings with English selected, profile Import and Export, and Quit RGB Nexus](docs/screenshots/settings.png)
+
+<details>
+<summary>See how to choose English</summary>
+
+![Language picker showing English and regional variants after searching for english](docs/screenshots/languages.png)
+
+</details>
+
+- **Export** saves a JSON backup of effects, favorites, layouts, effect parameters and output choices. Save it separately from the active settings files.
+- **Import** opens a backup and asks before replacing your profile. Studio accepts Windows and original macOS version 1 backups. Mac speeds above 3× are capped at 3×.
+- **Moving computers?** Install your Marketplace effects on the destination first. The backup does not include plugin files, audio input selection or device connection details. If the selected effect is missing, Studio falls back to a built-in effect.
+
+Closing the window keeps lighting running. Use the **macOS menu bar** or **Windows notification area** to reopen Studio, pause, advance to the next effect or quit. To exit from the window, choose **Settings → Quit RGB Nexus**.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The preview works but my device is dark. | Open **Output → Show all**, check the device group and enable the output. Check both brightness settings and close other RGB controllers. On Mac, grant Input Monitoring if requested and reopen Studio. |
+| My keyboard is listed in Layout but not detected. | Layout presets only control the preview. Check the [supported hardware and firmware](docs/OUTPUTS.md#keyboard-compatibility). |
+| An effect is installed but I can't find it. | Return to **Lighting**, turn off the favorites filter, choose **All** and clear any active source filter. |
+| Changing the effect has no visible impact. | Check **Pause** and look for a game or live WLED stream in **Inputs / Games**. |
+| WLED shows **Port unavailable**. | Stop the other program listening on UDP port 21324, then toggle WLED off and on. |
+| Audio effects do not respond. | Play audio through the Windows default output, or confirm that the selected Mac input is receiving a signal. |
+| I closed Studio but the lights are still on. | Quit from the tray or menu bar. Some devices retain the last frame even after Studio exits. |
+
+Keep `outputs.json` private: it may contain plaintext connection tokens or passwords. It lives in `%LOCALAPPDATA%\RgbHub` on Windows and `~/Library/Application Support/RgbHub` on macOS.
+
+---
+
+**For developers:** [Build and verify Studio](docs/STUDIO.md#build-and-verify) · [Output protocols and credits](docs/OUTPUTS.md#protocol-references-and-credits)
