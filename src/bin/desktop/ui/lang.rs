@@ -9,6 +9,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Tout télécharger","Download all"),("Téléchargement","Downloading"),("Annulation…","Cancelling…"),("Annulé","Cancelled"),("Terminé","Finished"),("échecs","failed"),
  ("Pixelblaze · API non prise en charge","Pixelblaze · Unsupported runtime"),("Adaptation non disponible","No local adaptation"),("Non compatible","Unsupported"),("Capture d’écran SignalRGB requise","Requires SignalRGB screen capture"),("Module externe manquant : /src/main.ts","Missing external module: /src/main.ts"),("API SignalRGB Vision requise","Requires SignalRGB Vision API"),("Télémétrie iRacing requise","Requires iRacing telemetry"),
  ("Entrées / Jeux","Inputs / Games"),("Port indisponible","Port unavailable"),("■ Fixe","■ Solid"),("♫ Lightscript audio","♫ Audio Lightscript"),("◈ Lightscript visuel","◈ Visual Lightscript"),
  ("En attente de l’ESP","Waiting for ESP"),("Échec de l’installation ou du rendu","Install or render failed"),("Dégradé non pris en charge","Unsupported gradient"),("Téléchargement impossible","Download failed"),("Délai de rendu dépassé","Render timed out"),("Révision modifiée sur GitHub","Source revision changed"),("Moteur d’installation indisponible","Installer unavailable"),

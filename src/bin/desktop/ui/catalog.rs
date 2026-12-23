@@ -1,5 +1,8 @@
 use super::super::market::{Market, PAGE};
 use super::*;
+const DOWNLOAD_X: i32 = 640;
+const DOWNLOAD_WIDTH: i32 = 210;
+
 impl Market {
     pub(super) unsafe fn draw(&self, c: &Canvas, profile: &Profile) {
         let hits = self.matches();
@@ -101,7 +104,14 @@ impl Market {
             } else if r.local.is_some() {
                 c.button(916, y + 10, 145, "Désinstaller", true);
             } else {
-                let busy = self.pending.as_ref().is_some_and(|(key, _)| key == &r.key);
+                let busy = self
+                    .pending
+                    .as_ref()
+                    .is_some_and(|job| job.current == r.key);
+                if self.pending.is_some() && !busy {
+                    c.text(916, y + 10, 145, 36, 14, DIM, "Installer", true);
+                    continue;
+                }
                 c.button(
                     916,
                     y + 10,
@@ -117,7 +127,39 @@ impl Market {
                 );
             }
         }
-        let status = if self.pending.is_some() {
+        let available = hits.iter().filter(|r| r.downloadable()).count();
+        let running = self.pending.is_some();
+        let bulk = running && self.batch.is_some();
+        let cancelling = bulk && self.batch.as_ref().is_some_and(|b| b.cancelled);
+        let label = if cancelling {
+            tr("Annulation…").to_string()
+        } else if bulk {
+            tr("Annuler").to_string()
+        } else {
+            format!("{} ({available})", tr("Tout télécharger"))
+        };
+        if cancelling || (!bulk && (running || available == 0)) {
+            c.rect(DOWNLOAD_X, 614, DOWNLOAD_WIDTH, 36, 13, PANEL);
+            c.text(DOWNLOAD_X, 614, DOWNLOAD_WIDTH, 36, 15, DIM, &label, true);
+        } else {
+            c.button(DOWNLOAD_X, 614, DOWNLOAD_WIDTH, &label, !bulk);
+        }
+        let status = if let Some(batch) = &self.batch {
+            let state = if running {
+                tr("Téléchargement")
+            } else if batch.cancelled {
+                tr("Annulé")
+            } else {
+                tr("Terminé")
+            };
+            format!(
+                "{state}  {} / {}   ·   {} {}",
+                batch.done,
+                batch.total,
+                batch.failed,
+                tr("échecs")
+            )
+        } else if running {
             tr("Vérification et test hors ligne en cours…").to_string()
         } else {
             format!(
@@ -129,7 +171,7 @@ impl Market {
                 tr("installés")
             )
         };
-        c.label(216, 617, 615, 14, DIM, &status);
+        c.label(216, 617, DOWNLOAD_X - 230, 14, DIM, &status);
         c.button(870, 614, 46, "‹", false);
         c.button(1030, 614, 46, "›", false);
         c.text(
@@ -144,6 +186,18 @@ impl Market {
         );
     }
     pub(super) fn click(&mut self, x: i32, y: i32) -> Option<String> {
+        if (614..650).contains(&y) && (DOWNLOAD_X..DOWNLOAD_X + DOWNLOAD_WIDTH).contains(&x) {
+            self.editing = false;
+            if self.pending.is_some() {
+                self.cancel_downloads();
+            } else {
+                self.download_all();
+            }
+            return None;
+        }
+        if self.pending.is_none() {
+            self.batch = None;
+        }
         self.editing = (215..555).contains(&x) && (79..120).contains(&y);
         if self.editing && x >= 516 {
             self.query.clear();
@@ -180,6 +234,9 @@ impl Market {
             }
             if (778..902).contains(&x) && self.display(row).url.starts_with("https://") {
                 let url = self.display(row).url.clone();
+                #[cfg(nexus_slint)]
+                crate::platform::open_url(&url);
+                #[cfg(not(nexus_slint))]
                 thread::spawn(move || unsafe {
                     ShellExecuteW(
                         null_mut(),

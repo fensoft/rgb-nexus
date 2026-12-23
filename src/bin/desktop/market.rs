@@ -2,10 +2,14 @@ use super::Value;
 use std::{
     fs,
     path::PathBuf,
-    thread::{self, JoinHandle},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
+    thread,
 };
 pub(super) fn cache() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("RgbHub/market")
+    rgb_hub::keyboards::settings_path().with_file_name("market")
 }
 pub const SOURCES: [&str; 7] = [
     "Tous",
@@ -40,10 +44,33 @@ pub struct Market {
     pub query: String,
     pub editing: bool,
     pub source: usize,
-    pub pending: Option<(String, JoinHandle<Result<(), String>>)>,
+    pub pending: Option<Downloads>,
+    pub batch: Option<Progress>,
+}
+
+#[derive(Default)]
+pub struct Progress {
+    pub total: usize,
+    pub done: usize,
+    pub failed: usize,
+    pub cancelled: bool,
+}
+
+pub struct Downloads {
+    pub current: String,
+    stop: Arc<AtomicBool>,
+    events: mpsc::Receiver<DownloadEvent>,
+}
+
+enum DownloadEvent {
+    Started(String),
+    Finished(Result<(), String>),
 }
 pub const PAGE: usize = 7;
 impl Listing {
+    pub fn downloadable(&self) -> bool {
+        self.local.is_none() && self.missing_api().is_none()
+    }
     pub fn variants(&self) -> impl Iterator<Item = &Self> {
         std::iter::once(self).chain(self.aliases.iter())
     }
@@ -199,54 +226,127 @@ impl Market {
         Some(name)
     }
     pub fn install(&mut self, key: String) {
-        if let Some(r) = self
-            .rows
-            .iter_mut()
-            .find(|r| r.key == key && r.bundled.is_some())
-        {
-            if fs::remove_file(cache().join(format!("{key}.disabled"))).is_ok() {
-                r.reason.clear();
-                r.refresh()
-            } else {
-                r.reason = "Installation impossible".into()
-            }
-            return;
-        }
         if self.pending.is_some() {
             return;
         }
-        let id = key.clone();
-        self.pending = Some((key, thread::spawn(move || super::store::install(&id))));
+        if let Some(row) = self.rows.iter().find(|r| r.key == key && r.downloadable()) {
+            self.batch = None;
+            self.start_downloads(vec![(key, row.bundled.is_some())]);
+        }
     }
+
+    pub fn download_all(&mut self) {
+        if self.pending.is_some() {
+            return;
+        }
+        // Snapshot the filtered, already de-duplicated catalogue, not the page.
+        let jobs: Vec<_> = self
+            .matches()
+            .into_iter()
+            .filter(|r| r.downloadable())
+            .map(|r| (r.key.clone(), r.bundled.is_some()))
+            .collect();
+        if jobs.is_empty() {
+            return;
+        }
+        self.batch = Some(Progress {
+            total: jobs.len(),
+            ..Progress::default()
+        });
+        self.start_downloads(jobs);
+    }
+
+    pub fn cancel_downloads(&mut self) {
+        if let (Some(batch), Some(worker)) = (&mut self.batch, &self.pending) {
+            batch.cancelled = true;
+            worker.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    // One worker limits peak memory to one script renderer and keeps making
+    // progress even while the native window's paint timers are suspended.
+    fn start_downloads(&mut self, jobs: Vec<(String, bool)>) {
+        let (send, events) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        self.pending = Some(Downloads {
+            current: jobs[0].0.clone(),
+            stop: stop.clone(),
+            events,
+        });
+        thread::spawn(move || {
+            for (key, bundled) in jobs {
+                if stop.load(Ordering::Relaxed)
+                    || send.send(DownloadEvent::Started(key.clone())).is_err()
+                {
+                    break;
+                }
+                // Finish any in-flight verified write before cancelling.
+                let result = std::panic::catch_unwind(|| {
+                    if bundled {
+                        fs::remove_file(cache().join(format!("{key}.disabled")))
+                            .map_err(|e| e.to_string())
+                    } else {
+                        super::store::install(&key)
+                    }
+                })
+                .unwrap_or_else(|_| Err("Installation failed".into()));
+                if send.send(DownloadEvent::Finished(result)).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
     pub fn poll(&mut self) -> Option<String> {
-        if !self.pending.as_ref()?.1.is_finished() {
-            return None;
+        let worker = self.pending.as_mut()?;
+        let mut installed = None;
+        loop {
+            match worker.events.try_recv() {
+                Ok(DownloadEvent::Started(key)) => worker.current = key,
+                Ok(DownloadEvent::Finished(result)) => {
+                    let row = self
+                        .rows
+                        .iter_mut()
+                        .find(|r| r.key == worker.current)
+                        .expect("catalogue rows are stable during downloads");
+                    if let Err(e) = result {
+                        row.reason = e;
+                    } else {
+                        row.reason.clear();
+                        row.refresh();
+                        if row.local.is_none() && row.reason.is_empty() {
+                            row.reason = "Téléchargement impossible".into();
+                        }
+                    }
+                    if let Some(batch) = &mut self.batch {
+                        batch.done += 1;
+                        batch.failed += usize::from(row.local.is_none());
+                    }
+                    if row.local.is_some() {
+                        installed = row.local.clone();
+                    }
+                }
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.pending = None;
+                    break;
+                }
+            }
         }
-        let (key, worker) = self.pending.take()?;
-        let result = worker
-            .join()
-            .unwrap_or_else(|_| Err("Installation failed".into()));
-        let row = self.rows.iter_mut().find(|r| r.key == key)?;
-        if let Err(e) = result {
-            row.reason = e;
-            return None;
-        }
-        row.refresh();
-        if row.local.is_none() && row.reason.is_empty() {
-            row.reason = "Téléchargement impossible".into();
-        }
-        row.local.clone()
+        installed
     }
     #[cfg(test)]
     pub fn new() -> Self {
         Self::for_profile(&super::Profile::parse("{}"))
     }
     pub fn for_profile(profile: &super::Profile) -> Self {
-        let data: Value = serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json"))
-            .expect("catalogue JSON");
+        let data: Value =
+            serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json"))
+                .expect("catalogue JSON");
         let pixels: Vec<Value> =
             serde_json::from_str(include_str!("../../../assets/catalogs/pixelblaze.json")).unwrap();
-        let packs: Vec<Value> = serde_json::from_str(include_str!("../../../assets/catalogs/packs.json")).unwrap();
+        let packs: Vec<Value> =
+            serde_json::from_str(include_str!("../../../assets/catalogs/packs.json")).unwrap();
         let mut seen = std::collections::HashSet::new();
         let mut rows: Vec<Listing> = Vec::new();
         let mut groups = std::collections::HashMap::<(&str, bool), usize>::new();
@@ -299,6 +399,7 @@ impl Market {
             editing: false,
             source: 0,
             pending: None,
+            batch: None,
         }
     }
     pub fn display<'a>(&self, row: &'a Listing) -> &'a Listing {
@@ -335,6 +436,9 @@ impl Market {
         self.page = (self.page as i32 + step).rem_euclid(pages as i32) as usize;
     }
     pub fn input(&mut self, key: u32) {
+        if self.pending.is_none() {
+            self.batch = None;
+        }
         match key {
             8 => {
                 self.query.pop();
