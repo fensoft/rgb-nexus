@@ -1,5 +1,70 @@
 use super::*;
 
+#[cfg(windows)]
+#[test]
+#[ignore = "run via tools/benchmark-diagnostics.ps1"]
+fn benchmark_studio() {
+    use std::fs::OpenOptions;
+    let scenario = std::env::var("RGB_BENCH").unwrap();
+    let seconds: u64 = std::env::var("RGB_SECONDS").unwrap().parse().unwrap();
+    let pid: u32 = std::env::var("RGB_BENCH_PID").unwrap().parse().unwrap();
+    let mut p = Profile::default();
+    if scenario == "solid" {
+        p.mode = 1;
+    }
+    if scenario == "audio" {
+        p.mode = 2;
+        p.script = "AudioSpectrum.html".into();
+    }
+    let shared = initial(p);
+    start_engine(shared.clone(), move || {
+        let mut pipe = OpenOptions::new()
+            .write(true)
+            .open(format!(r"\\.\pipe\RgbBench-{pid}"))
+            .ok()?;
+        Some(Box::new(move |f| pipe.write_all(grid(f).as_flattened())))
+    });
+    cache_ui_fonts();
+    let (adapter, ui) = headless_window().unwrap();
+    let mut buffer = vec![Rgb8Pixel::default(); (W * H) as usize];
+    let mut session = Session::new(&ui, App::with_state(shared.clone()));
+    ui.show().unwrap();
+    let start = Instant::now();
+    let mut fps = Vec::new();
+    while start.elapsed().as_secs() < seconds + 5 {
+        let tick = Instant::now();
+        if scenario != "hidden" {
+            session.draw(&ui);
+            adapter.draw_if_needed(|renderer| {
+                renderer.render(&mut buffer, W as usize);
+            });
+        }
+        if start.elapsed().as_secs() >= (fps.len() as u64 + 5) {
+            let s = shared.lock().unwrap();
+            assert!(s.connected && s.render_error.is_none());
+            let now = Instant::now();
+            fps.push((
+                s.script_render
+                    .as_ref()
+                    .map_or_else(|| s.render.fps(now), |m| m.lock().unwrap().fps(now)),
+                s.sent.fps(now),
+            ));
+        }
+        let ms = match scenario.as_str() {
+            "solid" => 500,
+            "hidden" => 125,
+            _ => 33,
+        };
+        thread::sleep(Duration::from_millis(ms).saturating_sub(tick.elapsed()));
+    }
+    assert!(!fps.is_empty());
+    println!(
+        "FPS {:.2} {:.2}",
+        fps.iter().map(|f| f.0).sum::<f64>() / fps.len() as f64,
+        fps.iter().map(|f| f.1).sum::<f64>() / fps.len() as f64
+    );
+}
+
 #[test]
 fn diagnostics_navigation_never_toggles_a_device() {
     let mut app = App::with_state(initial(Profile::default()));

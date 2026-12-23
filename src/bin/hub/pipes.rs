@@ -12,6 +12,48 @@ use win::Win32::{
     System::{Pipes::*, RemoteDesktop::WTSGetActiveConsoleSessionId},
 };
 include!("keys.rs");
+
+// Separate process for the opt-in benchmark; never open HID or production pipes.
+#[test]
+#[ignore = "run via tools/benchmark-diagnostics.ps1"]
+fn benchmark_bridge() {
+    let name = format!("RgbBench-{}", std::process::id());
+    let absent = std::env::var("RGB_BENCH").unwrap() == "absent";
+    let seconds: u64 = std::env::var("RGB_SECONDS").unwrap().parse().unwrap();
+    thread::spawn(move || {
+        let _ = listen("rust", &name);
+    });
+    let key = ("sim", 1);
+    if !absent {
+        state().diagnostics.open(key);
+    }
+    let start = Instant::now();
+    let mut last = None;
+    let mut writes = 0u64;
+    let mut poll = start;
+    while start.elapsed().as_secs() < seconds + 8 {
+        if !absent {
+            let sample = state().read_frame(key);
+            if let Some((frame, stamp)) = sample {
+                if last != Some(frame) {
+                    last = Some(frame);
+                    state().written(key, stamp, Instant::now());
+                    if start.elapsed().as_secs() >= 4 && start.elapsed().as_secs() < seconds + 4 {
+                        writes += 1;
+                    }
+                }
+            }
+        }
+        if poll.elapsed().as_millis() >= 600 {
+            std::hint::black_box(state().status().to_string());
+            poll = Instant::now();
+        }
+        wait(if absent { 100 } else { 16 });
+    }
+    let status = state().status();
+    assert_eq!(status["active"], "rust");
+    println!("WRITES {writes}");
+}
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }

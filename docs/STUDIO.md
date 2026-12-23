@@ -20,6 +20,19 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
 - Closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
 
+### Live diagnostics
+
+Open **Outputs → Diagnostics**. Select Diagnostics again to return to the device controls. Use the arrows to page through more than six interfaces.
+
+![Diagnostics with simulated HID, UDP and disconnected outputs](screenshots/diagnostics.png)
+
+- **Render** measures the Studio frame loop, or the actual script renderer when a script supplies the image. **Send** measures successful submissions to the Windows pipe or the in-process Mac output. The bridge card distinguishes status reachability, the submission channel and the winning source. A game can win while Studio keeps submitting frames.
+- Each row is an output worker, not a keyboard model. Its session number distinguishes interfaces of the same family. **Channel open** on UDP/serial means the local transport is open, not that the remote light has confirmed receipt. A solid color can show zero write FPS and an old last write on a healthy device.
+- FPS uses a trailing two-second window. p50 and p95 are the median and 95th percentile of up to 128 recent samples. Output delay starts when a changed frame wins at the bridge and ends when the driver write returns, not when the LED lights up. Repeated keepalives count as writes but do not add latency samples. A dash means no sample.
+- **Replaced** counts changes superseded before that worker could read them, not identical frames or lower-priority sources. Errors count failed worker sessions including open failures. Reconnects count successful reopens, including settings changes, on the same interface path or network output. Up to 64 rows are retained; old offline rows are evicted first. Restarting the bridge clears history.
+
+An older Windows bridge still accepts lighting frames but cannot report per-device timing. Restart both components from the same package to enable it. See [measurements and reproduction](DIAGNOSTICS.md).
+
 ## Build and verify
 
 Run from the repository root with Rust installed:
