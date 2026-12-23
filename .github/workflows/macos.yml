@@ -2,6 +2,10 @@ name: macOS installer
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source:
+        type: string
+        default: ''
   push:
     branches: ['**']
   pull_request:
@@ -11,7 +15,8 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    # Both slices are built explicitly. Avoid the capacity-constrained ARM queue.
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +27,8 @@ jobs:
             args: --studio
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - run: bash installer/mac/build.sh ${{ matrix.args }}
       - name: Check packaged checksum

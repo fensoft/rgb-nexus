@@ -3,6 +3,10 @@ name: Windows installer
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source:
+        type: string
+        default: ''
   push:
     branches: ['**']
   pull_request:
@@ -27,6 +31,8 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}\target
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source }}
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
