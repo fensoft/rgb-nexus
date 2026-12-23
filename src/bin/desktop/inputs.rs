@@ -162,28 +162,34 @@ impl Feed {
                     }
                 })?;
         } else {
-            let socket = std::net::UdpSocket::bind("127.0.0.1:21324")?;
-            socket.set_read_timeout(Some(Duration::from_millis(5)))?;
-            thread::spawn(move || {
-                let mut buf = [0; 512];
-                let mut expires = Instant::now();
-                while weak.strong_count() > 0 {
-                    let result = socket.recv(&mut buf);
-                    let Some(slot) = weak.upgrade() else { break };
-                    if let Ok(n) = result {
-                        if let Some(frame) = decode(&buf[..n]) {
-                            expires = Instant::now() + Duration::from_secs(buf[1] as u64);
-                            *slot.lock().unwrap() = Some(models::expand(frame));
-                        } else if n >= 2 && buf[..2] == [2, 0] {
-                            expires = Instant::now();
-                        }
-                    }
-                    if Instant::now() >= expires {
-                        *slot.lock().unwrap() = None;
+            return Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?);
+        }
+        Ok(Self { latest, control })
+    }
+    pub(super) fn listen(socket: std::net::UdpSocket) -> io::Result<Self> {
+        let latest = Arc::new(Mutex::new(None));
+        let weak = Arc::downgrade(&latest);
+        let control = Arc::new(Mutex::new(Control::default()));
+        socket.set_read_timeout(Some(Duration::from_millis(5)))?;
+        thread::spawn(move || {
+            let mut buf = [0; 512];
+            let mut expires = Instant::now();
+            while weak.strong_count() > 0 {
+                let result = socket.recv(&mut buf);
+                let Some(slot) = weak.upgrade() else { break };
+                if let Ok(n) = result {
+                    if let Some(frame) = decode(&buf[..n]) {
+                        expires = Instant::now() + Duration::from_secs(buf[1] as u64);
+                        *slot.lock().unwrap() = Some(models::expand(frame));
+                    } else if n >= 2 && buf[..2] == [2, 0] {
+                        expires = Instant::now();
                     }
                 }
-            });
-        }
+                if Instant::now() >= expires {
+                    *slot.lock().unwrap() = None;
+                }
+            }
+        });
         Ok(Self { latest, control })
     }
 }

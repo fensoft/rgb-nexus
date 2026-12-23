@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 use std::{
     fs,
     io::{Read, Write},
-    net::TcpStream,
     path::PathBuf,
     sync::{Arc, Mutex},
     thread,
@@ -56,10 +55,10 @@ mod profile_tests {
 }
 mod market;
 mod models;
-mod ui;
+pub(crate) mod ui;
 use rgb_hub::plugins;
 pub use ui::run;
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Profile {
     pub effect: usize,
     pub level: i32,
@@ -177,8 +176,7 @@ impl Profile {
         }
     }
     fn path() -> PathBuf {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-            .join("RgbHub/studio.json")
+        keyboards::settings_path().with_file_name("studio.json")
     }
     fn save(&self) -> std::io::Result<()> {
         let path = Self::path();
@@ -269,9 +267,17 @@ struct State {
     delivered: u64,
     wled_active: bool,
     wled_bound: bool,
+    #[cfg(target_os = "macos")]
+    restart_audio: bool,
 }
 type Shared = Arc<Mutex<State>>;
+#[cfg(target_os = "macos")]
 fn status() -> Option<Value> {
+    Some(rgb_hub::mac_output::status())
+}
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn status() -> Option<Value> {
+    use std::net::TcpStream;
     let timeout = Duration::from_millis(350);
     let mut stream = TcpStream::connect_timeout(&"127.0.0.1:54235".parse().ok()?, timeout).ok()?;
     stream.set_read_timeout(Some(timeout)).ok()?;
@@ -282,9 +288,8 @@ fn status() -> Option<Value> {
     stream.take(65536).read_to_string(&mut s).ok()?;
     serde_json::from_str(s.split_once("\r\n\r\n")?.1).ok()
 }
-fn start() -> Shared {
-    let p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
-    let shared = Arc::new(Mutex::new(State {
+fn initial(p: Profile) -> Shared {
+    Arc::new(Mutex::new(State {
         p,
         frame: [[0; 3]; 104],
         active: String::new(),
@@ -305,7 +310,26 @@ fn start() -> Shared {
         delivered: 0,
         wled_active: false,
         wled_bound: false,
-    }));
+        #[cfg(target_os = "macos")]
+        restart_audio: false,
+    }))
+}
+
+fn start() -> Shared {
+    let p = match fs::read_to_string(Profile::path()) {
+        Ok(data) => Profile::parse(&data),
+        #[cfg(all(nexus_slint, target_os = "macos"))]
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => crate::platform::previous_profile()
+            .and_then(|bytes| ui::backup::decode(&bytes).ok())
+            .unwrap_or_default(),
+        Err(_) => Profile::default(),
+    };
+    #[cfg(target_os = "macos")]
+    {
+        rgb_hub::mac_output::configure(&p.outputs);
+        rgb_hub::mac_output::start();
+    }
+    let shared = initial(p);
     let s = shared.clone();
     thread::spawn(move || loop {
         let wait = {
@@ -357,6 +381,10 @@ fn start() -> Shared {
         loop {
             let (p, paused, tap) = {
                 let mut g = s.lock().unwrap();
+                #[cfg(target_os = "macos")]
+                if std::mem::take(&mut g.restart_audio) {
+                    feed = None;
+                }
                 (g.p.clone(), g.paused, g.tap.take())
             };
             let now = Instant::now();
@@ -374,7 +402,17 @@ fn start() -> Shared {
                 feed = inputs::Feed::configured(mode, &script, p.params[&script].clone()).ok();
             }
             if out.is_none() {
-                out = plugins::open(plugins::OUTPUTS, "hub").ok();
+                #[cfg(target_os = "macos")]
+                {
+                    out = Some(Box::new(|frame: &Frame| {
+                        rgb_hub::mac_output::send(frame);
+                        Ok(())
+                    }) as plugins::Output);
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    out = plugins::open(plugins::OUTPUTS, "hub").ok();
+                }
             }
             if !p.wled {
                 udp = None;

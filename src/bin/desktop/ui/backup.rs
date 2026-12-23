@@ -1,15 +1,45 @@
 use super::*;
+#[cfg(not(nexus_slint))]
 use std::os::windows::ffi::OsStringExt;
+#[cfg(not(nexus_slint))]
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 
-fn encode(p: &Profile) -> Vec<u8> {
+pub(super) fn encode(p: &Profile) -> Vec<u8> {
     let profile: Value = serde_json::from_str(&p.encode()).unwrap();
     serde_json::to_vec_pretty(&json!({"format":"rgb-hub/windows","version":1,"profile":profile}))
         .unwrap()
 }
-fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     let invalid = "Invalid or incompatible RGB Nexus settings.";
     let v: Value = serde_json::from_slice(bytes).map_err(|_| invalid)?;
+    #[cfg(nexus_slint)]
+    if v["format"] == "rgb-hub/macos" && v["version"] == 1 {
+        let effect = EFFECTS
+            .iter()
+            .position(|e| v["effect"] == e.id)
+            .ok_or(invalid)?;
+        let level = v["brightness"]
+            .as_f64()
+            .filter(|n| (0.0..=1.0).contains(n))
+            .ok_or(invalid)?;
+        let speed = v["speed"]
+            .as_f64()
+            .filter(|n| (0.1..=4.0).contains(n))
+            .ok_or(invalid)?;
+        if !v["outputs"]
+            .as_object()
+            .is_some_and(|o| o.values().all(Value::is_boolean))
+        {
+            return Err(invalid);
+        }
+        return Ok(Profile {
+            effect,
+            level: (level * 100.).round() as i32,
+            speed: (speed * 100.).round().min(300.) as i32,
+            outputs: v["outputs"].clone(),
+            ..Profile::default()
+        });
+    }
     let p = &v["profile"];
     if v["format"] != "rgb-hub/windows"
         || v["version"] != 1
@@ -40,6 +70,7 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     }
     Ok(Profile::parse(&p.to_string()))
 }
+#[cfg(not(nexus_slint))]
 unsafe fn choose(h: HWND, save: bool) -> Result<Option<PathBuf>, String> {
     let mut buf = vec![0u16; 32768];
     if save {
@@ -80,30 +111,73 @@ unsafe fn choose(h: HWND, save: bool) -> Result<Option<PathBuf>, String> {
     let len = buf.iter().position(|&x| x == 0).unwrap();
     Ok(Some(std::ffi::OsString::from_wide(&buf[..len]).into()))
 }
+#[cfg(not(nexus_slint))]
 unsafe fn transfer(h: HWND, ptr: *mut App, save: bool) -> Result<(), String> {
     let Some(path) = choose(h, save)? else {
         return Ok(());
     };
     if save {
-        if let Ok(target) = path.canonicalize() {
-            if [Profile::path(), keyboards::settings_path()]
-                .iter()
-                .any(|file| file.canonicalize().is_ok_and(|f| f == target))
-            {
-                return Err("Choose a backup file outside the active settings files.".into());
-            }
-        }
-        let bytes = encode(&(&(*ptr).shared).lock().unwrap().p);
-        let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
-        let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
-        let result = file.write_all(&bytes).and_then(|_| file.sync_all());
-        drop(file);
-        if let Err(e) = result.and_then(|_| fs::rename(&tmp, &path)) {
-            let _ = fs::remove_file(tmp);
-            return Err(e.to_string());
-        }
+        return export(&path, &(*ptr).shared.lock().unwrap().p);
+    }
+    let (p, msg) = prepare_import(&path, &(*ptr).market)?;
+    if MessageBoxW(
+        h,
+        wide(&msg).as_ptr(),
+        wide("Import settings").as_ptr(),
+        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
+    ) != IDYES
+    {
         return Ok(());
     }
+    restore(&mut *ptr, p)?;
+    InvalidateRect(h, null(), 0);
+    Ok(())
+}
+#[cfg(not(nexus_slint))]
+pub(super) unsafe fn show(h: HWND, ptr: *mut App, save: bool) {
+    if let Err(e) = transfer(h, ptr, save) {
+        MessageBoxW(
+            h,
+            wide(&e).as_ptr(),
+            wide("RGB Nexus").as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+pub(super) fn export(path: &std::path::Path, profile: &Profile) -> Result<(), String> {
+    verify_destination(path)?;
+    let bytes = encode(profile);
+    let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
+    let result = file.write_all(&bytes).and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(e) = result.and_then(|_| fs::rename(&tmp, path)) {
+        let _ = fs::remove_file(tmp);
+        return Err(e.to_string());
+    }
+    Ok(())
+}
+
+pub(super) fn verify_destination(path: &std::path::Path) -> Result<(), String> {
+    if path == Profile::path() || path == keyboards::settings_path() {
+        return Err("Choose a backup file outside the active settings files.".into());
+    }
+    if let Ok(target) = path.canonicalize() {
+        if [Profile::path(), keyboards::settings_path()]
+            .iter()
+            .any(|file| file.canonicalize().is_ok_and(|f| f == target))
+        {
+            return Err("Choose a backup file outside the active settings files.".into());
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn prepare_import(
+    path: &std::path::Path,
+    market: &market::Market,
+) -> Result<(Profile, String), String> {
     let mut bytes = Vec::new();
     fs::File::open(path)
         .map_err(|e| e.to_string())?
@@ -118,7 +192,8 @@ unsafe fn transfer(h: HWND, ptr: *mut App, save: bool) -> Result<(), String> {
         "Replace current RGB Nexus settings? Device connection details will stay unchanged.",
     );
     if !p.script.is_empty()
-        && !(&(*ptr).market.rows)
+        && !market
+            .rows
             .iter()
             .any(|r| r.local.as_deref() == Some(&p.script))
     {
@@ -130,17 +205,10 @@ unsafe fn transfer(h: HWND, ptr: *mut App, save: bool) -> Result<(), String> {
         }
         p.script.clear();
     }
-    if MessageBoxW(
-        h,
-        wide(&msg).as_ptr(),
-        wide("Import settings").as_ptr(),
-        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2,
-    ) != IDYES
-    {
-        return Ok(());
-    }
+    Ok((p, msg))
+}
+pub(super) fn restore(app: &mut App, p: Profile) -> Result<(), String> {
     p.save().map_err(|e| e.to_string())?;
-    let app = &mut *ptr;
     use_language(&p.language);
     app.language_name = language_name(&p.language);
     app.keys = models::shape(&p.model, legends(&p.keyboard));
@@ -149,20 +217,11 @@ unsafe fn transfer(h: HWND, ptr: *mut App, save: bool) -> Result<(), String> {
     app.schema.clear();
     app.field_page = 0;
     app.error = false;
+    #[cfg(target_os = "macos")]
+    rgb_hub::mac_output::configure(&p.outputs);
     app.shared.lock().unwrap().p = p;
     app.sync_page();
-    InvalidateRect(h, null(), 0);
     Ok(())
-}
-pub(super) unsafe fn show(h: HWND, ptr: *mut App, save: bool) {
-    if let Err(e) = transfer(h, ptr, save) {
-        MessageBoxW(
-            h,
-            wide(&e).as_ptr(),
-            wide("RGB Nexus").as_ptr(),
-            MB_OK | MB_ICONERROR,
-        );
-    }
 }
 #[test]
 fn round_trip() {

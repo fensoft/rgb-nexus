@@ -1,0 +1,384 @@
+//! Native Windows integration. Winit owns the message loop; this hidden
+//! top-level window receives tray, Explorer restart, and single-instance events.
+use crate::desktop::ui::lang::tr;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use std::{
+    cell::{Cell, RefCell},
+    collections::VecDeque,
+    ffi::OsString,
+    mem::{size_of, zeroed},
+    os::windows::{ffi::OsStringExt, process::CommandExt},
+    path::PathBuf,
+    process::{Child, Command},
+    ptr::{null, null_mut},
+    thread,
+    time::Duration,
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Dwm::DwmSetWindowAttribute,
+    System::{LibraryLoader::GetModuleHandleW, Threading::CreateMutexW},
+    UI::{Controls::Dialogs::*, HiDpi::*, Shell::*, WindowsAndMessaging::*},
+};
+
+const TRAY_MESSAGE: u32 = WM_APP + 2;
+const SHOW_MESSAGE: u32 = WM_APP + 3;
+const CONTROL_TITLE: &str = "RGB Nexus Studio (tray)";
+thread_local! {
+    static TRAY: Cell<HWND> = const { Cell::new(null_mut()) };
+    static OWNER: Cell<HWND> = const { Cell::new(null_mut()) };
+    static INSTANCE: Cell<HANDLE> = const { Cell::new(null_mut()) };
+    static BRIDGE: RefCell<Option<Child>> = const { RefCell::new(None) };
+    static PAUSED: Cell<bool> = const { Cell::new(false) };
+    static EVENTS: RefCell<VecDeque<i32>> = const { RefCell::new(VecDeque::new()) };
+    static TASKBAR_CREATED: u32 = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain([0]).collect()
+}
+
+unsafe fn icon() -> HICON {
+    let image = LoadIconW(GetModuleHandleW(null()), 1 as *const u16);
+    if image.is_null() {
+        LoadIconW(null_mut(), IDI_APPLICATION)
+    } else {
+        image
+    }
+}
+
+unsafe fn tray(hwnd: HWND, action: u32) -> bool {
+    let mut data: NOTIFYICONDATAW = zeroed();
+    data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+    data.hWnd = hwnd;
+    data.uID = 1;
+    data.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
+    data.uCallbackMessage = TRAY_MESSAGE;
+    data.hIcon = icon();
+    let tip = wide("RGB Nexus");
+    data.szTip[..tip.len()].copy_from_slice(&tip);
+    Shell_NotifyIconW(action, &data) != 0
+}
+
+unsafe fn register_tray(hwnd: HWND) {
+    // The login task may start before Explorer. Retry without revealing a
+    // --tray window, including after a shell restart.
+    if tray(hwnd, NIM_ADD) || tray(hwnd, NIM_MODIFY) {
+        KillTimer(hwnd, 1);
+    } else {
+        SetTimer(hwnd, 1, 2000, None);
+    }
+}
+
+unsafe fn menu(hwnd: HWND) -> i32 {
+    let menu = CreatePopupMenu();
+    if menu.is_null() {
+        return 0;
+    }
+    for (id, label) in [
+        (1, "Ouvrir RGB Nexus"),
+        (2, if PAUSED.get() { "Reprendre" } else { "Pause" }),
+        (3, "Effet suivant"),
+        (4, "Quitter"),
+    ] {
+        AppendMenuW(menu, MF_STRING, id, wide(tr(label)).as_ptr());
+    }
+    let mut point = zeroed();
+    GetCursorPos(&mut point);
+    SetForegroundWindow(hwnd);
+    let id = TrackPopupMenu(
+        menu,
+        TPM_RETURNCMD | TPM_RIGHTBUTTON,
+        point.x,
+        point.y,
+        0,
+        hwnd,
+        null(),
+    );
+    PostMessageW(hwnd, WM_NULL, 0, 0);
+    DestroyMenu(menu);
+    id
+}
+
+unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let action = match msg {
+        TRAY_MESSAGE if l as u32 == WM_LBUTTONUP => 1,
+        TRAY_MESSAGE if l as u32 == WM_RBUTTONUP => menu(hwnd),
+        SHOW_MESSAGE => 1,
+        // The original Studio calls ShowWindow(SW_RESTORE) on our class.
+        WM_SHOWWINDOW if w != 0 => 1,
+        WM_CLOSE => 4,
+        m if (m == WM_TIMER && w == 1) || (m != 0 && TASKBAR_CREATED.with(|id| *id == m)) => {
+            register_tray(hwnd);
+            0
+        }
+        _ => return DefWindowProcW(hwnd, msg, w, l),
+    };
+    if action != 0 {
+        EVENTS.with_borrow_mut(|events| events.push_back(action));
+    }
+    0
+}
+
+unsafe fn controller(class: &[u16]) -> HWND {
+    let mut wc: WNDCLASSW = zeroed();
+    wc.lpfnWndProc = Some(receive);
+    wc.hInstance = GetModuleHandleW(null());
+    wc.lpszClassName = class.as_ptr();
+    RegisterClassW(&wc);
+    CreateWindowExW(
+        WS_EX_TOOLWINDOW,
+        class.as_ptr(),
+        wide(CONTROL_TITLE).as_ptr(),
+        WS_POPUP,
+        0,
+        0,
+        0,
+        0,
+        null_mut(),
+        null_mut(),
+        wc.hInstance,
+        null(),
+    )
+}
+
+pub fn install() -> bool {
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // Share the class to prevent concurrent writers to the profile and pipe.
+        let class = wide("RgbHubNativeDesktop");
+        let mutex = CreateMutexW(null(), 0, wide("Local\\RgbNexusStudio").as_ptr());
+        let duplicate = !mutex.is_null() && GetLastError() == ERROR_ALREADY_EXISTS;
+        let mut existing = FindWindowW(class.as_ptr(), null());
+        if duplicate || !existing.is_null() {
+            if !std::env::args_os().any(|arg| arg == "--tray") {
+                // A concurrent first launch may not have registered its class yet.
+                for _ in 0..20 {
+                    if !existing.is_null() {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(25));
+                    existing = FindWindowW(class.as_ptr(), null());
+                }
+                if !existing.is_null() {
+                    let mut pid = 0;
+                    GetWindowThreadProcessId(existing, &mut pid);
+                    AllowSetForegroundWindow(pid);
+                    if FindWindowW(class.as_ptr(), wide(CONTROL_TITLE).as_ptr()) == existing {
+                        PostMessageW(existing, SHOW_MESSAGE, 0, 0);
+                    } else {
+                        MessageBoxW(
+                            null_mut(),
+                            wide("RGB Nexus is already controlling your lights. Quit it from the notification area, then open RGB Nexus Studio again. Closing its window alone keeps it running.").as_ptr(),
+                            wide("RGB Nexus Studio").as_ptr(),
+                            MB_ICONINFORMATION | MB_OK,
+                        );
+                    }
+                }
+            }
+            if !mutex.is_null() {
+                CloseHandle(mutex);
+            }
+            return false;
+        }
+        INSTANCE.set(mutex);
+        let hwnd = controller(&class);
+        if hwnd.is_null() {
+            cleanup();
+            return false;
+        }
+        TRAY.set(hwnd);
+        register_tray(hwnd);
+    }
+
+    if std::env::args_os().any(|arg| arg == "--smoke-window") {
+        return true;
+    }
+    let portable = std::env::current_exe()
+        .ok()
+        .filter(|path| path.with_file_name("portable.flag").is_file());
+    if let Some(exe) = portable {
+        if crate::desktop::status().is_none() {
+            let child = Command::new(exe.with_file_name("RGB Bridge.exe"))
+                .spawn()
+                .ok();
+            BRIDGE.replace(child);
+        }
+    } else {
+        ensure_chroma();
+    }
+    true
+}
+
+pub fn poll(paused: bool) -> i32 {
+    PAUSED.set(paused);
+    EVENTS.with_borrow_mut(|events| events.pop_front().unwrap_or_default())
+}
+
+pub fn focus(window: &slint::Window) {
+    let handle = window.window_handle();
+    let Ok(handle) = handle.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::Win32(raw) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = raw.hwnd.get() as HWND;
+    OWNER.set(hwnd);
+    unsafe {
+        ShowWindow(TRAY.get(), SW_HIDE);
+        let image = icon();
+        SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, image as isize);
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, image as isize);
+        let dark = 1i32;
+        DwmSetWindowAttribute(hwnd, 20, &dark as *const _ as _, size_of::<i32>() as u32);
+        if IsIconic(hwnd) != 0 {
+            ShowWindow(hwnd, SW_RESTORE);
+        }
+        SetForegroundWindow(hwnd);
+    }
+}
+
+pub fn cleanup() {
+    unsafe {
+        let hwnd = TRAY.replace(null_mut());
+        if !hwnd.is_null() {
+            tray(hwnd, NIM_DELETE);
+            DestroyWindow(hwnd);
+        }
+        if let Some(mut child) = BRIDGE.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let mutex = INSTANCE.replace(null_mut());
+        if !mutex.is_null() {
+            CloseHandle(mutex);
+        }
+    }
+}
+
+fn ensure_chroma() {
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return;
+    };
+    let system = PathBuf::from(root).join("System32");
+    let sdk = system.join("RzChromaSDK64.dll");
+    if sdk.is_file() {
+        return;
+    }
+    let warning = wide(tr(
+        "SDK Razer non installé. Relancez RGB Nexus pour réessayer.",
+    ));
+    thread::spawn(move || {
+        let result = Command::new(system.join("WindowsPowerShell/v1.0/powershell.exe"))
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                include_str!("../../service/chroma.ps1"),
+            ])
+            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .output();
+        if !result.is_ok_and(|o| o.status.success()) || !sdk.is_file() {
+            unsafe {
+                MessageBoxW(
+                    null_mut(),
+                    warning.as_ptr(),
+                    wide("RGB Nexus · Razer Chroma").as_ptr(),
+                    MB_ICONWARNING,
+                );
+            }
+        }
+    });
+}
+
+fn web_link(url: &str) -> bool {
+    (url.starts_with("https://") || url.starts_with("http://")) && !url.contains('\0')
+}
+
+pub fn open_url(url: &str) {
+    if web_link(url) {
+        unsafe {
+            ShellExecuteW(
+                OWNER.get(),
+                wide("open").as_ptr(),
+                wide(url).as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            );
+        }
+    }
+}
+
+pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
+    let mut buf = vec![0u16; 32768];
+    if save {
+        let name = wide("RGB Nexus settings.json");
+        buf[..name.len()].copy_from_slice(&name);
+    }
+    let filter = wide("RGB Nexus settings (*.json)\0*.json\0");
+    let ext = wide("json");
+    unsafe {
+        let mut picker: OPENFILENAMEW = zeroed();
+        picker.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+        picker.hwndOwner = OWNER.get();
+        picker.lpstrFile = buf.as_mut_ptr();
+        picker.nMaxFile = buf.len() as u32;
+        picker.lpstrFilter = filter.as_ptr();
+        picker.lpstrDefExt = ext.as_ptr();
+        picker.Flags = OFN_EXPLORER
+            | OFN_NOCHANGEDIR
+            | OFN_PATHMUSTEXIST
+            | OFN_DONTADDTORECENT
+            | if save {
+                OFN_OVERWRITEPROMPT
+            } else {
+                OFN_FILEMUSTEXIST
+            };
+        let ok = if save {
+            GetSaveFileNameW(&mut picker)
+        } else {
+            GetOpenFileNameW(&mut picker)
+        };
+        if ok == 0 {
+            return match CommDlgExtendedError() {
+                0 => Ok(None),
+                err => Err(format!("File picker error: {err}")),
+            };
+        }
+    }
+    let len = buf.iter().position(|&x| x == 0).unwrap();
+    Ok(Some(OsString::from_wide(&buf[..len]).into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tray_and_relaunch_requests_reach_slint_in_order() {
+        // Use a private, hidden window; never start the bridge or touch the real tray.
+        let class = wide("RgbNexusTestWindow");
+        unsafe {
+            let hwnd = controller(&class);
+            assert!(!hwnd.is_null());
+            SendMessageW(hwnd, TRAY_MESSAGE, 1, WM_LBUTTONUP as isize);
+            SendMessageW(hwnd, WM_CLOSE, 0, 0);
+            SendMessageW(hwnd, SHOW_MESSAGE, 0, 0);
+            assert_eq!(poll(false), 1);
+            assert_eq!(poll(false), 4);
+            assert_eq!(poll(false), 1);
+            assert_eq!(poll(false), 0);
+            DestroyWindow(hwnd);
+        }
+    }
+
+    #[test]
+    fn only_web_links_can_reach_the_shell() {
+        assert!(web_link("https://github.com/FenSoft"));
+        assert!(!web_link("file:///C:/Windows/notepad.exe"));
+        assert!(!web_link("https://example.org\0other"));
+        assert!(!web_link("C:\\Windows\\notepad.exe"));
+    }
+}

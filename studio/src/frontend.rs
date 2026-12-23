@@ -1,0 +1,659 @@
+//! Cross-platform window adapter for the Windows layout and interactions.
+use super::*;
+use crate::platform;
+use slint::{
+    Color, ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, Timer, TimerMode,
+    VecModel,
+};
+use std::{cell::RefCell, rc::Rc};
+
+#[path = "window.rs"]
+mod window;
+use window::*;
+
+#[derive(Default)]
+pub(super) struct Canvas {
+    items: RefCell<Vec<Node>>,
+    previous: Option<Rc<VecModel<Node>>>,
+}
+fn color(value: u32) -> Color {
+    Color::from_argb_encoded(0xff000000 | value)
+}
+// Do not rely on Segoe symbol glyphs or platform emoji substitution.
+fn symbol(s: &str) -> &'static str {
+    match s {
+        "★"|"☆"=>"M12 2 L15 8.6 L22 9.5 L16.8 14.5 L18 22 L12 18.4 L6 22 L7.2 14.5 L2 9.5 L9 8.6 Z",
+        "⚙"=>"M10 2 H14 L15 5 L17 6 L20 5 L22 9 L19.7 11 V13 L22 15 L20 19 L17 18 L15 19 L14 22 H10 L9 19 L7 18 L4 19 L2 15 L4.3 13 V11 L2 9 L4 5 L7 6 L9 5 Z M12 8 A4 4 0 1 1 11.99 8 Z",
+        "⌨"=>"M1 5 H23 V19 H1 Z M4 9 H6 M9 9 H11 M14 9 H16 M18 9 H20 M4 12 H6 M9 12 H11 M14 12 H16 M18 12 H20 M7 15 H17",
+        "◈"=>"M12 1 L23 12 L12 23 L1 12 Z M12 7 L17 12 L12 17 L7 12 Z",
+        "▦"=>"M3 3 H21 V21 H3 Z M3 9 H21 M3 15 H21 M9 3 V21 M15 3 V21",
+        "▣"=>"M2 4 H22 V18 H2 Z M8 21 H16 M12 18 V21 M6 13 L10 9 L14 13 L18 9",
+        "☼"=>"M12 7 A5 5 0 1 1 11.99 7 Z M12 1 V5 M12 19 V23 M1 12 H5 M19 12 H23 M4 4 L7 7 M17 17 L20 20 M4 20 L7 17 M17 7 L20 4",
+        _=>""
+    }
+}
+
+impl Canvas {
+    pub(super) fn rect(&self, x: i32, y: i32, w: i32, h: i32, radius: i32, c: u32) {
+        self.items.borrow_mut().push(Node {
+            x,
+            y,
+            w,
+            h,
+            radius,
+            ink: color(c),
+            ..Default::default()
+        });
+    }
+    pub(super) fn text(
+        &self,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        size: i32,
+        c: u32,
+        s: &str,
+        center: bool,
+    ) {
+        let path = symbol(s);
+        if !path.is_empty() {
+            // Software renderer 1.12 has no Path support. Parse each small SVG once.
+            thread_local! { static ICONS:RefCell<std::collections::HashMap<(char,u32),Image>>=RefCell::new(Default::default()); }
+            let bitmap=ICONS.with_borrow_mut(|icons|icons.entry((s.chars().next().unwrap(),c)).or_insert_with(||{
+                let fill=if s=="★"{format!("#{c:06x}")}else{"none".into()};
+                let svg=format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><path d="{path}" fill="{fill}" stroke="#{c:06x}" stroke-width="1.8" stroke-linejoin="round"/></svg>"##);
+                Image::load_from_svg_data(svg.as_bytes()).expect("valid icon")
+            }).clone());
+            self.items.borrow_mut().push(Node {
+                x: x + (w - size) / 2,
+                y: y + (h - size) / 2,
+                w: size,
+                h: size,
+                size: -1,
+                bitmap,
+                ..Default::default()
+            });
+        } else {
+            self.items.borrow_mut().push(Node {
+                x,
+                y,
+                w,
+                h,
+                size,
+                ink: color(c),
+                label: tr(s).into(),
+                center,
+                ..Default::default()
+            });
+        }
+    }
+    pub(super) fn label(&self, x: i32, y: i32, w: i32, size: i32, c: u32, s: &str) {
+        self.text(x, y, w, 32, size, c, s, false);
+    }
+    pub(super) fn button(&self, x: i32, y: i32, w: i32, s: &str, on: bool) {
+        self.rect(x, y, w, 36, 13, if on { MINT } else { 0x272d37 });
+        self.text(x, y, w, 36, 15, if on { BG } else { WHITE }, s, true);
+    }
+    pub(super) fn bitmap(&self, x: i32, y: i32, w: i32, h: i32, iw: i32, ih: i32, pixels: &[u32]) {
+        // Keep only the visible page. A new Image handle would invalidate
+        // every thumbnail on every preview tick, even with identical pixels.
+        let slot = self.items.borrow().len();
+        if let Some(old) = self
+            .previous
+            .as_ref()
+            .and_then(|model| model.row_data(slot))
+        {
+            if old.size < 0
+                && (old.x, old.y, old.w, old.h) == (x, y, w, h)
+                && old.bitmap.to_rgb8().is_some_and(|buf| {
+                    buf.width() == iw as u32
+                        && buf.height() == ih as u32
+                        && buf.as_slice().iter().zip(pixels).all(|(p, &v)| {
+                            [p.r, p.g, p.b] == [(v >> 16) as u8, (v >> 8) as u8, v as u8]
+                        })
+                })
+            {
+                self.items.borrow_mut().push(old);
+                return;
+            }
+        }
+        let mut buf = SharedPixelBuffer::<Rgb8Pixel>::new(iw as u32, ih as u32);
+        for (dst, src) in buf.make_mut_slice().iter_mut().zip(pixels) {
+            *dst = Rgb8Pixel::new((src >> 16) as u8, (src >> 8) as u8, *src as u8);
+        }
+        self.items.borrow_mut().push(Node {
+            x,
+            y,
+            w,
+            h,
+            size: -1,
+            bitmap: Image::from_rgb8(buf),
+            ..Default::default()
+        });
+    }
+}
+pub(super) fn about_logo(c: &Canvas) {
+    let (w, h, pixels) = about_pixels();
+    c.bitmap(236, 415, 80 * w / h, 80, *w, *h, pixels);
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
+
+#[path = "dialog.rs"]
+mod dialog;
+use dialog::Edit;
+
+struct Session {
+    app: App,
+    model: Rc<VecModel<Node>>,
+    edit: Edit,
+    last_draw: Instant,
+    last_scroll: Option<Instant>,
+}
+
+impl Session {
+    fn new(ui: &Studio, app: App) -> Self {
+        let model = Rc::new(VecModel::default());
+        ui.set_scene(model.clone().into());
+        Self {
+            app,
+            model,
+            edit: Edit::None,
+            last_draw: Instant::now(),
+            last_scroll: None,
+        }
+    }
+
+    fn draw(&mut self, ui: &Studio) {
+        let app = &mut self.app;
+        let (w, h) = (ui.get_client_w(), ui.get_client_h());
+        let (w, h) = if w < W || h < H { (W, H) } else { (w, h) };
+        if (w, h) != (app.layout.w, app.layout.h) {
+            let p = &app.shared.lock().unwrap().p;
+            let first = app.page * app.layout.count();
+            let anchor = app
+                .ids(p)
+                .iter()
+                .position(|&i| app.selected_id(p, i))
+                .filter(|i| i / app.layout.count() == app.page)
+                .unwrap_or(first);
+            let field = app.field_page * app.layout.fields();
+            app.layout = Layout { w, h };
+            app.page = anchor / app.layout.count();
+            app.field_page = field / app.layout.fields();
+            app.hover = -1;
+            ui.set_logical_w(w);
+            ui.set_logical_h(h);
+        }
+        if app.tab == 0 {
+            app.sync_fields();
+        }
+        let canvas = Canvas {
+            previous: Some(self.model.clone()),
+            items: RefCell::new(Vec::with_capacity(self.model.row_count())),
+        };
+        // Only the native GDI backend uses unsafe operations in this shared method.
+        unsafe {
+            app.draw(&canvas);
+        }
+        let nodes = canvas.items.into_inner();
+        if self.model.row_count() != nodes.len() {
+            self.model.set_vec(nodes);
+        } else {
+            for (i, node) in nodes.into_iter().enumerate() {
+                if self.model.row_data(i).as_ref() != Some(&node) {
+                    self.model.set_row_data(i, node);
+                }
+            }
+        }
+        self.last_draw = Instant::now();
+    }
+
+    fn press(&mut self, ui: &Studio, x: i32, y: i32, group: bool) {
+        let app = &mut self.app;
+        if app.picker.is_none() {
+            match app.tab {
+                0 if y >= 212 && x >= app.layout.panel() => {
+                    if self.edit.parameter(app, ui, x, y) {
+                        return;
+                    }
+                }
+                #[cfg(target_os = "macos")]
+                2 if (644..828).contains(&x) && (19..55).contains(&y) => {
+                    self.edit.audio(ui);
+                    return;
+                }
+                3 if (318..354).contains(&y)
+                    && ((236..416).contains(&x) || (428..608).contains(&x)) =>
+                {
+                    self.edit.transfer(app, ui, x >= 428);
+                    return;
+                }
+                3 if (820..1048).contains(&x) && (437..473).contains(&y) => {
+                    platform::open_url("https://github.com/fensoft");
+                    return;
+                }
+                5 => {
+                    let family = {
+                        let s = app.shared.lock().unwrap();
+                        let rows = keyboards::visible(
+                            app.output_page,
+                            app.show_all,
+                            &s.detected,
+                            &s.p.outputs,
+                        );
+                        output_gear(app.layout, &rows, x, y)
+                    };
+                    if let Some(f) = family {
+                        self.edit.output(ui, f);
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let before = app.shared.lock().unwrap().p.clone();
+        if app.click(x, y, group) {
+            let _ = slint::quit_event_loop();
+            return;
+        }
+        if app.drag >= 0 {
+            app.moving(x, y);
+        } else if app.shared.lock().unwrap().p != before {
+            app.save();
+        }
+    }
+
+    fn next_effect(&mut self) {
+        let app = &mut self.app;
+        let mut s = app.shared.lock().unwrap();
+        let ids = app.ids(&s.p);
+        if ids.is_empty() {
+            return;
+        }
+        let next = ids
+            .iter()
+            .position(|&i| app.selected_id(&s.p, i))
+            .map_or(0, |i| (i + 1) % ids.len());
+        app.choose(&mut s.p, ids[next]);
+        app.page = next / app.layout.count();
+        s.paused = false;
+        drop(s);
+        app.save();
+    }
+
+    fn key(&mut self, ui: &Studio, text: &str) {
+        use slint::platform::Key as K;
+        let app = &mut self.app;
+        for ch in text.chars() {
+            let is = |key: K| ch == char::from(key);
+            if is(K::Escape) {
+                if app.picker.is_some() {
+                    app.picker = None;
+                } else if app.tab == 4 && app.market.editing {
+                    app.market.editing = false;
+                } else {
+                    hide(ui);
+                }
+            } else if is(K::Return) {
+                if app.picker.is_some() {
+                    app.pick_choice(0);
+                } else if app.tab == 4 {
+                    app.market.editing = false;
+                }
+            } else if is(K::LeftArrow) || is(K::PageUp) || is(K::RightArrow) || is(K::PageDown) {
+                if app.picker.is_some() || matches!(app.tab, 0 | 4) {
+                    app.turn(if is(K::LeftArrow) || is(K::PageUp) {
+                        -1
+                    } else {
+                        1
+                    });
+                }
+            } else if is(K::Backspace)
+                || (!ch.is_control() && !('\u{e000}'..='\u{f8ff}').contains(&ch))
+            {
+                let code = if is(K::Backspace) { 8 } else { ch as u32 };
+                if let Some(list) = &mut app.picker {
+                    list.input(code);
+                } else if app.tab == 4 && app.market.editing {
+                    app.market.input(code);
+                } else if ch == ' ' {
+                    toggle_pause(app);
+                }
+            }
+        }
+    }
+}
+
+fn toggle_pause(app: &App) {
+    let mut s = app.shared.lock().unwrap();
+    s.paused = !s.paused;
+}
+fn hide(ui: &Studio) {
+    let _ = ui.hide();
+    #[cfg(target_os = "macos")]
+    platform::hide();
+}
+fn show(ui: &Studio) -> Result<(), slint::PlatformError> {
+    ui.show()?;
+    ui.window().set_minimized(false);
+    #[cfg(windows)]
+    platform::focus(ui.window());
+    #[cfg(target_os = "macos")]
+    platform::focus();
+    Ok(())
+}
+
+fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_pointer(move |kind, x, y, group| {
+        let Some(ui) = weak.upgrade() else { return };
+        if !ui.get_dialog().is_empty() {
+            return;
+        }
+        let mut s = state.borrow_mut();
+        match kind {
+            1 => s.press(&ui, x, y, group),
+            2 if s.app.drag >= 0 => {
+                s.app.drag = -1;
+                s.app.save();
+            }
+            0 => {
+                let old = s.app.hover;
+                s.app.moving(x, y);
+                if s.app.drag < 0 && s.app.hover == old {
+                    return;
+                }
+            }
+            _ => return,
+        }
+        s.draw(&ui);
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_typed(move |text| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = state.borrow_mut();
+            s.key(&ui, &text);
+            s.draw(&ui);
+        }
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_wheel(move |x, dy| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = state.borrow_mut();
+            if dy == 0.
+                || s.last_scroll
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(110))
+            {
+                return;
+            }
+            s.last_scroll = Some(Instant::now());
+            let app = &mut s.app;
+            let step = if dy > 0. { -1 } else { 1 };
+            if app.picker.is_none()
+                && app.tab == 0
+                && x >= app.layout.panel()
+                && app.shared.lock().unwrap().p.mode == 2
+            {
+                let pages = app.fields.len().div_ceil(app.layout.fields()).max(1);
+                app.field_page = (app.field_page as i32 + step).clamp(0, pages as i32 - 1) as usize;
+            } else if app.picker.is_some() || matches!(app.tab, 0 | 4) {
+                app.turn(step);
+            }
+            s.draw(&ui);
+        }
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_change(move |i, v| {
+        if let Some(ui) = weak.upgrade() {
+            state
+                .borrow_mut()
+                .edit
+                .change(&ui, i as usize, v.to_string());
+        }
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
+    ui.on_respond(move |ok| {
+        if let Some(ui) = weak.upgrade() {
+            let mut s = state.borrow_mut();
+            if ok {
+                let Session { app, edit, .. } = &mut *s;
+                if let Err(e) = edit.accept(app, &ui) {
+                    ui.set_problem(e.into());
+                    return;
+                }
+            }
+            s.edit = Edit::None;
+            ui.set_dialog(Default::default());
+            ui.set_color_mode(false);
+            ui.set_fields(Default::default());
+            ui.set_preview(Default::default());
+            s.draw(&ui);
+        }
+    });
+    let weak = ui.as_weak();
+    ui.window().on_close_requested(move || {
+        if let Some(ui) = weak.upgrade() {
+            hide(&ui);
+        }
+        slint::CloseRequestResponse::KeepWindowShown
+    });
+}
+
+fn self_test() -> Result<(), slint::PlatformError> {
+    use slint::platform::{
+        software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
+        Platform, WindowAdapter,
+    };
+    struct Headless(Rc<MinimalSoftwareWindow>);
+    impl Platform for Headless {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.0.clone())
+        }
+    }
+    let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(adapter.clone()))).unwrap();
+    let ui = Studio::new()?;
+    adapter.set_size(slint::PhysicalSize::new(W as u32, H as u32));
+    let state = initial(Profile::default());
+    state.lock().unwrap().frame = models::expand(EFFECTS[20].render(1.));
+    let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
+    connect(&ui, &session);
+    ui.show()?;
+    for tab in 0..7 {
+        if tab == 6 {
+            let f = &keyboards::FAMILIES[0];
+            session
+                .borrow_mut()
+                .edit
+                .configure(&ui, f, output_form::defaults(f.id));
+        } else {
+            let y = [105., 155., 210., 660., 319., 265.][tab];
+            let position = slint::LogicalPosition::new(72., y);
+            let button = slint::platform::PointerEventButton::Left;
+            ui.window()
+                .dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
+            ui.window()
+                .dispatch_event(slint::platform::WindowEvent::PointerReleased { position, button });
+            assert_eq!(session.borrow().app.tab, tab);
+            session.borrow_mut().app.show_all = true;
+            session.borrow_mut().draw(&ui);
+        }
+        let image = ui.window().take_snapshot()?;
+        assert_eq!((image.width(), image.height()), (W as u32, H as u32));
+        assert!(
+            image
+                .as_slice()
+                .iter()
+                .filter(|pixel| pixel.g > 150)
+                .count()
+                > 500,
+            "empty screen {tab}"
+        );
+        assert!(
+            tab == 6
+                || image
+                    .as_slice()
+                    .iter()
+                    .filter(|pixel| pixel.r == 16 && pixel.g == 18 && pixel.b == 23)
+                    .count()
+                    > 25000,
+            "missing background {tab}"
+        );
+        if let Some(dir) = std::env::var_os("NEXUS_SCREENSHOTS") {
+            // Slint 1.12's software snapshot copies RGB but leaves alpha at zero.
+            let mut opaque = image.as_bytes().to_vec();
+            for pixel in opaque.chunks_exact_mut(4) {
+                pixel[3] = 255;
+            }
+            let map = tiny_skia::Pixmap::from_vec(
+                opaque,
+                tiny_skia::IntSize::from_wh(image.width(), image.height()).unwrap(),
+            )
+            .unwrap();
+            map.save_png(PathBuf::from(dir).join(format!("studio-{tab}.png")))
+                .unwrap();
+        }
+    }
+    ui.invoke_respond(false);
+    // Exercise live key routing and the searchable layout picker without writing a profile.
+    ui.invoke_pointer(1, 40, 152, false);
+    ui.invoke_pointer(1, 275, 399, false);
+    ui.invoke_typed("wooting 60".into());
+    assert_eq!(
+        session
+            .borrow()
+            .app
+            .picker
+            .as_ref()
+            .unwrap()
+            .pick(0)
+            .as_deref(),
+        Some("mini:wooting-60he")
+    );
+    ui.invoke_typed(char::from(slint::platform::Key::Escape).to_string().into());
+    assert!(session.borrow().app.picker.is_none());
+    let html = store::load("AudioSpectrum.html").expect("bundled audio effect");
+    native::probe(&html).expect("bundled effect must render");
+    ui.hide()
+}
+
+pub fn run() -> Result<(), slint::PlatformError> {
+    if std::env::args_os().any(|a| a == "--self-test") {
+        return self_test();
+    }
+    let smoke = std::env::args_os().any(|a| a == "--smoke-window");
+    let ui = Studio::new()?;
+    if !platform::install() {
+        return Ok(());
+    }
+    struct PlatformGuard;
+    impl Drop for PlatformGuard {
+        fn drop(&mut self) {
+            #[cfg(target_os = "macos")]
+            rgb_hub::mac_output::stop();
+            platform::cleanup();
+        }
+    }
+    let _guard = PlatformGuard;
+    // Real winit/tray lifecycle smoke test, without opening devices or a bridge.
+    let app = if smoke {
+        App::with_state(initial(Profile::default()))
+    } else {
+        App::new()
+    };
+    let session = Rc::new(RefCell::new(Session::new(&ui, app)));
+    connect(&ui, &session);
+    if smoke || !std::env::args_os().any(|a| a == "--tray") {
+        show(&ui)?;
+        session.borrow_mut().draw(&ui);
+    }
+    let lifecycle = Timer::default();
+    if smoke {
+        let weak = ui.as_weak();
+        let phase = std::cell::Cell::new(0);
+        lifecycle.start(TimerMode::Repeated, Duration::from_secs(1), move || {
+            let ui = weak.unwrap();
+            match phase.get() {
+                0 => {
+                    assert!(ui.window().is_visible());
+                    hide(&ui);
+                }
+                1 => {
+                    assert!(!ui.window().is_visible());
+                    show(&ui).unwrap();
+                }
+                _ => {
+                    assert!(ui.window().is_visible());
+                    slint::quit_event_loop().unwrap();
+                }
+            }
+            phase.set(phase.get() + 1);
+        });
+    }
+    let timer = Timer::default();
+    let weak = ui.as_weak();
+    timer.start(TimerMode::Repeated, Duration::from_millis(66), move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let Ok(mut s) = session.try_borrow_mut() else {
+            return;
+        };
+        let paused = s.app.shared.lock().unwrap().paused;
+        let command = platform::poll(paused);
+        match command {
+            1 => {
+                let _ = show(&ui);
+            }
+            2 => toggle_pause(&s.app),
+            3 => s.next_effect(),
+            4 => {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            _ => {}
+        }
+        let visible = ui.window().is_visible() && !ui.window().is_minimized();
+        s.app.shared.lock().unwrap().visible = visible;
+        let pending = s.app.market.pending.is_some();
+        if pending {
+            s.app.market.poll();
+        }
+        if !visible {
+            if s.model.row_count() > 0 {
+                s.model.set_vec(Vec::new());
+            }
+            return;
+        }
+        if !ui.get_dialog().is_empty() && s.model.row_count() > 0 {
+            return;
+        }
+        let animated = s.app.tab <= 1 && s.app.picker.is_none() && {
+            let g = s.app.shared.lock().unwrap();
+            (!g.paused && g.p.mode != 1)
+                || g.wled_active
+                || g.game_frame.is_some()
+                || s.app.hover >= 0
+        };
+        if s.model.row_count() == 0
+            || animated
+            || command != 0
+            || pending
+            || s.last_draw.elapsed() >= Duration::from_millis(500)
+            || (ui.get_client_w().max(W), ui.get_client_h().max(H))
+                != (s.app.layout.w, s.app.layout.h)
+        {
+            s.draw(&ui);
+        }
+    });
+    let result = slint::run_event_loop_until_quit();
+    timer.stop();
+    result
+}

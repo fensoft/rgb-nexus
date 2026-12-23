@@ -1,0 +1,311 @@
+use super::*;
+
+#[derive(Default)]
+pub(super) enum Edit {
+    #[default]
+    None,
+    Output(&'static str, Vec<output_form::Field>),
+    Restore(Box<Profile>),
+    #[cfg(target_os = "macos")]
+    Audio(String),
+    Parameter {
+        script: String,
+        key: String,
+        value: String,
+    },
+}
+
+fn row(label: &str, value: &str, options: &[&str], secret: bool) -> FieldRow {
+    FieldRow {
+        x: 0,
+        y: 0,
+        w: 670,
+        label: label.into(),
+        value: value.into(),
+        secret,
+        index: options.iter().position(|o| *o == value).unwrap_or_default() as i32,
+        options: ModelRc::new(VecModel::from(
+            options.iter().map(|o| (*o).into()).collect::<Vec<_>>(),
+        )),
+    }
+}
+fn show(ui: &Studio, title: &str, msg: &str, action: &str, rows: Vec<FieldRow>) {
+    ui.set_fields(ModelRc::new(VecModel::from(rows)));
+    ui.set_message(msg.into());
+    ui.set_problem(Default::default());
+    ui.set_action(action.into());
+    ui.set_dialog(title.into());
+}
+
+impl Edit {
+    pub(super) fn change(&mut self, ui: &Studio, i: usize, text: String) {
+        match self {
+            Self::Output(_, values) => {
+                if let Some(v) = values.get_mut(i) {
+                    v.value = if crop(v.key) {
+                        text.trim()
+                            .replace(',', ".")
+                            .parse::<f64>()
+                            .map(|n| (n / 100.).to_string())
+                            .unwrap_or_default()
+                    } else {
+                        text
+                    };
+                    ui.set_preview(ModelRc::new(VecModel::from(preview(values))));
+                }
+            }
+            #[cfg(target_os = "macos")]
+            Self::Audio(name) => *name = text,
+            Self::Parameter { value, .. } => *value = text,
+            _ => {}
+        }
+    }
+
+    pub(super) fn accept(&self, app: &mut App, ui: &Studio) -> Result<(), String> {
+        match self {
+            Self::Output(id, values) => output_form::save(
+                id,
+                &values.iter().map(|f| f.value.clone()).collect::<Vec<_>>(),
+            )?,
+            #[cfg(target_os = "macos")]
+            Self::Audio(name) => {
+                audio::choose(if name == "Off" { "" } else { name })?;
+                app.shared.lock().unwrap().restart_audio = true;
+            }
+            Self::Restore(p) => backup::restore(app, (**p).clone())?,
+            Self::Parameter { script, key, value } => {
+                let v = if ui.get_color_mode() {
+                    let c = ui.get_swatch();
+                    format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue())
+                } else {
+                    value.chars().take(256).collect()
+                };
+                app.shared.lock().unwrap().p.params[script][key] = json!(v);
+                app.save();
+            }
+            Self::None => {}
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn audio(&mut self, ui: &Studio) {
+        let names = audio::choices();
+        let mut options = vec!["Off"];
+        for name in &names {
+            if names.iter().filter(|n| *n == name).count() == 1 && name != "Off" {
+                options.push(name);
+            }
+        }
+        let current = audio::selection();
+        let name = if options.contains(&current.as_str()) {
+            current.as_str()
+        } else {
+            "Off"
+        };
+        *self = Self::Audio(name.into());
+        show(ui,"Audio input","macOS has no automatic Windows loopback. Select a routed audio device or microphone. Only audio effects use this input.","Apply",vec![row("Input device",name,&options,false)]);
+    }
+
+    pub(super) fn output(&mut self, ui: &Studio, f: &'static keyboards::Family) {
+        match output_form::load(f.id) {
+            Ok(fields) => self.configure(ui, f, fields),
+            Err(e) => show(ui, f.title, &e, "", vec![]),
+        }
+    }
+
+    pub(super) fn configure(
+        &mut self,
+        ui: &Studio,
+        f: &'static keyboards::Family,
+        fields: Vec<output_form::Field>,
+    ) {
+        let rows = fields
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                let value = if crop(v.key) {
+                    format!("{}", number(&v.value) * 100.)
+                } else {
+                    v.value.clone()
+                };
+                let label = v.label.replace("(0–1)", "(%)");
+                let mut field = row(
+                    &label,
+                    &value,
+                    v.choices,
+                    matches!(v.key, "token" | "password"),
+                );
+                (field.x, field.y, field.w) = match v.key {
+                    "brightness" => (12, 33, 142),
+                    "fps" => (166, 33, 146),
+                    "mode" => (362, 33, 145),
+                    "rotation" => (520, 33, 143),
+                    "mirror" => (520, 91, 143),
+                    "x" => (362, 177, 145),
+                    "y" => (520, 177, 143),
+                    "width" => (362, 236, 145),
+                    "height" => (520, 236, 143),
+                    _ => (12, 119 + 56 * i as i32, 300),
+                };
+                field
+            })
+            .collect();
+        ui.set_preview(ModelRc::new(VecModel::from(preview(&fields))));
+        *self = Self::Output(f.id, fields);
+        show(ui, f.title, f.models, "Save", rows);
+    }
+
+    pub(super) fn transfer(&mut self, app: &App, ui: &Studio, save: bool) {
+        let mut handle = || -> Result<(), String> {
+            let Some(path) = platform::choose_backup(save)? else {
+                return Ok(());
+            };
+            if save {
+                let p = app.shared.lock().unwrap().p.clone();
+                backup::export(&path, &p)?;
+                show(ui, "Settings exported", &path.to_string_lossy(), "", vec![]);
+            } else {
+                let (p, message) = backup::prepare_import(&path, &app.market)?;
+                *self = Self::Restore(Box::new(p));
+                show(ui, "Import settings", &message, "Replace", vec![]);
+            }
+            Ok(())
+        };
+        if let Err(e) = (handle)() {
+            show(ui, "Profile backup", &e, "", vec![])
+        }
+    }
+
+    pub(super) fn parameter(&mut self, app: &mut App, ui: &Studio, x: i32, y: i32) -> bool {
+        let mut state = app.shared.lock().unwrap();
+        let p = &mut state.p;
+        if p.mode != 2 {
+            return false;
+        }
+        let per = app.layout.fields();
+        let pages = app.fields.len().div_ceil(per);
+        let dx = x - app.layout.panel() - 1;
+        if app.schema != p.script || !(0..245).contains(&dx) {
+            return true;
+        }
+        let nav = app.layout.field_nav();
+        if pages > 1 && (nav..nav + 36).contains(&y) {
+            if dx >= 207 {
+                app.field_page = (app.field_page + 1) % pages;
+            }
+            if dx < 38 {
+                app.field_page = (app.field_page + pages - 1) % pages;
+            }
+            return true;
+        }
+        let dy = y - 212;
+        if dy < 0 || dy % 58 >= 52 || dy / 58 >= per as i32 {
+            return true;
+        }
+        let i = app.field_page * per + (dy / 58) as usize;
+        let Some(f) = app.fields.get(i) else {
+            return true;
+        };
+        let val = current(p, f);
+        let key = f["property"].as_str().unwrap_or("");
+        let label = f["label"].as_str().unwrap_or(key);
+        match kind(f).as_str() {
+            "number" | "hue" => {
+                app.drag = 10 + i as i32;
+                drop(state);
+                app.moving(x, y);
+            }
+            "boolean" => {
+                p.params[&p.script][key] = json!(val != true);
+                drop(state);
+                app.save();
+            }
+            ty @ ("color" | "list" | "combobox" | "text" | "textfield") => {
+                let value = val.as_str().unwrap_or("");
+                *self = Self::Parameter {
+                    script: p.script.clone(),
+                    key: key.into(),
+                    value: value.into(),
+                };
+                let rows = if ty == "color" {
+                    ui.set_color_mode(true);
+                    ui.set_swatch(color(
+                        u32::from_str_radix(value.trim_start_matches('#'), 16).unwrap_or(0),
+                    ));
+                    vec![]
+                } else {
+                    let options = if matches!(ty, "list" | "combobox") {
+                        f["values"]
+                            .as_str()
+                            .unwrap_or("")
+                            .split(',')
+                            .map(str::trim)
+                            .collect()
+                    } else {
+                        vec![]
+                    };
+                    vec![row(label, value, &options, false)]
+                };
+                show(ui, label, "Effect settings", "Apply", rows);
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
+fn crop(k: &str) -> bool {
+    matches!(k, "x" | "y" | "width" | "height")
+}
+fn number(s: &str) -> f32 {
+    s.parse().unwrap_or(0.)
+}
+pub(super) fn preview(fields: &[output_form::Field]) -> Vec<Color> {
+    let get = |key: &str| {
+        fields
+            .iter()
+            .find(|f| f.key == key)
+            .map_or("", |f| &f.value)
+    };
+    let [x, y, w, h] = ["x", "y", "width", "height"].map(|k| number(get(k)).clamp(0., 1.));
+    let brightness = (number(get("brightness")) / 100.).clamp(0., 1.);
+    let mut pixels = Vec::with_capacity(196);
+    for j in 0..6 {
+        for i in 0..16 {
+            let col = if get("mirror") == "true" { 15 - i } else { i };
+            let t = if get("mode") == "average" {
+                0.5
+            } else {
+                match get("rotation") {
+                    "90" => j as f32 / 5.,
+                    "180" => (15 - col) as f32 / 15.,
+                    "270" => (5 - j) as f32 / 5.,
+                    _ => col as f32 / 15.,
+                }
+            };
+            let t = (x + t * w).min(1.);
+            pixels.push(color(tone(
+                [
+                    (75. + 102. * t) as u8,
+                    (235. - 134. * t) as u8,
+                    (177. + 78. * t) as u8,
+                ],
+                brightness,
+            )));
+        }
+    }
+    for j in 0..5 {
+        for i in 0..20 {
+            let (a, b) = ((i as f32 + 0.5) / 20., (j as f32 + 0.5) / 5.);
+            pixels.push(color(
+                if (x..x + w).contains(&a) && (y..y + h).contains(&b) {
+                    0x347963
+                } else {
+                    0x272d37
+                },
+            ));
+        }
+    }
+    pixels
+}

@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(not(nexus_slint))]
 use windows_sys::Win32::UI::Controls::Dialogs::*;
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
@@ -36,7 +37,7 @@ impl Layout {
     pub fn empty_hint_y(self) -> i32 {
         self.grid() + 8
     }
-    fn field_nav(self) -> i32 {
+    pub(super) fn field_nav(self) -> i32 {
         self.h - 100
     }
     pub fn fields(self) -> usize {
@@ -53,6 +54,7 @@ impl Layout {
         (idx < self.count()).then_some((idx, dx % pitch >= pitch - 33 && dy % 46 < 25))
     }
 }
+#[cfg(any(not(nexus_slint), test))]
 pub(super) fn viewport(w: i32, h: i32) -> (i32, i32, i32, i32) {
     let width = w.min(h * W / H).max(1);
     let height = h.min(w * H / W).max(1);
@@ -75,10 +77,10 @@ fn prop(f: &Value, k: &str) -> f64 {
             0.
         })
 }
-fn kind(f: &Value) -> String {
+pub(super) fn kind(f: &Value) -> String {
     f["type"].as_str().unwrap_or("").to_ascii_lowercase()
 }
-fn current<'a>(p: &'a Profile, f: &'a Value) -> &'a Value {
+pub(super) fn current<'a>(p: &'a Profile, f: &'a Value) -> &'a Value {
     p.params[&p.script]
         .get(f["property"].as_str().unwrap_or(""))
         .unwrap_or(&f["initial"])
@@ -209,6 +211,7 @@ impl App {
             c.button(x + 207, y, 38, "›", false);
         }
     }
+    #[cfg(not(nexus_slint))]
     pub(super) unsafe fn field_click(&mut self, h: HWND, x: i32, y: i32) -> bool {
         let p = self.shared.lock().unwrap().p.clone();
         if p.mode != 2 {

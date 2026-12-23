@@ -1,0 +1,363 @@
+use super::*;
+
+#[test]
+fn editor_groups_snaps_aligns_and_resets() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.tab = 1;
+    let key = |n: usize| (228 + app.keys[n].x, 94 + app.keys[n].y);
+    let (a, b) = (key(0), key(1));
+    app.click(a.0, a.1, false);
+    app.click(b.0, b.1, true);
+    app.moving(b.0 + 12, b.1 + 9);
+    app.drag = -1;
+    assert_eq!(&app.shared.lock().unwrap().p.offsets[..2], &[(10, 5); 2]);
+    app.click(610, 500, false);
+    let x = |n: usize| app.keys[n].x + app.shared.lock().unwrap().p.offsets[n].0;
+    assert_eq!(x(0), x(1));
+    app.click(220, 570, false);
+    assert_eq!(app.shared.lock().unwrap().p.offsets, [(0, 0); 104]);
+    assert!(app.selected.is_empty());
+}
+
+#[test]
+fn all_screens_render_without_hardware() {
+    let mut app = App::with_state(initial(Profile::default()));
+    for tab in 0..6 {
+        app.tab = tab;
+        let scene = Canvas::default();
+        unsafe {
+            app.draw(&scene);
+        }
+        assert!(scene.items.borrow().len() > 20);
+    }
+}
+
+#[test]
+fn legacy_mac_backup_maps_to_windows_limits() {
+    let mut old = json!({"format":"rgb-hub/macos","version":1,"effect":"aurora","brightness":0.42,"speed":4.0,"outputs":{"lamp":false}});
+    let p = backup::decode(old.to_string().as_bytes()).unwrap();
+    assert_eq!(
+        (p.level, p.speed, p.outputs["lamp"].as_bool()),
+        (42, 300, Some(false))
+    );
+    old["brightness"] = json!(-1);
+    assert!(backup::decode(old.to_string().as_bytes()).is_err());
+}
+
+#[test]
+fn invalid_backup_never_changes_the_active_files() {
+    for path in [Profile::path(), keyboards::settings_path()] {
+        assert!(backup::verify_destination(&path).is_err());
+    }
+}
+
+#[test]
+fn missing_script_falls_back_without_installing() {
+    let mut p = Profile::default();
+    p.mode = 2;
+    p.script = "market:missing".into();
+    let dir = std::env::temp_dir().join(format!("backup-test-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let file = dir.join("settings.json");
+    backup::export(&file, &p).unwrap();
+    let (import, msg) = backup::prepare_import(&file, &market::Market::new()).unwrap();
+    assert_eq!(import.mode, 0);
+    assert!(import.script.is_empty() && msg.contains("not installed"));
+    assert_eq!(p.mode, 2);
+    fs::remove_file(file).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn mapping_preview_tracks_mirror_crop_and_brightness() {
+    let mut fields = output_form::defaults("lamp");
+    let original = dialog::preview(&fields);
+    let change = |fields: &mut [output_form::Field], key: &str, v: &str| {
+        fields.iter_mut().find(|f| f.key == key).unwrap().value = v.into();
+    };
+    change(&mut fields, "mirror", "true");
+    assert_eq!(dialog::preview(&fields)[0], original[15]);
+    change(&mut fields, "width", "0.5");
+    assert_ne!(dialog::preview(&fields)[96 + 19], original[96 + 19]);
+    change(&mut fields, "brightness", "0");
+    assert_eq!(dialog::preview(&fields)[0], color(0));
+}
+
+// Exercise the real cache, background installer, profile and output files in a
+// separate process. Never redirect HOME while other test threads are running.
+#[test]
+fn offline_workflows() {
+    if std::env::var_os("NEXUS_TEST_CHILD").is_some() {
+        let root = PathBuf::from(std::env::var_os("NEXUS_TEST_CHILD").unwrap());
+        assert!(Profile::path().starts_with(&root));
+        assert!(market::cache().starts_with(&root));
+        let mut app = App::with_state(initial(Profile::default()));
+        app.tab = 4;
+        app.market.query = "Gravimeter".into();
+        app.market.source = 3;
+        let key = app.market.matches()[0].key.clone();
+        app.click(950, 200, false);
+        assert!(app.market.pending.is_some());
+        let start = Instant::now();
+        while app.market.pending.is_some() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            app.market.poll();
+            thread::sleep(Duration::from_millis(10));
+        }
+        let script = format!("market:{key}");
+        let mut p = Profile::default();
+        let id = app
+            .ids(&p)
+            .into_iter()
+            .find(|&id| {
+                id > EFFECTS.len()
+                    && app.market.rows[id - EFFECTS.len() - 1].local.as_ref() == Some(&script)
+            })
+            .unwrap();
+        app.choose(&mut p, id);
+        app.toggle_star(&mut p, id);
+        assert!(app.favorite(&p, id));
+        assert_eq!(p.script, script);
+        let source = store::load(&script).unwrap();
+        assert!(!native::metadata(&source, &Value::Null).0.is_empty());
+        assert!(native::probe(&source)
+            .unwrap()
+            .as_flattened()
+            .iter()
+            .any(|&v| v > 0));
+        app.shared.lock().unwrap().p = p;
+        app.save();
+        let path = root.join("studio-backup.json");
+        backup::export(&path, &app.shared.lock().unwrap().p).unwrap();
+        app.click(950, 200, false);
+        assert_eq!(app.shared.lock().unwrap().p.mode, 0);
+        assert!(store::load(&script).is_err());
+        let (p, _) = backup::prepare_import(&path, &app.market).unwrap();
+        backup::restore(&mut app, p).unwrap();
+        assert_eq!(
+            Profile::parse(&fs::read_to_string(Profile::path()).unwrap()).mode,
+            0
+        );
+        let fields = output_form::load("mqtt").unwrap();
+        let mut values: Vec<_> = fields.iter().map(|f| f.value.clone()).collect();
+        let brightness = fields.iter().position(|f| f.key == "brightness").unwrap();
+        values[brightness] = "38".into();
+        output_form::save("mqtt", &values).unwrap();
+        values[brightness] = "110".into();
+        assert!(output_form::save("mqtt", &values).is_err());
+        assert_eq!(output_form::load("mqtt").unwrap()[brightness].value, "38");
+        filtered_downloads(&root);
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("nexus-workflows-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let result = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("HOME", &dir)
+        .env("LOCALAPPDATA", &dir)
+        .env("NEXUS_TEST_CHILD", &dir)
+        .arg("offline_workflows")
+        .arg("--nocapture")
+        .status()
+        .unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(result.success());
+}
+
+#[test]
+fn download_button_counts_all_pages_in_english() {
+    let profile = Profile {
+        language: "en".into(),
+        ..Profile::default()
+    };
+    let mut app = App::with_state(initial(profile.clone()));
+    app.market.source = 3;
+    app.market.page = 1;
+    let count = app
+        .market
+        .matches()
+        .iter()
+        .filter(|r| r.downloadable())
+        .count();
+    let canvas = Canvas::default();
+    unsafe {
+        app.market.draw(&canvas, &profile);
+    }
+    let label = format!("Download all ({count})");
+    assert!(canvas
+        .items
+        .borrow()
+        .iter()
+        .any(|n| n.label.as_str() == label));
+    app.market.filter = 3;
+    app.market.click(740, 630);
+    assert!(app.market.pending.is_none());
+}
+
+fn filtered_downloads(root: &std::path::Path) {
+    let mut m = market::Market::new();
+    // Keep a small set of real local recipes, plus unrelated and unsupported rows.
+    let mut kept = 0;
+    m.rows.retain(|r| {
+        if r.source != 3 || r.audio || r.missing_api().is_some() {
+            return true;
+        }
+        kept += 1;
+        kept <= 12
+    });
+    m.source = 3;
+    m.filter = 2;
+    m.query = "wled".into();
+    let keys: Vec<_> = m
+        .matches()
+        .iter()
+        .filter(|r| r.missing_api().is_none())
+        .map(|r| r.key.clone())
+        .collect();
+    assert!(keys.len() > market::PAGE);
+    let dir = market::cache();
+    assert!(dir.starts_with(root));
+    // A previous install must not be overwritten. One failed install must
+    // not prevent the final page from being processed.
+    m.install(keys[0].clone());
+    wait_for_downloads(&mut m);
+    let existing = dir.join(format!("{}.json", keys[0]));
+    fs::write(&existing, br#"{"ok":true,"previous":true}"#).unwrap();
+    fs::create_dir(dir.join(format!("{}.html", keys[1]))).unwrap();
+    m.page = 1;
+    m.click(740, 630);
+    assert!(
+        m.pending.is_some(),
+        "all-pages button should start a download"
+    );
+    m.query = "no longer matches".into();
+    m.source = 2;
+    wait_for_downloads(&mut m);
+    let progress = m.batch.as_ref().unwrap();
+    assert_eq!(
+        (progress.done, progress.total, progress.failed),
+        (keys.len() - 1, keys.len() - 1, 1)
+    );
+    assert!(fs::read_to_string(existing).unwrap().contains("previous"));
+    for r in &m.rows {
+        if r.key == keys[1] {
+            assert!(!r.reason.is_empty());
+        } else if keys.contains(&r.key) {
+            assert!(r.local.is_some(), "missing {}", r.title);
+        } else {
+            assert!(
+                !dir.join(format!("{}.json", r.key)).exists(),
+                "unexpected {}",
+                r.title
+            );
+        }
+    }
+    m.click(740, 630);
+    assert!(m.pending.is_none());
+
+    m.source = 4;
+    m.filter = 0;
+    m.query.clear();
+    m.click(740, 630);
+    m.click(740, 630);
+    wait_for_downloads(&mut m);
+    let batch = m.batch.unwrap();
+    assert!(batch.cancelled && batch.done < batch.total);
+}
+
+fn wait_for_downloads(m: &mut market::Market) {
+    let start = Instant::now();
+    while m.pending.is_some() {
+        assert!(start.elapsed() < Duration::from_secs(30));
+        m.poll();
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn wled_live_and_release() {
+    let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let dest = socket.local_addr().unwrap();
+    let feed = inputs::Feed::listen(socket).unwrap();
+    let sender = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let frame = [[19, 25, 45]; 87];
+    sender.send_to(&packet(&frame), dest).unwrap();
+    let wait_for = |expected| {
+        let until = Instant::now() + Duration::from_secs(2);
+        while feed.read() != expected {
+            assert!(Instant::now() < until);
+            thread::sleep(Duration::from_millis(5));
+        }
+    };
+    wait_for(Some(models::expand(frame)));
+    sender.send_to(&[2, 0], dest).unwrap();
+    wait_for(None);
+}
+
+#[test]
+#[ignore = "fetches pinned effects into a disposable cache"]
+fn online_workflows() {
+    // When run explicitly, prepare the full input test corpus without touching
+    // the user's installed scripts or enabling macOS audio capture.
+    if let Some(dir) = std::env::var_os("NEXUS_ONLINE_TEST_CHILD") {
+        assert!(market::cache().starts_with(&dir));
+        let m = market::Market::new();
+        for (repo, title) in [
+            ("", "Perlin Hue"),
+            ("", "Audio Bubbles"),
+            ("Pixelblaze", "KITT"),
+            ("WLED", "Rainbow"),
+            ("LedFx", "Bands"),
+            ("OpenRGB", "Comet"),
+            ("FastLED", "Pacifica"),
+        ] {
+            let item = m
+                .rows
+                .iter()
+                .find(|r| {
+                    r.variants()
+                        .any(|v| v.title == title && (repo.is_empty() || v.repo == repo))
+                })
+                .unwrap();
+            store::install(&item.key).unwrap_or_else(|e| panic!("{title}: {e}"));
+        }
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("nexus-network-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let ok = [
+        "online_workflows",
+        "marketplace_streams",
+        "community_streams",
+        "native::tests::audit",
+    ]
+    .iter()
+    .all(|test| {
+        std::process::Command::new(std::env::current_exe().unwrap())
+            .env("HOME", &dir)
+            .env("LOCALAPPDATA", &dir)
+            .env("NEXUS_ONLINE_TEST_CHILD", &dir)
+            .env_remove("RGB_NEXUS_LOOPBACK_DEVICE")
+            .args(["--ignored", "--nocapture", test])
+            .status()
+            .unwrap()
+            .success()
+    });
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(ok);
+}
+
+#[test]
+fn unchanged_previews_keep_their_image_handles() {
+    let a = Canvas::default();
+    a.bitmap(0, 0, 10, 10, 1, 1, &[0x227788]);
+    let first = a.items.borrow()[0].clone();
+    let b = Canvas {
+        previous: Some(Rc::new(VecModel::from(vec![first.clone()]))),
+        ..Default::default()
+    };
+    b.bitmap(0, 0, 10, 10, 1, 1, &[0x227788]);
+    assert_eq!(b.items.borrow()[0], first);
+    b.items.borrow_mut().clear();
+    b.bitmap(0, 0, 10, 10, 1, 1, &[0x227789]);
+    assert_ne!(b.items.borrow()[0], first);
+}

@@ -1,19 +1,29 @@
 use super::*;
-mod backup;
+pub(super) mod backup;
 mod catalog;
 mod choices;
 mod controls;
-mod lang;
+#[cfg(nexus_slint)]
+#[path = "../../../studio/src/frontend.rs"]
+mod frontend;
+pub(crate) mod lang;
+#[cfg(nexus_slint)]
+pub use frontend::run;
+#[cfg(nexus_slint)]
+use frontend::{about_logo, Canvas};
 mod library;
+#[cfg(not(nexus_slint))]
 mod output_dialog;
 use choices::*;
 use controls::*;
 use lang::*;
 use library::*;
+#[cfg(not(nexus_slint))]
 use std::{
     mem::zeroed,
     ptr::{null, null_mut},
 };
+#[cfg(not(nexus_slint))]
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::{Dwm::*, Gdi::*},
@@ -31,9 +41,11 @@ const PANEL: u32 = 0x191d24;
 const MINT: u32 = 0x5de6bd;
 const DIM: u32 = 0x9ca8b8;
 const WHITE: u32 = 0xf2f5fc;
+#[cfg(not(nexus_slint))]
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
+#[cfg(not(nexus_slint))]
 fn rgb(c: u32) -> u32 {
     c.swap_bytes() >> 8
 }
@@ -41,7 +53,9 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     let v = |a: u8| (a as f32 * k) as u32;
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
+#[cfg(not(nexus_slint))]
 struct Canvas(HDC);
+#[cfg(not(nexus_slint))]
 impl Canvas {
     unsafe fn rect(&self, x: i32, y: i32, w: i32, h: i32, r: i32, c: u32) {
         let brush = GetStockObject(DC_BRUSH);
@@ -135,7 +149,9 @@ struct App {
 }
 impl App {
     fn new() -> Self {
-        let shared = start();
+        Self::with_state(start())
+    }
+    fn with_state(shared: Shared) -> Self {
         let p = shared.lock().unwrap().p.clone();
         use_language(&p.language);
         let page = 0;
@@ -172,7 +188,10 @@ impl App {
         app
     }
     fn save(&mut self) {
-        self.error = self.shared.lock().unwrap().p.save().is_err();
+        let p = self.shared.lock().unwrap().p.clone();
+        self.error = p.save().is_err();
+        #[cfg(target_os = "macos")]
+        rgb_hub::mac_output::configure(&p.outputs);
     }
     fn turn(&mut self, step: i32) {
         if let Some(list) = &mut self.picker {
@@ -329,7 +348,7 @@ impl App {
                 );
             }
         }
-        if self.tab == 0 && live && active == "rust" {
+        if self.tab == 0 && live && matches!(active.as_str(), "rust" | "desktop") {
             c.rect(492, 19, 167, 34, 13, 0x203b37);
             c.text(492, 19, 167, 34, 15, MINT, "◉  WLED · UDP", true);
         }
@@ -439,7 +458,10 @@ impl App {
                 let (name, mut sample) = self.thumbnail(
                     i,
                     if self.hover == j as i32 {
-                        (GetMessageTime() % 600000) as f32 / 1000.
+                        {
+                            static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+                            START.get_or_init(Instant::now).elapsed().as_secs_f32()
+                        }
                     } else {
                         1.35
                     },
@@ -452,28 +474,33 @@ impl App {
                 for (ix, &cell) in CELLS.iter().enumerate() {
                     pixels[cell / 22 * 17 + cell % 22 - 1] = tone(sample[ix], 1.);
                 }
-                let mut info: BITMAPINFO = zeroed();
-                info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-                info.bmiHeader.biWidth = 17;
-                info.bmiHeader.biHeight = -6;
-                info.bmiHeader.biPlanes = 1;
-                info.bmiHeader.biBitCount = 32;
-                SetStretchBltMode(c.0, HALFTONE);
-                StretchDIBits(
-                    c.0,
-                    x + 5,
-                    y + 6,
-                    53,
-                    30,
-                    0,
-                    0,
-                    17,
-                    6,
-                    pixels.as_ptr() as _,
-                    &info,
-                    DIB_RGB_COLORS,
-                    SRCCOPY,
-                );
+                #[cfg(nexus_slint)]
+                c.bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
+                #[cfg(not(nexus_slint))]
+                {
+                    let mut info: BITMAPINFO = zeroed();
+                    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+                    info.bmiHeader.biWidth = 17;
+                    info.bmiHeader.biHeight = -6;
+                    info.bmiHeader.biPlanes = 1;
+                    info.bmiHeader.biBitCount = 32;
+                    SetStretchBltMode(c.0, HALFTONE);
+                    StretchDIBits(
+                        c.0,
+                        x + 5,
+                        y + 6,
+                        53,
+                        30,
+                        0,
+                        0,
+                        17,
+                        6,
+                        pixels.as_ptr() as _,
+                        &info,
+                        DIB_RGB_COLORS,
+                        SRCCOPY,
+                    );
+                }
                 let group = self.group(i);
                 c.text(
                     x + 64,
@@ -634,6 +661,8 @@ impl App {
             );
         }
         if self.tab == 2 {
+            #[cfg(target_os = "macos")]
+            c.button(644, 19, 184, "Audio input…", false);
             c.rect(215, 558, 858, 83, 15, PANEL);
             c.label(237, 565, 465, 18, WHITE, "WLED · UDP   /   127.0.0.1:21324");
             c.label(237, 596, 605, 14, DIM, "DRGB   ·   87 LED");
@@ -670,7 +699,11 @@ impl App {
                 850,
                 18,
                 DIM,
-                "Priorité : jeu actif, puis WLED UDP, puis effet sélectionné.",
+                if cfg!(target_os = "macos") {
+                    "Windows game SDKs unavailable · WLED UDP takes priority over desktop effects."
+                } else {
+                    "Priorité : jeu actif, puis WLED UDP, puis effet sélectionné."
+                },
             );
             for (i, (id, name)) in [
                 ("sdk", "Razer Chroma · natif / REST"),
@@ -693,7 +726,9 @@ impl App {
                     400,
                     16,
                     if on { MINT } else { DIM },
-                    if on {
+                    if cfg!(target_os = "macos") {
+                        "Windows only"
+                    } else if on {
                         if game.is_empty() {
                             "En direct"
                         } else {
@@ -738,7 +773,8 @@ impl App {
                 let note = notes[family.id].as_str();
                 let setup = note.is_some_and(|n| n != "Ready");
                 let error = reason.is_some();
-                let available = self.output_page == 2 || detected.iter().any(|id| id == family.id);
+                let available = supported(family.id)
+                    && (self.output_page == 2 || detected.iter().any(|id| id == family.id));
                 let muted = 0x747c88;
                 c.rect(
                     x,
@@ -765,7 +801,9 @@ impl App {
                     24,
                     15,
                     if available { DIM } else { muted },
-                    if available && on {
+                    if !supported(family.id) {
+                        "Windows only"
+                    } else if available && on {
                         reason.or(note.filter(|_| setup)).unwrap_or(family.models)
                     } else {
                         family.models
@@ -812,7 +850,9 @@ impl App {
                     &text,
                     true,
                 );
-                c.button(x + width - 125, y + 12, 36, "⚙", false);
+                if supported(family.id) {
+                    c.button(x + width - 125, y + 12, 36, "⚙", false);
+                }
                 if available {
                     c.button(
                         x + width - 83,
@@ -894,16 +934,20 @@ impl App {
             );
             c.label(338, 455, 450, 16, DIM, "Created by Fensoft");
             c.button(820, 437, 228, "github.com/fensoft", true);
-            c.label(216,531,850,16,DIM,"Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir.");
+            c.label(216,531,850,16,DIM,if cfg!(target_os="macos") { "Closing the window keeps lighting active. Use the menu bar to reopen Studio." } else { "Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir." });
             c.button(217, 581, 200, "Quitter RGB Nexus", false);
         }
         c.rect(190, l.h - 53, l.w - 190, 1, 0, 0x2a303a);
         let render_error = self.shared.lock().unwrap().render_error.clone();
         let source = if self.error {
             "Échec de sauvegarde"
+        } else if let Some(message) = render_error.as_deref() {
+            message
         } else if !usb {
             "Waiting for an output"
-        } else if active == "rust" && connected {
+        } else if (active == "rust" || (cfg!(target_os = "macos") && active == "desktop"))
+            && connected
+        {
             if live {
                 "WLED   /   DRGB"
             } else if paused {
@@ -920,7 +964,7 @@ impl App {
                             r.variant(self.origin_filter).title.as_str()
                         })
                 } else {
-                    render_error.as_deref().unwrap_or("Chargement…")
+                    "Chargement…"
                 }
             } else {
                 EFFECTS[p.effect].id
@@ -1067,7 +1111,9 @@ impl App {
                     if (left + width - 83..left + width - 13).contains(&x)
                         && (top + 12..top + 48).contains(&y)
                     {
-                        if self.output_page != 2 && !detected.iter().any(|id| id == family.id) {
+                        if !supported(family.id)
+                            || self.output_page != 2 && !detected.iter().any(|id| id == family.id)
+                        {
                             return false;
                         }
                         let on = keyboards::enabled(&p.outputs, family.id);
@@ -1221,6 +1267,7 @@ fn maclock_logo_decodes() {
     assert_eq!(pixels.len(), (w * h) as usize);
     assert!(pixels.iter().any(|&p| p != PANEL));
 }
+#[cfg(not(nexus_slint))]
 unsafe fn about_logo(c: &Canvas) {
     let &(w, h, ref pixels) = about_pixels();
     let mut info: BITMAPINFO = zeroed();
@@ -1247,6 +1294,7 @@ unsafe fn about_logo(c: &Canvas) {
     );
     SetStretchBltMode(c.0, old);
 }
+#[cfg(not(nexus_slint))]
 unsafe fn logo() -> HICON {
     let icon = LoadIconW(GetModuleHandleW(null()), 1 as *const u16);
     if icon.is_null() {
@@ -1255,6 +1303,7 @@ unsafe fn logo() -> HICON {
         icon
     }
 }
+#[cfg(not(nexus_slint))]
 unsafe fn tray(h: HWND, action: u32) {
     let mut n: NOTIFYICONDATAW = zeroed();
     n.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
@@ -1267,9 +1316,13 @@ unsafe fn tray(h: HWND, action: u32) {
     n.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(action, &n);
 }
+#[cfg(not(nexus_slint))]
 unsafe fn show(h: HWND) {
     ShowWindow(h, SW_RESTORE);
     SetForegroundWindow(h);
+}
+fn supported(id: &str) -> bool {
+    !cfg!(target_os = "macos") || !matches!(id, "acer" | "asus" | "msi")
 }
 fn output_gear(
     layout: Layout,
@@ -1281,9 +1334,11 @@ fn output_gear(
     rows.iter().copied().enumerate().find_map(|(i, f)| {
         let left = 215 + (i as i32 % 2) * (width + 10) + width - 125;
         let top = 84 + (i as i32 / 2) * 63 + 12;
-        ((left..left + 36).contains(&x) && (top..top + 36).contains(&y)).then_some(f)
+        (supported(f.id) && (left..left + 36).contains(&x) && (top..top + 36).contains(&y))
+            .then_some(f)
     })
 }
+#[cfg(not(nexus_slint))]
 unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let ptr = GetWindowLongPtrW(h, GWLP_USERDATA) as *mut App;
     if ptr.is_null() {
@@ -1604,6 +1659,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
     InvalidateRect(h, null(), 0);
     0
 }
+#[cfg(not(nexus_slint))]
 fn ensure_chroma() {
     use std::os::windows::process::CommandExt;
     let Some(root) = std::env::var_os("SystemRoot") else {
@@ -1640,6 +1696,7 @@ fn ensure_chroma() {
         }
     });
 }
+#[cfg(not(nexus_slint))]
 pub fn run() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1735,7 +1792,10 @@ fn gear_targets_only_its_output() {
             for (i, f) in rows.iter().enumerate() {
                 let right = 215 + (i as i32 % 2) * (width + 10) + width;
                 let y = 84 + (i as i32 / 2) * 63 + 30;
-                assert_eq!(output_gear(layout, &rows, right - 107, y).unwrap().id, f.id);
+                assert_eq!(
+                    output_gear(layout, &rows, right - 107, y).map(|row| row.id),
+                    supported(f.id).then_some(f.id)
+                );
                 assert!(output_gear(layout, &rows, right - 45, y).is_none());
             }
         }
