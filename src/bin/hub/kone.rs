@@ -13,8 +13,11 @@ pub(super) enum Model {
 }
 use Model::*;
 
-pub(super) fn identify(pid: u16, interface: i32) -> Option<Model> {
+pub(super) fn identify(pid: u16, interface: i32, usage: (u16, u16)) -> Option<Model> {
     let (model, expected) = match pid {
+        // Windows exposes the XTD's feature reports on MI_00/COL04.
+        // MI_01 is a keyboard and cannot accept TalkFX reports.
+        0x2e22 if cfg!(windows) => return (interface == 0 && usage == (0x0b, 0)).then_some(Xtd),
         0x2e22 => (Xtd, 1),
         0x2e27 | 0x2e2c => (Aimo, 1),
         0x2dd2 => (Pure, 2),
@@ -55,7 +58,8 @@ impl Model {
     }
     pub(super) fn send(self, d: &impl Transport, g: &Grid) -> Result<()> {
         let (len, n, stride) = match self {
-            Xtd => return feature(d, &talk(Some(zone(g, 0, 1)))),
+            // The rightmost fifth covers columns 15–17 (navigation and arrows).
+            Xtd => return feature(d, &talk(Some(zone(g, 4, 5)))),
             Air => {
                 let mut b = [0; 65];
                 b[1..10].copy_from_slice(&[16, 16, 11, 0, 9, 100, 100, 100, 6]);
@@ -102,9 +106,12 @@ fn xtd_talkfx() {
         talk(None),
         [16, 16, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     );
-    assert_eq!(identify(0x2e22, 0), None);
-    assert_eq!(identify(0x2e22, 1), Some(Xtd));
-    assert_eq!(identify(0x2c8e, 1), None);
-    assert_eq!(identify(0x2c92, 1), Some(Air));
-    assert_eq!(identify(0xffff, 1), None);
+    #[cfg(not(windows))]
+    {
+        assert_eq!(identify(0x2e22, 0, (0, 0)), None);
+        assert_eq!(identify(0x2e22, 1, (0, 0)), Some(Xtd));
+    }
+    assert_eq!(identify(0x2c8e, 1, (0, 0)), None);
+    assert_eq!(identify(0x2c92, 1, (0, 0)), Some(Air));
+    assert_eq!(identify(0xffff, 1, (0, 0)), None);
 }

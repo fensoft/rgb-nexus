@@ -22,6 +22,24 @@ pub(super) mod lighting;
 type Color = [u8; 3];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LampProfile {
+    Standard,
+    Esp,
+    SmkX51,
+}
+
+impl LampProfile {
+    fn report(self, id: u8) -> u8 {
+        // SMK reserves IDs 1..7 on the shared keyboard interface.
+        if self == Self::SmkX51 {
+            id + 7
+        } else {
+            id
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Protocol {
     Kone(kone::Model),
     Peripheral(&'static str, bool),
@@ -30,7 +48,7 @@ enum Protocol {
     Asus,
     Msi,
     Ducky(bool),
-    Lamp(bool),
+    Lamp(LampProfile),
     Wooting(bool),
     Razer { extended: bool, tx: u8, mode: u8 },
     Apex(bool),
@@ -52,8 +70,8 @@ impl Protocol {
             Self::Asus => "asus",
             Self::Msi => "msi",
             Self::Ducky(_) => "ducky",
-            Self::Lamp(true) => "lamp",
-            Self::Lamp(false) => "hid",
+            Self::Lamp(LampProfile::Esp) => "lamp",
+            Self::Lamp(_) => "hid",
             Self::Wooting(_) => "wooting",
             Self::Razer { .. } => "razer",
             Self::Apex(_) => "steel",
@@ -70,10 +88,11 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
     use Protocol::*;
     let kind = match (v, p, i, page, u) {
         (0x1e7d, _, _, _, _) if page != 0x59 => {
-            return kone::identify(p, i).map(Kone).into_iter().collect()
+            return kone::identify(p, i, (page, u)).map(Kone).into_iter().collect()
         }
-        (0xcafe, 0x4010, _, 0x59, _) => Lamp(true),
-        (_, _, _, 0x59, 1) => Lamp(false),
+        (0xcafe, 0x4010, _, 0x59, _) => Lamp(LampProfile::Esp),
+        (0x258a, 0x0016, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
+        (_, _, _, 0x59, 1) => Lamp(LampProfile::Standard),
         (0x31e3, _, _, 0x1337 | 0xff55, _)
             if p & 15 <= 2
                 && matches!(
@@ -336,10 +355,15 @@ impl<T: Transport> Device<T> {
                 start[..2].copy_from_slice(&[0x5d, 0xbc]);
                 feature(&d, &start)?;
             }
-            Protocol::Lamp(esp) => {
+            Protocol::Lamp(profile) => {
+                let esp = profile == LampProfile::Esp;
                 let mut a = [0; 23];
-                a[0] = 1;
-                if d.get_feature_report(&mut a)? != 23 || a[0] != 1 {
+                a[0] = profile.report(1);
+                if d.get_feature_report(&mut a)
+                    .map_err(|e| format!("LampArray GET attributes: {e}"))?
+                    != 23
+                    || a[0] != profile.report(1)
+                {
                     return Err("LampArray attributes".into());
                 }
                 let n = u16::from_le_bytes([a[1], a[2]]);
@@ -349,35 +373,49 @@ impl<T: Transport> Device<T> {
                     return Err("unsupported LampArray".into());
                 }
                 interval = 5.max((word(&a[19..]) as u64).div_ceil(1000).min(1000));
-                let mut coords = Vec::new();
-                for id in 0..n {
-                    let [lo, hi] = id.to_le_bytes();
-                    feature(&d, &[2, lo, hi])?;
-                    let mut b = [0; 29];
-                    b[0] = 3;
-                    if d.get_feature_report(&mut b)? != 29 || b[..3] != [3, lo, hi] {
-                        return Err("lamp descriptor mismatch".into());
+                // SMK X51 enumerates the same 87 ANSI positions as Nexus, in row order.
+                if profile == LampProfile::SmkX51
+                    && n == 87
+                    && word(&a[3..]) == 360000
+                    && word(&a[7..]) == 120000
+                {
+                    map.extend_from_slice(&CELLS);
+                } else {
+                    let mut coords = Vec::new();
+                    for id in 0..n {
+                        let [lo, hi] = id.to_le_bytes();
+                        feature(&d, &[profile.report(2), lo, hi])
+                            .map_err(|e| format!("LampArray SELECT {id}: {e}"))?;
+                        let mut b = [0; 29];
+                        b[0] = profile.report(3);
+                        if d.get_feature_report(&mut b)
+                            .map_err(|e| format!("LampArray GET lamp {id}: {e}"))?
+                            != 29
+                            || b[..3] != [profile.report(3), lo, hi]
+                        {
+                            return Err("lamp descriptor mismatch".into());
+                        }
+                        coords.push((word(&b[3..]), word(&b[7..])));
                     }
-                    coords.push((word(&b[3..]), word(&b[7..])));
-                }
-                let scale = |v: u32, max: u32, k: usize| {
-                    ((v as f64 * k as f64 / max.max(1) as f64).round() as usize).min(k)
-                };
-                let xmax = coords.iter().map(|p| p.0).max().unwrap();
-                let ymax = coords.iter().map(|p| p.1).max().unwrap();
-                for (x, y) in coords {
-                    let (x, y) = if esp {
-                        (
-                            (x as f64 / 19000.).round_ties_even() as usize,
-                            (y as f64 / 19000.).round_ties_even() as usize,
-                        )
-                    } else {
-                        (1 + scale(x, xmax, 20), scale(y, ymax, 5))
+                    let scale = |v: u32, max: u32, k: usize| {
+                        ((v as f64 * k as f64 / max.max(1) as f64).round() as usize).min(k)
                     };
-                    if x >= 22 || y >= 6 {
-                        return Err("lamp bounds".into());
+                    let xmax = coords.iter().map(|p| p.0).max().unwrap();
+                    let ymax = coords.iter().map(|p| p.1).max().unwrap();
+                    for (x, y) in coords {
+                        let (x, y) = if esp {
+                            (
+                                (x as f64 / 19000.).round_ties_even() as usize,
+                                (y as f64 / 19000.).round_ties_even() as usize,
+                            )
+                        } else {
+                            (1 + scale(x, xmax, 20), scale(y, ymax, 5))
+                        };
+                        if x >= 22 || y >= 6 {
+                            return Err("lamp bounds".into());
+                        }
+                        map.push(22 * y + x)
                     }
-                    map.push(22 * y + x)
                 }
             }
             Protocol::Vial => {
@@ -474,7 +512,7 @@ impl<T: Transport> Device<T> {
                 packet(d, &[0x41, 1])?;
                 wait(2)
             }
-            Protocol::Lamp(_) => feature(d, &[6, 0])?,
+            Protocol::Lamp(profile) => feature(d, &[profile.report(6), 0])?,
             Protocol::Wooting(_) => {
                 feature(d, &[0, 0xd0, 0xda, 33, 0, 0, 0, 0])?;
                 wait(50)
@@ -525,8 +563,8 @@ impl<T: Transport> Device<T> {
             Protocol::Corsair(_) => {
                 let _ = packet(&self.d, &[7, 4, 1]);
             }
-            Protocol::Lamp(_) => {
-                let _ = feature(&self.d, &[6, 1]);
+            Protocol::Lamp(profile) => {
+                let _ = feature(&self.d, &[profile.report(6), 1]);
             }
             Protocol::Qmk => {
                 let _ = qmk(&self.d, &self.restore);
@@ -538,6 +576,18 @@ impl<T: Transport> Device<T> {
         }
     }
     fn frame(&self, g: &Grid) -> Result<()> {
+        let first = self.send_frame(g);
+        if self.kind != Protocol::Lamp(LampProfile::SmkX51) || first.is_ok() {
+            return first;
+        }
+        // A reset or another lighting client may have restored autonomous mode.
+        // Reacquire once and replay the entire staged image, not just its tail.
+        wait(20);
+        self.activate().map_err(|e| format!("X51 reacquire: {e}"))?;
+        self.send_frame(g)
+    }
+
+    fn send_frame(&self, g: &Grid) -> Result<()> {
         let d = &self.d;
         match self.kind {
             Protocol::Acer => {
@@ -647,11 +697,21 @@ impl<T: Transport> Device<T> {
                     packet(d, &[7, 0x28, c as u8 + 1, 3, if c == 2 { 2 } else { 1 }])?
                 }
             }
-            Protocol::Lamp(esp) => {
+            Protocol::Lamp(profile) => {
+                let esp = profile == LampProfile::Esp;
+                // A uniform X51 effect needs a single 10-byte range, not 11
+                // fragmented 51-byte writes to the keyboard's 8-byte EP0.
+                if profile == LampProfile::SmkX51 && self.map.len() == 87 {
+                    let [r, gc, b] = g[self.map[0]];
+                    if self.map.iter().all(|&cell| g[cell] == [r, gc, b]) {
+                        return feature(d, &[profile.report(5), 1, 0, 0, 86, 0, r, gc, b, 255])
+                            .map_err(|e| format!("X51 range: {e}").into());
+                    }
+                }
                 for (i, chunk) in self.map.chunks(8).enumerate() {
                     let mut p = [0; 51];
                     p[..3].copy_from_slice(&[
-                        4,
+                        profile.report(4),
                         chunk.len() as u8,
                         (8 * i + chunk.len() == self.map.len()) as u8,
                     ]);
@@ -666,7 +726,10 @@ impl<T: Transport> Device<T> {
                         });
                         p[j + 3] = 255
                     }
-                    feature(d, &p)?;
+                    if profile == LampProfile::SmkX51 {
+                        wait(2);
+                    }
+                    feature(d, &p).map_err(|e| format!("LampArray frame group {i}: {e}"))?;
                 }
             }
             Protocol::Wooting(v3) => {
@@ -862,13 +925,22 @@ fn stream(device: &Device, stop: &AtomicBool, key: diagnostics::Key) -> Result<(
             }
             last = g;
         }
-        if check.elapsed() > Duration::from_secs(2) && matches!(device.kind, Protocol::Lamp(_)) {
-            let mut attrs = [0; 23];
-            attrs[0] = 1;
-            if device.d.get_feature_report(&mut attrs)? != 23 {
-                return Err("lamp disconnected".into());
+        if let Protocol::Lamp(profile) = device.kind {
+            if check.elapsed() > Duration::from_secs(2)
+                && (profile != LampProfile::SmkX51 || last_send.elapsed() > Duration::from_secs(2))
+            {
+                let mut attrs = [0; 23];
+                attrs[0] = profile.report(1);
+                if device
+                    .d
+                    .get_feature_report(&mut attrs)
+                    .map_err(|e| format!("LampArray health check: {e}"))?
+                    != 23
+                {
+                    return Err("lamp disconnected".into());
+                }
+                check = Instant::now()
             }
-            check = Instant::now()
         }
         let interval = device.interval.max(lighting::interval(device.kind.id()));
         #[cfg(target_os = "macos")]
@@ -886,7 +958,7 @@ struct Worker {
     handle: thread::JoinHandle<()>,
     choices: Vec<Protocol>,
 }
-fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
+fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
     let allowed = choices.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let quit = stop.clone();
@@ -897,7 +969,6 @@ fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
         let instance = hash.finish();
         let mut id = allowed[0].id();
         let result = (|| -> Result<()> {
-            let api = HidApi::new()?;
             let mut selected = None;
             for &kind in &allowed {
                 id = kind.id();
@@ -965,7 +1036,33 @@ fn worker(path: CString, choices: Vec<Protocol>) -> Worker {
         choices,
     }
 }
+// Check hotplug without opening every HID collection during RGB streaming.
+#[cfg(windows)]
+fn input_handles() -> Option<Vec<usize>> {
+    use win::Win32::UI::Input::{GetRawInputDeviceList, RAWINPUTDEVICELIST};
+    let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
+    let mut count = 0;
+    // The device count can change between calls. Fall back to discovery on error.
+    if unsafe { GetRawInputDeviceList(std::ptr::null_mut(), &mut count, size) } != 0 {
+        return None;
+    }
+    let mut list = Vec::<RAWINPUTDEVICELIST>::with_capacity(count as usize);
+    let read = unsafe { GetRawInputDeviceList(list.as_mut_ptr(), &mut count, size) };
+    if read as usize > list.capacity() || read == u32::MAX {
+        return None;
+    }
+    // Windows initialized exactly the returned number of entries.
+    unsafe {
+        list.set_len(read as usize);
+    }
+    let mut handles: Vec<_> = list.iter().map(|d| d.hDevice as usize).collect();
+    handles.sort_unstable();
+    Some(handles)
+}
+
 pub fn run() {
+    #[cfg(windows)]
+    let mut snapshot: Option<(Vec<usize>, Arc<HidApi>, Instant)> = None;
     #[cfg(not(target_os = "macos"))]
     let file = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
         .join("RgbHub/studio.json");
@@ -1004,13 +1101,40 @@ pub fn run() {
         lighting::refresh(&config);
         let mut seen = HashSet::new();
         let mut detected = HashSet::new();
-        if !state().suspended {
-            let Ok(api) = HidApi::new() else {
-                wait(1500);
-                continue;
+        let suspended = state().suspended;
+        #[cfg(windows)]
+        if suspended {
+            snapshot = None;
+        }
+        if !suspended {
+            #[cfg(windows)]
+            let handles = input_handles();
+            #[cfg(windows)]
+            let cached = snapshot
+                .as_ref()
+                .filter(|(old, _, time)| {
+                    Some(old) == handles.as_ref() && time.elapsed() < Duration::from_secs(300)
+                })
+                .map(|(_, api, _)| api.clone());
+            #[cfg(not(windows))]
+            let cached: Option<Arc<HidApi>> = None;
+            let api = if let Some(api) = cached {
+                api
+            } else {
+                let Ok(api) = HidApi::new() else {
+                    wait(1500);
+                    continue;
+                };
+                #[cfg(target_os = "macos")]
+                api.set_open_exclusive(false);
+                // Share the scanner snapshot instead of rescanning USB for each retry.
+                let api = Arc::new(api);
+                #[cfg(windows)]
+                {
+                    snapshot = handles.map(|h| (h, api.clone(), Instant::now()));
+                }
+                api
             };
-            #[cfg(target_os = "macos")]
-            api.set_open_exclusive(false);
             for info in api.device_list() {
                 let mut candidates = identify(
                     info.vendor_id(),
@@ -1046,7 +1170,7 @@ pub fn run() {
                 {
                     continue;
                 }
-                workers.insert(path.clone(), worker(path, choices));
+                workers.insert(path.clone(), worker(api.clone(), path, choices));
             }
         }
         state().detected = detected;
@@ -1070,6 +1194,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn xtd_only_uses_the_talkfx_collection() {
+        let xtd = |interface, page, usage| identify(0x1e7d, 0x2e22, interface, page, usage);
+        assert_eq!(xtd(0, 0x0b, 0), [Protocol::Kone(kone::Model::Xtd)]);
+        for (interface, page, usage) in [(0, 1, 2), (0, 0x0c, 1), (0, 0x0a, 0), (1, 1, 6)] {
+            assert!(xtd(interface, page, usage).is_empty());
+        }
+    }
+
     #[test]
     fn allowlist() {
         #[cfg(target_os = "macos")]
@@ -1138,6 +1272,101 @@ mod wire_tests {
             Ok(last.len() - 1)
         }
     }
+    #[test]
+    fn x51_replays_full_frame_after_interruption() {
+        struct Flaky(Fake);
+        impl Transport for Flaky {
+            fn send_feature_report(&self, b: &[u8]) -> Result<()> {
+                self.0.write(b)?;
+                if self.0 .0.borrow().len() == 2 {
+                    return Err("interrupted".into());
+                }
+                Ok(())
+            }
+            fn write(&self, _: &[u8]) -> Result<usize> {
+                unreachable!()
+            }
+            fn read_timeout(&self, _: &mut [u8], _: i32) -> Result<usize> {
+                unreachable!()
+            }
+            fn get_feature_report(&self, _: &mut [u8]) -> Result<usize> {
+                unreachable!()
+            }
+        }
+        let dev = Device {
+            d: Flaky(Fake::default()),
+            commit: None,
+            revision: 0,
+            kind: Protocol::Lamp(LampProfile::SmkX51),
+            map: (0..9).collect(),
+            restore: vec![],
+            interval: 20,
+        };
+        dev.frame(&[[1, 2, 3]; 132]).unwrap();
+        let log = dev.d.0 .0.into_inner();
+        assert_eq!(log.len(), 5);
+        assert_eq!(log[2], [13, 0]);
+        assert_eq!(log[0], log[3]);
+        assert_eq!(log[1], log[4]);
+    }
+    #[test]
+    fn x51_uniform_frame_is_one_range() {
+        let p = render(Protocol::Lamp(LampProfile::SmkX51), 87, 0);
+        assert_eq!(p, vec![vec![12, 1, 0, 0, 86, 0, 255, 128, 0, 255]]);
+    }
+    #[test]
+    fn lamp_report_ids() {
+        for (vid, pid, id) in [(0x258a, 0x0016, 11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
+            let kind = identify(vid, pid, 1, 0x59, 1)[0];
+            let dev = Device {
+                d: Fake::default(),
+                commit: None,
+                revision: 0,
+                kind,
+                map: CELLS.to_vec(),
+                restore: vec![],
+                interval: 20,
+            };
+            let mut grid = [[0; 3]; 132];
+            grid[CELLS[0]] = [1, 2, 3];
+            dev.frame(&grid).unwrap();
+            let packets = dev.d.0.into_inner();
+            assert_eq!(packets.len(), 11);
+            assert!(packets.iter().all(|p| p[0] == id));
+            assert_eq!(packets[10][1..3], [7, 1]);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a connected SMK X51"]
+    fn live_x51() {
+        let api = HidApi::new().unwrap();
+        let info = api
+            .device_list()
+            .find(|i| {
+                i.vendor_id() == 0x258a
+                    && i.product_id() == 0x16
+                    && i.usage_page() == 0x59
+                    && i.usage() == 1
+            })
+            .unwrap();
+        let kind = identify(0x258a, 0x16, 1, 0x59, 1)[0];
+        let dev = Device::open(info.open_device(&api).unwrap(), kind).unwrap();
+        assert_eq!(dev.map, CELLS);
+        dev.activate().unwrap();
+        let result = (0..1500).try_for_each(|i| {
+            let mut grid = [[0, 32, 64 + (i % 120) as u8]; 132];
+            if i % 10 == 0 {
+                grid[CELLS[0]] = [0; 3];
+            }
+            let r = dev.frame(&grid).map_err(|e| format!("frame {i}: {e}"));
+            wait(dev.interval);
+            r
+        });
+        dev.release();
+        result.unwrap();
+    }
+
     fn render(kind: Protocol, n: usize, revision: u8) -> Vec<Vec<u8>> {
         let dev = Device {
             d: Fake::default(),
@@ -1176,6 +1405,23 @@ mod wire_tests {
             );
         }
     }
+    #[test]
+    fn xtd_averages_only_the_three_rightmost_columns() {
+        let mut grid = [[255, 0, 0]; 132];
+        for k in CELLS {
+            grid[k] = match k % 22 {
+                15 => [0, 130, 0],
+                16 => [0, 0, 130],
+                17 => [0, 130, 130],
+                _ => [255, 0, 0],
+            };
+        }
+        let d = Fake::default();
+        kone::Model::Xtd.send(&d, &grid).unwrap();
+        // Four, five and four keys respectively; both TalkFX colors match.
+        assert_eq!(&d.0.borrow()[0][10..], &[0, 80, 90, 0, 80, 90]);
+    }
+
     #[test]
     fn kone_reports() {
         use kone::Model::*;
@@ -1255,7 +1501,7 @@ mod wire_tests {
     }
     #[test]
     fn partial_packets_and_large_arrays() {
-        let p = render(Protocol::Lamp(false), 257, 0);
+        let p = render(Protocol::Lamp(LampProfile::Standard), 257, 0);
         assert_eq!(p.len(), 33);
         assert_eq!(&p[32][..5], &[4, 1, 1, 0, 1]);
         assert!(p[..32].iter().all(|v| v[2] == 0));
