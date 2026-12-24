@@ -391,24 +391,37 @@ impl App {
         if self.tab == 0 {
             let ids = self.ids(&p);
             let bar = l.bar();
-            let fw = l.width() / 6;
-            for (i, t) in ["Tous", "⚙ Rust", "■ Fixe", "♫ Audio", "◈ Visuel", "★"]
-                .iter()
-                .enumerate()
+            for (i, t) in [
+                "Tous",
+                "⚙ Rust",
+                "■ Fixe",
+                "♫ Audio",
+                "◈ Visuel",
+                "Nouveautés",
+                "★",
+            ]
+            .iter()
+            .enumerate()
             {
-                c.button(
-                    212 + i as i32 * fw,
+                let (x, width) = l.filter_bounds(i);
+                let active = if i == 6 {
+                    self.only_favs
+                } else {
+                    self.filter == i && (i != 0 || self.origin_filter == 0)
+                };
+                c.rect(x, bar, width, 36, 13, if active { MINT } else { 0x272d37 });
+                c.text(
+                    x,
                     bar,
-                    fw - 6,
+                    width,
+                    36,
+                    if i == 5 { 13 } else { 15 },
+                    if active { BG } else { WHITE },
                     t,
-                    if i == 5 {
-                        self.only_favs
-                    } else {
-                        self.filter == i && (i != 0 || self.origin_filter == 0)
-                    },
+                    true,
                 );
             }
-            let sw = fw;
+            let sw = l.width() / 6;
             for (i, name) in market::SOURCES[1..].iter().enumerate() {
                 let on = self.origin_filter == i + 1;
                 let x = 212 + i as i32 * sw;
@@ -1181,18 +1194,23 @@ impl App {
                 } else {
                     origin
                 };
-                if self.filter <= 2 {
+                if self.filter <= 2 || self.filter == 5 {
                     self.filter = 0;
                 }
                 self.page = 0;
                 return false;
             }
-            if (l.bar()..l.bar() + 36).contains(&y) && x >= 212 && x < 212 + 6 * (l.width() / 6) {
-                let i = ((x - 212) / (l.width() / 6)) as usize;
-                if i == 5 {
+            if (l.bar()..l.bar() + 36).contains(&y) && (212..212 + l.width()).contains(&x) {
+                let Some(i) = (0..7).find(|&n| {
+                    let (left, w) = l.filter_bounds(n);
+                    (left..left + w).contains(&x)
+                }) else {
+                    return false;
+                };
+                if i == 6 {
                     self.only_favs = !self.only_favs
                 } else {
-                    if i <= 2 {
+                    if i <= 2 || i == 5 {
                         self.origin_filter = 0;
                     }
                     self.filter = i

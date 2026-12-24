@@ -11,6 +11,14 @@ impl Layout {
         [90, 198, 252, self.h - 72, 360, 306]
     }
 
+    pub fn filter_bounds(self, i: usize) -> (i32, i32) {
+        let pitch = (self.width() - 44) / 6;
+        if i == 6 {
+            (212 + 6 * pitch, self.width() - 6 * pitch - 6)
+        } else {
+            (212 + i as i32 * pitch, pitch - 6)
+        }
+    }
     pub fn panel(self) -> i32 {
         self.w - 280
     }

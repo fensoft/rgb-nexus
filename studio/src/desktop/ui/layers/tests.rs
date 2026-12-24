@@ -33,6 +33,73 @@ fn sidebar_order_and_hit_targets_match_at_minimum_and_large_sizes() {
 }
 
 #[test]
+fn all_keyboard_presets_have_distinct_targets_and_require_no_access() {
+    let mut app = editor();
+    app.click(73, 166, false);
+    for (w, h) in [(1100, 720), (1219, 720), (1450, 720), (1600, 900)] {
+        app.layout = Layout { w, h };
+        let mut visited = std::collections::BTreeSet::new();
+        for (group, (_, range)) in GROUPS.into_iter().enumerate() {
+            let pitch = (app.layout.width() + 6) / GROUPS.len() as i32;
+            app.click(
+                212 + pitch * group as i32 + pitch / 2,
+                app.layout.bar() + 138,
+                false,
+            );
+            for (n, &reaction) in Reaction::ALL[range].iter().enumerate() {
+                assert!(visited.insert(reaction));
+                let (x, y, width, height) = panel::reaction_card(app.layout, n);
+                assert!(x >= 212 && x + width <= app.layout.panel() && y + height <= h - 16);
+                app.click(x + width / 2, y + height / 2, false);
+                let g = app.shared.lock().unwrap();
+                assert_eq!(g.p.mix.layers.len(), 2);
+                assert_eq!(g.p.mix.layers[1].source, Source::Reactive(reaction));
+                assert!(!app.keyboard_enabled && !app.screen_enabled);
+                assert!(g.p.mix.valid());
+            }
+        }
+        assert_eq!(visited.len(), 65);
+    }
+}
+
+#[test]
+fn keyboard_family_navigation_never_edits_the_selected_effect() {
+    let mut app = editor();
+    app.click(73, 166, false);
+    let original = app.shared.lock().unwrap().p.mix.clone();
+    assert!(app.layers_key(char::from(K::LeftArrow)));
+    assert_eq!(app.layers.reaction_group, Some(5));
+    assert!(app.layers_key(char::from(K::RightArrow)));
+    assert_eq!(app.layers.reaction_group, Some(0));
+    assert_eq!(original, app.shared.lock().unwrap().p.mix);
+    app.click(964, 186, false);
+    for c in "fireflies".chars().chain([char::from(K::Return)]) {
+        assert!(app.layers_key(c));
+    }
+    assert_eq!(
+        app.shared.lock().unwrap().p.mix.layers[1].source,
+        Source::Reactive(Reaction::Fireflies)
+    );
+    app.click(73, 166, false);
+    assert_eq!(app.layers.reaction_group, None);
+    assert_eq!(reaction_group(Reaction::Fireflies), 4);
+    assert!(!app.keyboard_enabled);
+}
+
+#[test]
+fn new_effects_filter_exposes_the_new_catalog_without_changing_the_base() {
+    let mut app = editor();
+    app.click(452, 32, false);
+    app.click(686, app.layout.bar() + 17, false);
+    let p = app.shared.lock().unwrap().p.clone();
+    assert_eq!(app.ids(&p), NEW_EFFECTS.collect::<Vec<_>>());
+    app.click(250, app.layout.grid() + 12, false);
+    assert_eq!(app.shared.lock().unwrap().p.effect, NEW_EFFECTS.start);
+    app.click(260, app.layout.bar() + 17, false);
+    assert_eq!(app.ids(&p)[0], 0);
+}
+
+#[test]
 fn typing_shortcut_creates_one_additive_layer_and_opens_its_settings() {
     let mut app = editor();
     app.tab = 3;

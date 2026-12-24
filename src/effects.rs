@@ -1,5 +1,8 @@
 use super::{Frame, CELLS};
 use std::f32::consts::TAU;
+#[cfg(test)]
+mod tests;
+
 pub struct Point {
     pub x: f32,
     pub y: f32,
@@ -72,6 +75,23 @@ fn hsv(h: f32, b: f32) -> [u8; 3] {
         (255. * b.clamp(0., 1.) * (0.045 + 0.955 * c.clamp(0., 1.))).round() as u8
     })
 }
+fn mix(a: [u8; 3], b: [u8; 3], weight: f32) -> [u8; 3] {
+    let f = weight.clamp(0., 1.);
+    std::array::from_fn(|i| (a[i] as f32 * (1. - f) + b[i] as f32 * f).round() as u8)
+}
+
+// Soft shoulders keep narrow shapes visible between widely spaced keys.
+fn beam(distance: f32, width: f32) -> f32 {
+    1. / (1. + (distance / width).powi(2))
+}
+
+fn stripes(phase: f32, width: f32) -> f32 {
+    beam(phase - phase.round(), width)
+}
+
+/// Native presets introduced together, in persisted catalog order.
+pub const NEW_EFFECTS: std::ops::Range<usize> = 72..102;
+
 pub static EFFECTS: &[Effect] = &[
     Effect {
         id: "rainbow",
@@ -542,5 +562,316 @@ pub static EFFECTS: &[Effect] = &[
     Effect {
         id: "origami",
         pixel: |Point { t, u, v, d, .. }| hsv(w(d + t / 8.), w(u * v * 4. + t / 4.)),
+    },
+    // Natural light and water
+    Effect {
+        id: "koi",
+        pixel: |Point { t, u, v, .. }| {
+            let fish = |phase| {
+                let dx = u - 1.5 * (w(phase) - 0.5);
+                let dy = v - 0.5 * (w(phase + 0.25 + 0.15 * dx) - 0.5);
+                beam((dx * 0.55).hypot(dy), 0.15)
+            };
+            let pond = hsv(0.52, 0.12 + 0.16 * w(u + v + t / 5.));
+            let red = mix(pond, [255, 58, 9], fish(t / 7.));
+            mix(red, [255, 215, 136], fish(t / 7. + 0.5))
+        },
+    },
+    Effect {
+        id: "stained-glass",
+        pixel: |Point { x, y, t, .. }| {
+            let a = 5. * x + 1.6 * y + 0.3;
+            let b = 4. * x - 2. * y + 0.2;
+            let tile = hash(a.floor() + b.floor() * 17.);
+            let seam = stripes(a, 0.06).max(stripes(b, 0.06));
+            hsv(tile, (1. - 0.9 * seam) * (0.32 + 0.68 * w(tile + t / 5.)))
+        },
+    },
+    Effect {
+        id: "polar-night",
+        pixel: |Point { x, y, t, n, .. }| {
+            let fold = w(1.6 * x + 0.22 * w(x - t / 7.) + t / 10.);
+            let veil = beam(y - 0.22 - 0.52 * fold, 0.2) * (0.65 + 0.35 * w(6. * x - t / 4.));
+            let sky = mix([16, 5, 65], [26, 255, 169], veil);
+            mix(sky, [182, 198, 255], n.powi(9) * w(n * 7. + t / 3.))
+        },
+    },
+    Effect {
+        id: "firestorm",
+        pixel: |Point { x, y, t, .. }| {
+            let wind = x - 0.35 * y + 0.12 * w(1.7 * y + t / 3.);
+            let heat = 0.46 * y + 0.54 * w(3. * wind - t / 2.) + 0.24 * w(7. * wind + y + t / 4.);
+            mix(hsv(0.005, heat), [255, 218, 27], 2.8 * (heat - 0.62))
+        },
+    },
+    Effect {
+        id: "blue-hour",
+        pixel: |Point { u, v, t, .. }| {
+            let lake = v.max(0.);
+            let ripples = lake * (w(4. * v - t / 2. + u) - 0.5);
+            let dx = u + ripples - 0.62 * (w(t / 9.) * 2. - 1.);
+            let dusk = mix([8, 8, 68], [88, 55, 181], beam(v, 0.18));
+            mix(
+                dusk,
+                [255, 147, 78],
+                beam(dx.hypot(v.min(0.) + 0.06), 0.24) * (1. - lake),
+            )
+        },
+    },
+    Effect {
+        id: "lily-pond",
+        pixel: |Point { u, v, t, .. }| {
+            let l = (u + 0.56).hypot(v - 0.18);
+            let r = (u - 0.45).hypot(v + 0.15);
+            let waves = stripes(1.65 * l - t / 3., 0.14).max(stripes(2. * r - t / 4., 0.12));
+            let leaves = hsv(0.38 + v * 0.08, 0.09 + 0.75 * waves);
+            mix(leaves, [255, 153, 217], beam(l.min(r), 0.14))
+        },
+    },
+    Effect {
+        id: "sunbeams",
+        pixel: |Point { u, y, t, .. }| {
+            let angle = (u - 0.85 * w(t / 10.) + 0.4) / (y + 0.85);
+            let rays = w(2.2 * angle + t / 9.) * 0.7 + w(5. * angle - t / 7.) * 0.3;
+            mix([83, 21, 6], [255, 238, 120], rays * (1.15 - 0.38 * y))
+        },
+    },
+    Effect {
+        id: "frost",
+        pixel: |Point { u, v, t, .. }| {
+            let crack = (u + 0.4 * v).abs() - v.abs() * 0.7;
+            let ice = stripes(2.4 * crack, 0.085).max(stripes(3. * (v + 0.32 * u.abs()), 0.08));
+            let front = (0.5 + 3. * (1.2 * w(t / 7.) - u.abs())).clamp(0., 1.);
+            mix(
+                [4, 17, 61],
+                [190, 248, 255],
+                ice * (0.18 + 0.82 * front) + 0.15 * front,
+            )
+        },
+    },
+    Effect {
+        id: "jellyfish",
+        pixel: |Point { u, y, t, .. }| {
+            let height = y - 0.28 - 0.2 * w(t / 3.);
+            let dx = u + 0.52 * (2. * w(t / 8.) - 1.);
+            let bell = beam(dx.hypot(1.5 * height.min(0.)) - 0.38, 0.11) + 0.45 * beam(dx, 0.35);
+            let arms = stripes(dx * 3. + 0.3 * w(height - t / 3.), 0.17) * beam(dx, 0.42);
+            mix(
+                [16, 4, 63],
+                [252, 94, 242],
+                bell * beam(height.max(0.), 0.14) + arms * y,
+            )
+        },
+    },
+    Effect {
+        id: "heat-haze",
+        pixel: |Point { x, y, t, .. }| {
+            let shimmer = w(4. * x + 0.4 * w(y + t / 5.) - t / 4.);
+            let air = w(2. * y + 0.56 * shimmer + t / 6.);
+            mix([83, 11, 64], [255, 131, 41], air * (0.6 + 0.4 * shimmer))
+        },
+    },
+    // Tracks and geometric patterns
+    Effect {
+        id: "light-rail",
+        pixel: |Point { x, y, t, .. }| {
+            let row = (5. * y).round();
+            let outbound = row.rem_euclid(2.) == 0.;
+            let phase = if outbound { x } else { -x } - t / 3. + row * 0.18;
+            let cars = stripes(phase, 0.06) + 0.65 * stripes(phase + 0.15, 0.06);
+            hsv(if outbound { 0.53 } else { 0.95 }, 0.08 + cars)
+        },
+    },
+    Effect {
+        id: "chevrons",
+        pixel: |Point { x, v, t, .. }| {
+            let phase = 2. * x + 0.92 * v.abs() - t / 2.2;
+            let arrow = stripes(phase, 0.11);
+            mix(
+                [8, 36, 34],
+                [180, 255, 22],
+                arrow + 0.45 * stripes(phase + 0.23, 0.08),
+            )
+        },
+    },
+    Effect {
+        id: "crossfade",
+        pixel: |Point { u, v, t, .. }| {
+            let border = u + 0.58 * (w(t / 6.) * 2. - 1.) + v * (w(t / 4.) - 0.5);
+            let color = mix([255, 34, 111], [30, 197, 255], 0.5 + 2. * border);
+            mix(color, [20, 6, 42], beam(border, 0.34))
+        },
+    },
+    Effect {
+        id: "marquee",
+        pixel: |Point { col, y, t, .. }| {
+            let bulb = col.round() + (5. * y).round();
+            let stage = w(bulb / 4. - t / 3.);
+            mix([69, 5, 12], [255, 210, 105], stage.powi(2))
+        },
+    },
+    Effect {
+        id: "slalom",
+        pixel: |Point { u, y, t, .. }| {
+            let gate = u + 0.22 * (2. * w(y + t / 4.) - 1.);
+            let lane = stripes(1.55 * gate, 0.13);
+            hsv(0.5 + 0.24 * y, 0.08 + lane * (0.55 + 0.45 * w(y - t / 2.)))
+        },
+    },
+    Effect {
+        id: "crossfire",
+        pixel: |Point { x, y, t, .. }| {
+            let red = stripes(x + 0.43 * y - t / 3., 0.08);
+            let blue = stripes(x - 0.6 * y + t / 4., 0.09);
+            let sparks = mix(hsv(0.025, red + 0.06), [36, 131, 255], blue);
+            mix(sparks, [255, 242, 192], red * blue)
+        },
+    },
+    Effect {
+        id: "neon-grid",
+        pixel: |Point { u, y, t, .. }| {
+            let depth = 1. / (0.48 + y);
+            let road = stripes(2.6 * (u + 0.2 * w(t / 7.)) * depth, 0.1);
+            let bars = stripes(depth * 2. + t / 2., 0.1);
+            mix(hsv(0.82, 0.13 + 0.8 * road), [27, 207, 255], bars)
+        },
+    },
+    Effect {
+        id: "steps",
+        pixel: |Point { x, y, t, .. }| {
+            let step = (x * 9.).floor();
+            let rise = stripes(0.72 * y + step / 7. - t / 4., 0.14);
+            hsv(0.02 + 0.046 * step + t / 16., 0.09 + 0.9 * rise)
+        },
+    },
+    Effect {
+        id: "light-leak",
+        pixel: |Point { u, v, t, .. }| {
+            let edge = (u + 0.14 * v + 0.35 * (w(t / 6.) - 0.5)).abs();
+            let exposure = beam(edge - 0.95, 0.14 + 0.3 * w(t / 5.));
+            let film = mix([40, 4, 32], [255, 62, 18], exposure);
+            mix(
+                film,
+                [255, 238, 170],
+                stripes(edge * 1.4 - t / 10., 0.11) * exposure,
+            )
+        },
+    },
+    Effect {
+        id: "pinball",
+        pixel: |Point { u, v, t, .. }| {
+            let bounce = |p: f32| (wrap(p) * 2. - 1.).abs() - 0.5;
+            let ball = |time| (u - 1.85 * bounce(time / 4.)).hypot(v - 0.88 * bounce(time / 2.3));
+            let trail = mix([4, 20, 42], [31, 228, 163], beam(ball(t - 0.28), 0.25));
+            mix(trail, [251, 255, 128], beam(ball(t), 0.22))
+        },
+    },
+    // Celestial and optical effects
+    Effect {
+        id: "quasar",
+        pixel: |Point { r, u, v, t, .. }| {
+            let jet = beam(v + 0.42 * u * (w(t / 5.) * 2. - 1.), 0.09 + 0.1 * u.abs());
+            let plasma = hsv(
+                0.69 + 0.18 * jet,
+                0.09 + jet * (0.3 + 0.65 * w(1.8 * r - t / 2.)),
+            );
+            mix(plasma, [255, 223, 251], beam(r, 0.24))
+        },
+    },
+    Effect {
+        id: "star-trails",
+        pixel: |Point { a, r, t, .. }| {
+            let ring = (r * 4.).round();
+            let arc = w(2. * a + hash(ring) - t / (3. + ring));
+            let streak = stripes(r * 4., 0.21) * (0.2 + 0.8 * arc);
+            mix([15, 10, 52], [135, 217, 255], streak)
+        },
+    },
+    Effect {
+        id: "supernova",
+        pixel: |Point { a, r, t, .. }| {
+            let age = wrap(t / 3.6);
+            let radius = r * (0.92 + 0.2 * w(7. * a + age));
+            let shell = beam(radius - 1.42 * age, 0.12 + 0.12 * age);
+            let fire = mix([61, 4, 21], [255, 79, 12], shell);
+            let core = mix([38, 4, 32], [255, 137, 74], beam(r, 0.26));
+            mix(
+                core,
+                mix(fire, [255, 234, 151], shell.powi(3)),
+                4. * age * (1. - age),
+            )
+        },
+    },
+    Effect {
+        id: "gravity",
+        pixel: |Point { u, v, t, .. }| {
+            let x = 0.13 + 0.64 * w(t / 6.);
+            let y = 0.34 * (w(t / 4.) - 0.5);
+            let field = beam((u - x).hypot(v - y), 0.32) + beam((u + x).hypot(v + y), 0.32);
+            mix([8, 6, 47], [152, 64, 255], (field - 0.26) * 1.55)
+        },
+    },
+    Effect {
+        id: "eclipse-path",
+        pixel: |Point { u, v, t, .. }| {
+            let moon = (u + 1.8 * w(t / 8.) - 0.9).hypot(v + 0.16 * u) - 0.36;
+            let sky = mix([5, 3, 21], [160, 35, 18], 3. * moon);
+            mix(sky, [255, 180, 83], beam(moon, 0.1))
+        },
+    },
+    Effect {
+        id: "polar-clock",
+        pixel: |Point { a, r, t, .. }| {
+            let hand = if r < 0.53 {
+                2. * a - t / 3.
+            } else {
+                3. * a + t / 5.
+            };
+            let tick = w(hand + 0.28 * r).powi(2);
+            hsv(if r < 0.53 { 0.88 } else { 0.48 }, 0.12 + 0.86 * tick)
+        },
+    },
+    Effect {
+        id: "interference",
+        pixel: |Point { u, v, t, .. }| {
+            let wave = w(1.7 * u + 0.8 * v - t / 4.) - w(1.25 * u - 1.3 * v + t / 3.);
+            let fringe = mix([229, 31, 157], [35, 224, 242], 0.5 + wave);
+            mix([8, 3, 35], fringe, wave.abs())
+        },
+    },
+    Effect {
+        id: "silk",
+        pixel: |Point { u, v, t, .. }| {
+            let fold = u + 0.26 * w(v * 0.7 + u * 0.4 + t / 7.) + 0.35 * v * v;
+            let shine = w(1.7 * fold - t / 6.);
+            let fabric = mix([48, 3, 35], [222, 42, 114], shine);
+            mix(fabric, [255, 190, 178], shine.powi(6) * w(fold + t / 5.))
+        },
+    },
+    Effect {
+        id: "kaleido-bloom",
+        pixel: |Point { a, r, t, .. }| {
+            let mirror = (wrap(3. * a - t / 9.) - 0.5).abs();
+            let bud = w(1.4 * r + mirror * 1.4 - t / 4.);
+            hsv(0.61 + 0.43 * bud + 0.35 * mirror, 0.11 + 0.89 * bud.powi(2))
+        },
+    },
+    Effect {
+        id: "honeycomb",
+        pixel: |Point { u, v, t, .. }| {
+            // Two offset rectangular lattices form a grid of hexagon centers.
+            let hex = |offset| {
+                let dx = (wrap(3. * u + offset) - 0.5).abs();
+                let dy = (wrap(1.732 * v + offset) - 0.5).abs();
+                dx.max(0.5 * dx + 1.5 * dy)
+            };
+            let edge = hex(0.).min(hex(0.5));
+            let honey = w(0.75 * u + v + t / 4.);
+            mix(
+                [57, 14, 1],
+                [255, 171, 7],
+                (0.3 + 0.7 * honey) * beam(edge - 0.48, 0.14),
+            )
+        },
     },
 ];

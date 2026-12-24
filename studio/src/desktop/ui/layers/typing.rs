@@ -3,6 +3,22 @@ use super::*;
 
 pub(in super::super) const TYPING_Y: i32 = 144;
 
+pub(super) const GROUPS: [(&str, std::ops::Range<usize>); 6] = [
+    ("Classiques", 0..15),
+    ("Ondes", 15..25),
+    ("Formes", 25..35),
+    ("Traînées", 35..45),
+    ("Nature", 45..55),
+    ("Numérique", 55..65),
+];
+
+pub(super) fn reaction_group(kind: Reaction) -> usize {
+    GROUPS
+        .iter()
+        .position(|(_, range)| range.contains(&(kind as usize)))
+        .expect("every reaction has a category")
+}
+
 fn target(layers: &[Layer], selected: usize) -> Option<usize> {
     let keyboard = |layer: &Layer| matches!(layer.source, Source::Reactive(_));
     if layers.get(selected).is_some_and(keyboard) {

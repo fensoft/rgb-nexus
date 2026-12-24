@@ -272,6 +272,7 @@ pub fn preview(kind: Reaction) -> [[u8; 3]; 45] {
                     Frost => &[([160, 100], 0.78)],
                     Lightning => &[([160, 100], 0.29)],
                     Sweep => &[([160, 100], 0.24)],
+                    k if k >= Halo => &[([160, 100], 0.22)],
                     _ => &[([160, 100], 0.2)],
                 };
                 let mut layer = Layer::default();

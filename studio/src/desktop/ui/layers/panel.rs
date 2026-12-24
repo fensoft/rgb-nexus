@@ -4,6 +4,8 @@ use super::*;
 mod effects;
 mod inspector;
 mod interactive;
+#[cfg(test)]
+pub(super) use interactive::reaction_card;
 
 type Rect = (i32, i32, i32, i32);
 const MUTED: u32 = 0x707c8c;

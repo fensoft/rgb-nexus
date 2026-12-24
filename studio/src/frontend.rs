@@ -777,7 +777,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..34 {
+    for tab in 0..40 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -876,7 +876,76 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 // request OS permissions, enumerate displays or read switches here.
                 let app = &mut s.app;
                 let y = app.layout.bar();
-                if tab == 31 {
+                if tab >= 35 {
+                    // Visit every new family using only simulated presses.
+                    if tab == 35 {
+                        app.click(73, 166, false);
+                    }
+                    let group = tab - 34;
+                    app.click(212 + 97 * group as i32 + 46, y + 138, false);
+                    let card = [4, 7, 5, 0, 9][group - 1];
+                    app.click(
+                        212 + 194 * (card % 3) as i32 + 76,
+                        y + 166 + 53 * (card / 3) as i32 + 20,
+                        false,
+                    );
+                    let mut g = app.shared.lock().unwrap();
+                    let p = g.p.clone();
+                    let selected = app.layers.selected;
+                    assert_eq!(
+                        p.mix.layers[selected].source,
+                        compositor::Source::Reactive(
+                            compositor::Reaction::ALL[15 + 10 * (group - 1) + card]
+                        )
+                    );
+                    let mut sites = models::centers(&app.keys, &p);
+                    let legacy = sites.len();
+                    let mut tiles =
+                        workspace::compile(&p.scene, &g.surfaces, &g.rig.boards, &mut sites);
+                    let plan = Plan::new(&p.mix, &p.scene, &mut tiles, legacy, sites.len());
+                    let points = Arc::new(sites);
+                    let mut frames = inputs::LayerFrames::default();
+                    frames.colors.resize(p.mix.layers.len(), None);
+                    let mut engine = inputs::reactive::Engine::default();
+                    engine.update_timed(
+                        &plan.reactions,
+                        Duration::ZERO,
+                        &points,
+                        &[(points[legacy + 36], 0.35), (points[legacy + 59], 0.22)],
+                        &mut frames,
+                    );
+                    let mut frame = vec![[8, 13, 35]; points.len()];
+                    plan.render_with(&points, &mut frame, 0., &frames);
+                    g.frame = frame;
+                    g.tiles = Arc::new(tiles);
+                    g.plan = Some(Arc::new(plan));
+                } else if tab == 34 {
+                    app.click(742, y + 18, false);
+                    app.click(445, 35, false);
+                    app.click(686, y + 17, false);
+                    app.click(459, app.layout.grid() + 10, false);
+                    let mut g = app.shared.lock().unwrap();
+                    let p = g.p.clone();
+                    assert_eq!(p.effect, NEW_EFFECTS.start + 1);
+                    assert_eq!(app.ids(&p), NEW_EFFECTS.collect::<Vec<_>>());
+                    let mut points = models::centers(&app.keys, &p);
+                    let legacy = points.len();
+                    let mut tiles =
+                        workspace::compile(&p.scene, &g.surfaces, &g.rig.boards, &mut points);
+                    let plan =
+                        Plan::new(p.playback_mix(), &p.scene, &mut tiles, legacy, points.len());
+                    let mut frame = points
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &[x, y])| {
+                            EFFECTS[p.effect].at(1.35, i, x as f32 / 320., y as f32 / 200.)
+                        })
+                        .collect();
+                    plan.render(&points, &mut frame, 1.35);
+                    g.frame = frame;
+                    g.tiles = Arc::new(tiles);
+                    g.plan = Some(Arc::new(plan));
+                } else if tab == 31 {
                     app.click(891, 104, false);
                     app.click(744, y + 18, false);
                     app.click(964, 186, false);

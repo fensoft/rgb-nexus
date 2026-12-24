@@ -6,6 +6,7 @@ use slint::platform::Key as K;
 mod panel;
 mod typing;
 pub(super) use typing::TYPING_Y;
+use typing::{reaction_group, GROUPS};
 mod picker;
 use picker::{Choice, Filter, Interactive, Picker};
 #[cfg(test)]
@@ -34,6 +35,7 @@ pub(super) struct Layers {
     pub(super) selection: std::collections::BTreeSet<(usize, usize)>,
     pub(super) import_error: Option<String>,
     view: View,
+    reaction_group: Option<usize>,
     page: usize,
     picker: Picker,
     input: Option<Field>,
@@ -103,6 +105,7 @@ impl Track {
 }
 
 enum Action {
+    ReactionGroup(usize),
     Select(usize),
     Show(usize),
     Move(usize),
@@ -156,6 +159,7 @@ impl Layers {
     }
 
     fn focus(&mut self, index: usize) {
+        self.reaction_group = None;
         self.input = None;
         self.import_error = None;
         self.view = View::Stack;
@@ -235,6 +239,7 @@ impl App {
         let Some(action) = hit else { return };
         let n = p.mix.layers.len();
         match action {
+            Action::ReactionGroup(group) => editor.reaction_group = Some(group),
             Action::Select(index) => editor.focus(index),
             Action::Show(index) => {
                 let layer = &mut Arc::make_mut(&mut p.mix).layers[index];
@@ -386,6 +391,26 @@ impl App {
         }
         let editor = &mut self.layers;
         let Some(field) = editor.input else {
+            if editor.view == View::Interactive
+                && [K::LeftArrow, K::PageUp, K::RightArrow, K::PageDown]
+                    .into_iter()
+                    .any(|k| char::from(k) == ch)
+            {
+                let g = self.shared.lock().unwrap();
+                if let Source::Reactive(kind) = g.p.mix.layers[editor.index(&g.p)].source {
+                    let group = editor
+                        .reaction_group
+                        .unwrap_or_else(|| reaction_group(kind));
+                    let step = if ch == char::from(K::LeftArrow) || ch == char::from(K::PageUp) {
+                        -1
+                    } else {
+                        1
+                    };
+                    editor.reaction_group =
+                        Some((group as i32 + step).rem_euclid(GROUPS.len() as i32) as usize);
+                    return true;
+                }
+            }
             if ch == char::from(K::Escape) && editor.view != View::Stack {
                 let state = self.shared.lock().unwrap();
                 editor.focus(editor.index(&state.p));

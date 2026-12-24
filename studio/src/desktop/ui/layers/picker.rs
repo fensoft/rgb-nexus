@@ -48,6 +48,56 @@ impl Interactive {
             Self::Keyboard(Reaction::Orbit) => "Orbite",
             Self::Keyboard(Reaction::Sweep) => "Balayage",
             Self::Keyboard(Reaction::Lightning) => "Éclair",
+            Self::Keyboard(Reaction::Halo) => "Halo",
+            Self::Keyboard(Reaction::Sonar) => "Sonar",
+            Self::Keyboard(Reaction::Tidal) => "Marée",
+            Self::Keyboard(Reaction::Shockwave) => "Onde de choc",
+            Self::Keyboard(Reaction::Hourglass) => "Sablier",
+            Self::Keyboard(Reaction::Spiral) => "Spirale",
+            Self::Keyboard(Reaction::Whirlpool) => "Tourbillon",
+            Self::Keyboard(Reaction::Portal) => "Portail",
+            Self::Keyboard(Reaction::Radar) => "Balise",
+            Self::Keyboard(Reaction::Vortex) => "Vortex",
+            Self::Keyboard(Reaction::Square) => "Carré",
+            Self::Keyboard(Reaction::Hexagon) => "Hexagone",
+            Self::Keyboard(Reaction::Triangle) => "Triangle",
+            Self::Keyboard(Reaction::Starburst) => "Étoile",
+            Self::Keyboard(Reaction::Pinwheel) => "Moulin",
+            Self::Keyboard(Reaction::Petals) => "Pétales",
+            Self::Keyboard(Reaction::Snowflake) => "Flocon",
+            Self::Keyboard(Reaction::Heart) => "Cœur",
+            Self::Keyboard(Reaction::Butterfly) => "Papillon",
+            Self::Keyboard(Reaction::Infinity) => "Infini",
+            Self::Keyboard(Reaction::TwinJets) => "Jets jumeaux",
+            Self::Keyboard(Reaction::Boomerang) => "Boomerang",
+            Self::Keyboard(Reaction::Corkscrew) => "Hélice",
+            Self::Keyboard(Reaction::Zigzag) => "Zigzag",
+            Self::Keyboard(Reaction::Laser) => "Laser",
+            Self::Keyboard(Reaction::Railgun) => "Canon",
+            Self::Keyboard(Reaction::Slingshot) => "Fronde",
+            Self::Keyboard(Reaction::Ricochet) => "Ricochet",
+            Self::Keyboard(Reaction::Zipper) => "Fermeture",
+            Self::Keyboard(Reaction::Pendulum) => "Balancier",
+            Self::Keyboard(Reaction::Fireflies) => "Lucioles",
+            Self::Keyboard(Reaction::Volcano) => "Volcan",
+            Self::Keyboard(Reaction::Fountain) => "Fontaine",
+            Self::Keyboard(Reaction::Waterfall) => "Cascade",
+            Self::Keyboard(Reaction::Snowfall) => "Neige",
+            Self::Keyboard(Reaction::Aurora) => "Aurore",
+            Self::Keyboard(Reaction::Blossom) => "Floraison",
+            Self::Keyboard(Reaction::SolarFlare) => "Éruption",
+            Self::Keyboard(Reaction::Wind) => "Rafale",
+            Self::Keyboard(Reaction::MeteorShower) => "Météores",
+            Self::Keyboard(Reaction::Pixels) => "Pixels",
+            Self::Keyboard(Reaction::Checker) => "Damier",
+            Self::Keyboard(Reaction::Barcode) => "Code-barres",
+            Self::Keyboard(Reaction::Glitch) => "Parasites",
+            Self::Keyboard(Reaction::Matrix) => "Matrice de LED",
+            Self::Keyboard(Reaction::Binary) => "Binaire",
+            Self::Keyboard(Reaction::Circuit) => "Circuit",
+            Self::Keyboard(Reaction::Equalizer) => "Égaliseur",
+            Self::Keyboard(Reaction::Scanline) => "Balayage CRT",
+            Self::Keyboard(Reaction::Synthwave) => "Synthwave",
             Self::Screen => "Ambilight",
         }
     }
@@ -137,7 +187,15 @@ impl Picker {
                         || "typing keyboard".contains(query)))
                 .then_some(Choice::Interactive(kind))
             });
-        interactive.chain(installed).chain(native).chain(more)
+        // When searching, keep keyboard variants ahead of equally named
+        // ambient effects (e.g. Fireflies). Do not bury the original catalog
+        // behind sixty-five reactions when just browsing.
+        let searching = !query.is_empty();
+        interactive
+            .chain(more.clone().take(if searching { usize::MAX } else { 0 }))
+            .chain(installed)
+            .chain(native)
+            .chain(more.take(if searching { 0 } else { usize::MAX }))
     }
 }
 

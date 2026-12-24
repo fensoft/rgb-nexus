@@ -90,6 +90,20 @@ fn interactive_sources_are_transparent_until_their_frames_are_available() {
     }
 }
 
+#[test]
+fn all_sixty_five_reactions_have_stable_distinct_profile_ids() {
+    let mut ids = std::collections::BTreeSet::new();
+    for kind in Reaction::ALL {
+        let value = serde_json::to_string(&Source::Reactive(kind)).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Source>(&value).unwrap(),
+            Source::Reactive(kind)
+        );
+        assert!(ids.insert(value));
+    }
+    assert_eq!(ids.len(), 65);
+}
+
 use super::*;
 
 fn solid(color: [u8; 3]) -> Layer {

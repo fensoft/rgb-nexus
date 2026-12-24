@@ -2,6 +2,9 @@
 //! brushes compensate for the taller row pitch of the keyboard projection.
 use super::{Layout, Reaction};
 use Reaction::*;
+mod digital;
+mod forms;
+mod trails;
 
 pub(super) fn lifetime(kind: Reaction) -> f32 {
     match kind {
@@ -13,6 +16,7 @@ pub(super) fn lifetime(kind: Reaction) -> f32 {
         Echo | Prism | Diamond => 2.6,
         Frost => 3.2,
         Typing | Heatmap => unreachable!(),
+        _ => 2.4,
     }
 }
 
@@ -78,6 +82,11 @@ pub(super) fn paint(
         energy,
         gain: remaining * remaining * (3.0 - 2.0 * remaining),
     };
+    // A brief, soft impact marks the actual switch even for patterns
+    // whose subsequent wavefront moves away from that position.
+    if kind >= Halo && age < 0.10 {
+        brush.stroke(13., (1. - age * 10.).powi(2), radius);
+    }
     match kind {
         Echo => {
             let front = age * 170.0;
@@ -138,7 +147,20 @@ pub(super) fn paint(
             });
         }
         Typing | Ripple | Heatmap => unreachable!(),
+        Halo | Sonar | Tidal | Shockwave | Hourglass | Spiral | Whirlpool | Portal | Radar
+        | Vortex | Square | Hexagon | Triangle | Starburst | Pinwheel | Petals | Snowflake
+        | Heart | Butterfly | Infinity => forms::paint(&mut brush, kind, age),
+        TwinJets | Boomerang | Corkscrew | Zigzag | Laser | Railgun | Slingshot | Ricochet
+        | Zipper | Pendulum | Fireflies | Volcano | Fountain | Waterfall | Snowfall | Aurora
+        | Blossom | SolarFlare | Wind | MeteorShower => trails::paint(&mut brush, kind, age),
+        Pixels | Checker | Barcode | Glitch | Matrix | Binary | Circuit | Equalizer | Scanline
+        | Synthwave => digital::paint(&mut brush, kind, age),
     }
+}
+
+fn ramp(edge: u32, core: u32) -> ([f32; 3], [f32; 3]) {
+    let channels = |rgb: u32| [16, 8, 0].map(|shift| ((rgb >> shift) & 255u32) as f32);
+    (channels(edge), channels(core))
 }
 
 pub(super) fn color(kind: Reaction, [x, y]: [u16; 2], t: f32) -> [u8; 3] {
@@ -165,6 +187,56 @@ pub(super) fn color(kind: Reaction, [x, y]: [u16; 2], t: f32) -> [u8; 3] {
         Orbit => ([86., 22., 255.], [143., 200., 255.]),
         Sweep => ([46., 255., 69.], [230., 255., 96.]),
         Lightning => ([72., 31., 255.], [226., 231., 255.]),
+        Halo => ramp(0x2969fa, 0xbbfaff),
+        Sonar => ramp(0x00875e, 0xa8ff84),
+        Tidal => ramp(0x0840b7, 0x41ffff),
+        Shockwave => ramp(0xea2506, 0xffeb8a),
+        Hourglass => ramp(0xa75705, 0xfff0a1),
+        Spiral => ramp(0x6137dc, 0xff91fb),
+        Whirlpool => ramp(0x0932bc, 0x72ffd2),
+        Portal => ramp(0x9822ea, 0x80fff6),
+        Radar => ramp(0x0e813e, 0xd1ff57),
+        Vortex => ramp(0x4e20b1, 0x5ce2ff),
+        Square => ramp(0x1852ef, 0x87faff),
+        Hexagon => ramp(0xf97403, 0xfff1a0),
+        Triangle => ramp(0xbe1b73, 0xff7ee7),
+        Starburst => ramp(0xf28908, 0xfffddd),
+        Pinwheel => ramp(0x4c48fa, 0xf9afff),
+        Petals => ramp(0xca144f, 0xffccf0),
+        Snowflake => ramp(0x328acb, 0xd9faff),
+        Heart => ramp(0xe00b44, 0xff8392),
+        Butterfly => ramp(0x7119dc, 0xffae56),
+        Infinity => ramp(0x164cdc, 0x7dffcf),
+        TwinJets => ramp(0x375af1, 0xffab5d),
+        Boomerang => ramp(0xda4400, 0xffe552),
+        Corkscrew => ramp(0x078f8e, 0xbefc61),
+        Zigzag => ramp(0xac0dce, 0xffe76a),
+        Laser => ramp(0xde0026, 0xffcad4),
+        Railgun => ramp(0x153bc5, 0xa3fffd),
+        Slingshot => ramp(0xa529b7, 0xffe471),
+        Ricochet => ramp(0x0da541, 0xd4ff57),
+        Zipper => ramp(0x6442ee, 0xeab3ff),
+        Pendulum => ramp(0xdb255c, 0xffb586),
+        Fireflies => ramp(0x76a51d, 0xffff7e),
+        Volcano => ramp(0xc41404, 0xffb322),
+        Fountain => ramp(0x075fcf, 0x84f9ff),
+        Waterfall => ramp(0x1846c9, 0x8affec),
+        Snowfall => ramp(0x8591f2, 0xe8ffff),
+        Aurora => ramp(0x672eb4, 0x36ffbe),
+        Blossom => ramp(0xb50963, 0xffb9cf),
+        SolarFlare => ramp(0xe33d08, 0xffff9e),
+        Wind => ramp(0x07869b, 0xacffda),
+        MeteorShower => ramp(0xbc3616, 0xffdda0),
+        Pixels => ramp(0x3552f9, 0xff68ca),
+        Checker => ramp(0x3438b8, 0xa1ffee),
+        Barcode => ramp(0x1681ab, 0xf4ffff),
+        Glitch => ramp(0xdc1097, 0x43faff),
+        Matrix => ramp(0x0a7c23, 0x85ff8c),
+        Binary => ramp(0x1835b4, 0x49edff),
+        Circuit => ramp(0x00777d, 0xa2ffb5),
+        Equalizer => ramp(0x26b034, 0xffdf41),
+        Scanline => ramp(0x7125ae, 0xe796fe),
+        Synthwave => ramp(0xcd107b, 0x65dcff),
         Typing | Ripple | Heatmap => unreachable!(),
     };
     std::array::from_fn(|i| (t * (edge[i] + t * (core[i] - edge[i]))).round() as u8)

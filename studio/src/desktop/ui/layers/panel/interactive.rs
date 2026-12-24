@@ -18,8 +18,8 @@ pub(super) fn sample(c: &Canvas, (x, y, w, h): Rect, source: Interactive) {
 // Each family fits without scrolling. Keep the same pitch across families.
 pub(in super::super) fn reaction_card(layout: Layout, index: usize) -> Rect {
     let columns = ((layout.width() + 6) / 170).clamp(3, 5);
-    let rows = (Reaction::ALL.len() as i32 + columns - 1) / columns;
-    let top = layout.bar() + 126;
+    let rows = (GROUPS[0].1.len() as i32 + columns - 1) / columns;
+    let top = layout.bar() + 166;
     let pitch = (layout.width() + 6) / columns;
     let available = layout.h - top;
     let footer = if available - 116 >= rows * 39 {
@@ -152,8 +152,21 @@ impl Panel<'_> {
             if y + 282 + 12 <= l.h - 104 {
                 self.footer(l, p, editor);
             }
-        } else {
-            let range = 0..Reaction::ALL.len();
+        } else if let Interactive::Keyboard(current) = kind {
+            let group = editor
+                .reaction_group
+                .unwrap_or_else(|| reaction_group(current));
+            let pitch = (w + 6) / GROUPS.len() as i32;
+            for (n, (label, _)) in GROUPS.iter().enumerate() {
+                self.button(
+                    (x + n as i32 * pitch, y + 121, pitch - 6, 34),
+                    label,
+                    Action::ReactionGroup(n),
+                    n == group,
+                    true,
+                );
+            }
+            let range = GROUPS[group].1.clone();
             for (n, &reaction) in Reaction::ALL[range.clone()].iter().enumerate() {
                 let effect = Interactive::Keyboard(reaction);
                 let rect = reaction_card(l, n);

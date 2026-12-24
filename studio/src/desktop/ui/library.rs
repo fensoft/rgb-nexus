@@ -178,7 +178,11 @@ impl App {
                             .origins
                             .contains(&self.origin_filter))
             })
-            .filter(|&i| self.filter == 0 || self.filter == self.group(i))
+            .filter(|&i| match self.filter {
+                0 => true,
+                5 => NEW_EFFECTS.contains(&i),
+                kind => kind == self.group(i),
+            })
             .filter(|&i| !self.only_favs || self.favorite(p, i))
             .collect()
     }
