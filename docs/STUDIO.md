@@ -57,6 +57,21 @@ The right panel follows the selected tool. Use **Properties** for ordinary posit
 | Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. They do not assign separate animations. |
 | Desk | Enter millimetres for your desktop, display and selected device. The device keeps its proportions. Turn on the desk outline and monitor guide; drag the monitor in this tab. Choose **Strips → Surround screen** to match it. Calibrated sizes are estimates until measured; the SMK X51 shortcut uses its reported 360 × 120 mm light area. |
 | Layouts | Save a named snapshot. Click a thumbnail to switch instantly, or Ctrl-click to select without loading. Duplicate, rename, replace or delete a selection. The four starting layouts are Gaming, Office, Ambilight and Sim Racing. They arrange existing devices and leave locked devices in place. Ambilight is a placement preset, not screen capture. |
+| Alignment | Ctrl-click devices to align their edges or centers. Distribute three or more objects horizontally or vertically. Groups move as units; locked objects act as anchors. Rulers and edge distances use the Desk scale. Drag the overview to pan, or drag the circular handle on a selected device to rotate it. |
+| Virtual devices | Choose **New** to start with one LED. Click inside the object to add addresses in order, drag to move a point, or use Delete to remove it. Move the last LED instead of deleting it. Use **Properties** to position the whole device and **Devices** to rename or remove it. Virtual devices preview effects without sending hardware frames. |
+| LED check | Hover over a numbered LED or use the arrows and **Test**. Zoom in to separate dense labels. **Auto sweep** visits each address once, starting at 1, every 700 ms. Select it again to stop. Use **Missing**, **Misassigned** and **Next issue** to track observations during this check. |
+
+![Alignment, rulers and overview](screenshots/align.png)
+
+In **Properties** and **Alignment**, Ctrl+C and Ctrl+V copy rotation, mirror, brightness and compatible shape settings, not bindings, artwork or wiring. On macOS, Command works in place of Ctrl. Right-click a device to copy, paste or open **LED check**. Hover over the toolbar for shortcuts. Wider windows show all nine tools on one row.
+
+![Numbered LEDs and address checks](screenshots/led-check.png)
+
+**What the test can detect.** The address check compares reported counts, mappings, duplicate assignments and out-of-range references. A successful write cannot prove that a physical LED lit up. Check it visually. Physical blinking requires an enabled canvas and an active, compatible output under Studio control. It respects brightness and stops on loss of control. Unsupported, offline and virtual devices use preview only. A preview sweep never switches to physical output mid-run.
+
+![Virtual LED placement](screenshots/virtual-device.png)
+
+**Sharing virtual devices.** Import a PNG (up to 12 MiB) or plain SVG (up to 2 MiB) as an outline. External SVG images are not loaded. Studio stores a raster up to 512 pixels on the longest edge. **Export template** saves a standalone JSON file with its name, size, outline and 1–4,096 LED positions. The original artwork is not required on the receiving computer. The embedded outline also travels with layouts and settings backups; remove it before sharing if it is private.
 
 ![Free strip control points](screenshots/strip-path.png)
 
