@@ -1,5 +1,6 @@
 //! Shared scene editor and engine geometry. Compile only when layout or outputs change.
 use super::*;
+pub(super) mod composition;
 use scene::{DeviceFrame, Item, Placement, Scene, Shape, Surface};
 
 pub(super) fn preset(family: &str, shape: Shape, index: usize) -> Placement {

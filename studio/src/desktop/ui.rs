@@ -8,7 +8,9 @@ mod device_art;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
+mod layers;
 mod layout_art;
+mod palette;
 mod stage;
 mod telemetry;
 pub use frontend::run;
@@ -34,6 +36,8 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    layers: layers::Layers,
+    palette: palette::Editor,
     stage: stage::Stage,
     cal: calibration::Calibration,
     layout: Layout,
@@ -70,6 +74,8 @@ impl App {
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            layers: Default::default(),
+            palette: Default::default(),
             stage: Default::default(),
             cal: Default::default(),
             layout: Layout { w: W, h: H },
@@ -209,6 +215,38 @@ impl App {
             list.draw(c, &p);
             return;
         }
+        if self.tab == 0 {
+            if self.palette.active {
+                c.label(407, 19, 350, 16, MINT, "Palette");
+                self.draw_palette(c, &p);
+                return;
+            }
+            c.rect(398, 16, 260, 42, 15, 0x0b0f14);
+            for (i, label) in ["Effets", "Calques"].iter().enumerate() {
+                let active = self.layers.open == (i == 1);
+                let x = 402 + i as i32 * 127;
+                if active {
+                    c.rect(x, 20, 125, 34, 11, 0x203b37);
+                }
+                c.text(
+                    x,
+                    20,
+                    125,
+                    34,
+                    15,
+                    if active { MINT } else { DIM },
+                    label,
+                    true,
+                );
+            }
+            c.button(
+                l.panel() - 145,
+                19,
+                116,
+                if paused { "Reprendre" } else { "Pause" },
+                paused,
+            );
+        }
         if self.tab == 1 && !self.cal.editing {
             layout_art::tabs(c, self.stage.open);
             if self.stage.open {
@@ -275,9 +313,30 @@ impl App {
                 }
             }
         }
-        if self.tab == 0 && live && matches!(active.as_str(), "rust" | "desktop") {
-            c.rect(492, 19, 167, 34, 13, 0x203b37);
-            c.text(492, 19, 167, 34, 15, MINT, "◉  WLED · UDP", true);
+        if self.tab == 0 && self.layers.open {
+            if !indexed {
+                self.lighting_rings(c, &p);
+            }
+            self.draw_layers(c, &p);
+            if indexed || self.error {
+                let x = l.board_x() + 8;
+                c.rect(x, 83, 228, 26, 10, 0x151b24);
+                c.text(
+                    x,
+                    83,
+                    228,
+                    26,
+                    13,
+                    0xffbc75,
+                    if self.error {
+                        "Échec de sauvegarde"
+                    } else {
+                        "Source externe · scène en attente"
+                    },
+                    true,
+                );
+            }
+            return;
         }
         if self.tab == 0 {
             let ids = self.ids(&p);
@@ -479,13 +538,6 @@ impl App {
                     }),
             };
             c.text(x, 89, 246, 30, 20, WHITE, name, false);
-            c.button(
-                x - 145,
-                19,
-                116,
-                if paused { "Reprendre" } else { "Pause" },
-                paused,
-            );
             let slider = |y, name: &str, v: i32, max: i32, label: String| {
                 c.label(x + 7, y, 157, 16, WHITE, name);
                 c.text(x + 165, y, 80, 32, 15, MINT, &label, true);
@@ -872,6 +924,9 @@ impl App {
                 .enumerate()
             {
                 if (top..top + 44).contains(&y) {
+                    self.palette.active = false;
+                    self.layers.selection.clear();
+                    self.hover = -1;
                     if self.editing_stage() {
                         self.leave_stage();
                     }
@@ -938,6 +993,29 @@ impl App {
         }
         let l = self.layout;
         if self.tab == 0 {
+            if self.palette.active {
+                self.palette_click(x, y);
+                return false;
+            }
+            if (398..658).contains(&x) && (16..58).contains(&y) {
+                self.layers.open = x >= 528;
+                self.hover = -1;
+                if !self.layers.open {
+                    self.layers = Default::default();
+                }
+                return false;
+            }
+            if (19..55).contains(&y) && (l.panel() - 145..l.panel() - 29).contains(&x) {
+                let mut s = self.shared.lock().unwrap();
+                s.paused = !s.paused;
+                return false;
+            }
+            if self.layers.open {
+                if !self.lighting_select(x, y, ctrl) {
+                    self.layers_click(x, y, ctrl);
+                }
+                return false;
+            }
             {
                 let mut s = self.shared.lock().unwrap();
                 if !s.p.scene.items.is_empty() && s.game_frame.is_none() && !s.wled_active {
@@ -985,11 +1063,6 @@ impl App {
                     self.filter = i
                 }
                 self.page = 0;
-                return false;
-            }
-            if (19..55).contains(&y) && (l.panel() - 145..l.panel() - 29).contains(&x) {
-                let mut s = self.shared.lock().unwrap();
-                s.paused = !s.paused;
                 return false;
             }
             let dx = x - 212 - l.width() / 2;
@@ -1148,12 +1221,20 @@ impl App {
         if (x, y) == (-1, -1) && self.drag >= 0 {
             return;
         }
-        self.hover = if self.tab == 0 {
+        self.hover = if self.tab == 0 && !self.layers.open {
             self.layout.card(x, y).map_or(-1, |(i, _)| i as i32)
         } else {
             -1
         };
         if self.drag < 0 {
+            return;
+        }
+        if self.tab == 0 && self.layers.open {
+            if self.palette.active {
+                self.palette_move(x, y);
+            } else {
+                self.layers_move(x, y);
+            }
             return;
         }
         if self.editing_stage() && matches!(self.drag, 3..=9 | 11 | 12) {

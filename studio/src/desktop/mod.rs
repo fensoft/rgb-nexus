@@ -134,8 +134,10 @@ pub(crate) mod ui;
 mod workspace;
 use rgb_hub::plugins;
 pub use ui::run;
+use workspace::composition::{brightness, Plan, Playback};
 #[derive(Clone, PartialEq)]
 pub struct Profile {
+    mix: Arc<compositor::Mix>,
     scene: Arc<scene::Scene>,
     pub effect: usize,
     pub level: i32,
@@ -159,6 +161,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            mix: Default::default(),
             scene: Default::default(),
             effect: 20,
             level: 55,
@@ -183,7 +186,7 @@ impl Default for Profile {
 }
 impl Profile {
     pub fn encode(&self) -> String {
-        json!({"version":2,"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"version":2,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
@@ -191,6 +194,13 @@ impl Profile {
             return p;
         };
         if v["version"] == 2 {
+            if let Some(mix) = v
+                .get("mix")
+                .and_then(|v| serde_json::from_value::<compositor::Mix>(v.clone()).ok())
+                .filter(|m| m.valid())
+            {
+                p.mix = Arc::new(mix);
+            }
             if let Ok(scene) = serde_json::from_value::<scene::Scene>(v["scene"].clone()) {
                 if workspace::valid_scene(&scene) {
                     p.scene = Arc::new(scene);
@@ -346,6 +356,8 @@ struct LedTest {
 }
 
 struct State {
+    plan: Option<Arc<Plan>>,
+    fading: bool,
     surfaces: Arc<Vec<scene::Surface>>,
     tiles: Arc<Vec<workspace::Tile>>,
     preview_points: Arc<models::Points>,
@@ -534,6 +546,8 @@ pub(crate) fn status() -> Option<Value> {
 }
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
+        plan: None,
+        fading: false,
         surfaces: Default::default(),
         tiles: Default::default(),
         preview_points: Default::default(),
@@ -643,14 +657,29 @@ fn start_engine(
         let mut surfaces = Arc::new(Vec::new());
         let mut scene = Arc::new(scene::Scene::default());
         let mut preview = false;
-        let mut scene_level = -1;
+        let mut mix = None::<Arc<compositor::Mix>>;
+        let mut plan = None::<Arc<Plan>>;
+        let mut playback = Playback::default();
+        let epoch = Instant::now();
         let mut before_blink = None;
         let mut tiles = Arc::new(Vec::new());
         let mut clock = 0.;
+        let mut layer_clock = 0.;
         let mut last = Instant::now();
         let mut next = last;
         loop {
-            let (p, paused, tap, next_boards, probe, v2, live_surfaces, show_scene, identify) = {
+            let (
+                p,
+                paused,
+                tap,
+                next_boards,
+                probe,
+                v2,
+                live_surfaces,
+                show_scene,
+                identify,
+                blocked,
+            ) = {
                 let mut g = s.lock().unwrap();
                 #[cfg(target_os = "macos")]
                 if std::mem::take(&mut g.restart_audio) {
@@ -671,11 +700,13 @@ fn start_engine(
                     g.surfaces.clone(),
                     g.preview_scene && g.visible,
                     g.identify.is_some() || g.led_test.is_some(),
+                    g.suspended || g.game_frame.is_some(),
                 )
             };
             let now = Instant::now();
             if !paused {
                 clock += (now - last).as_secs_f32() * p.speed as f32 / 100.;
+                layer_clock += (now - last).as_secs_f32();
             }
             last = now;
             if p.mode != mode || p.script != script {
@@ -707,27 +738,21 @@ fn start_engine(
                 || !Arc::ptr_eq(&surfaces, &live_surfaces)
                 || !Arc::ptr_eq(&scene, &p.scene)
                 || preview != show_scene
-                || scene_level != p.level
+                || mix.as_ref().is_none_or(|m| !Arc::ptr_eq(m, &p.mix))
                 || (mode == 2 && script_layout.is_none())
             {
                 model.clone_from(&p.model);
                 scene = p.scene.clone();
                 surfaces = live_surfaces;
                 preview = show_scene;
-                scene_level = p.level;
+                mix = Some(p.mix.clone());
                 offsets.clone_from(&p.offsets);
                 boards = next_boards;
                 let mut next_points = models::centers(&models::shape(&model, layout()), &p);
                 routes = bindings::routes(&boards, &mut next_points);
                 let legacy = next_points.len();
-                tiles = if scene.enabled || preview {
-                    Arc::new(workspace::compile_with_level(
-                        &scene,
-                        &surfaces,
-                        &boards,
-                        &mut next_points,
-                        p.level,
-                    ))
+                let mut next_tiles = if scene.enabled || preview {
+                    workspace::compile(&scene, &surfaces, &boards, &mut next_points)
                 } else {
                     Default::default()
                 };
@@ -736,7 +761,7 @@ fn start_engine(
                 }
                 if mode == 2 {
                     let output =
-                        workspace::output_sites(&next_points, legacy, &tiles, scene.enabled);
+                        workspace::output_sites(&next_points, legacy, &next_tiles, scene.enabled);
                     if *points != next_points
                         || script_layout.as_ref().is_none_or(|l| l.output != output)
                     {
@@ -747,7 +772,16 @@ fn start_engine(
                 } else if *points != next_points {
                     points = Arc::new(next_points);
                 }
+                plan = Some(Arc::new(Plan::new(
+                    &p.mix,
+                    &scene,
+                    &mut next_tiles,
+                    legacy,
+                    points.len(),
+                )));
+                tiles = Arc::new(next_tiles);
             }
+            let program = plan.as_ref().expect("first render compiles the scene");
             if mode >= 2 && feed.is_none() {
                 feed = inputs::Feed::configured(
                     mode,
@@ -770,14 +804,15 @@ fn start_engine(
                     input.read()
                 }
             });
-            // Hold the previous coherent output until the script has rendered
-            // the new layout. Never delay a takeover or a blink cancellation.
+            // Hold the last visible frame for both a new script and a remap.
+            // The first coherent result, not a black placeholder, starts the fade.
             if mode == 2
                 && feed.is_some()
-                && frozen.is_some()
                 && external.is_none()
                 && render_error.is_none()
                 && live.is_none()
+                && !blocked
+                && p.level > 0
             {
                 // A remap invalidates the script's point order. Never render
                 // an all-black fallback just to start or cancel a LED test.
@@ -810,14 +845,21 @@ fn start_engine(
                     })
                     .collect()
             };
-            for c in f.as_flattened_mut() {
-                *c = (*c as i32 * p.level / 100) as u8;
+            let coherent = !wled && f.len() == points.len();
+            if coherent {
+                program.render(&points, &mut f, layer_clock);
             }
+            playback.apply(
+                &p,
+                now.duration_since(epoch),
+                blocked || !coherent,
+                &mut f,
+                program.ends,
+            );
             let rendered = Instant::now();
             before_blink = None;
             if let Some((native, send)) = &mut out {
-                let spatial =
-                    scene.enabled && !wled && !surfaces.is_empty() && f.len() == points.len();
+                let spatial = scene.enabled && coherent && !surfaces.is_empty();
                 let mut packet =
                     bindings::batch(&f, if wled || spatial { &[] } else { &routes }, probe);
                 if spatial {
@@ -832,7 +874,7 @@ fn start_engine(
                             Arc::ptr_eq(&g.surfaces, &surfaces)
                                 && Arc::ptr_eq(&g.p.scene, &scene)
                                 && g.p.level == p.level
-                                && f.len() == points.len()
+                                && coherent
                         });
                         (active, test)
                     };
@@ -883,17 +925,22 @@ fn start_engine(
                     && !wled
                     && g.game_frame.is_none()
                     && (mode != 2 || frozen.is_some())
-                    && f.len() == points.len()
+                    && coherent
                 {
-                    g.backdrop
-                        .extend_from_slice(&f[f.len() - workspace::BACKDROP_LEN..]);
+                    g.backdrop.extend_from_slice(
+                        &f[points.len() - workspace::BACKDROP_LEN..points.len()],
+                    );
                 }
+                g.plan = plan.clone();
+                g.fading = playback.active();
                 g.frame = f;
                 g.tiles = tiles.clone();
                 g.preview_points = points.clone();
             }
             next += Duration::from_nanos(16_666_667);
-            if out.is_none() || (!p.wled && (paused || p.mode == 1)) {
+            if out.is_none()
+                || (!p.wled && !playback.active() && (paused || p.mode == 1 && !program.animated))
+            {
                 next = now + Duration::from_millis(if out.is_none() { 500 } else { 80 });
             }
             next = next.max(Instant::now());

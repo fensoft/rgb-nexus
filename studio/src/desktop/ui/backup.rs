@@ -44,6 +44,11 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     }
     let mut restored = Profile::parse(&p.to_string());
     if v["version"] == 2 {
+        if p.get("mix").is_some_and(|v| {
+            serde_json::from_value::<compositor::Mix>(v.clone()).map_or(true, |m| !m.valid())
+        }) {
+            return Err(invalid);
+        }
         let mut scene: scene::Scene =
             serde_json::from_value(p["scene"].clone()).map_err(|_| invalid)?;
         if !workspace::valid_scene(&scene) {
@@ -135,6 +140,8 @@ pub(super) fn prepare_import(
 pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
     workspace::reconcile(&mut p.scene, &app.shared.lock().unwrap().surfaces);
     app.stage = Default::default();
+    app.layers = Default::default();
+    app.palette = Default::default();
     p.save().map_err(|e| e.to_string())?;
     use_language(&p.language);
     app.language_name = language_name(&p.language);
@@ -150,6 +157,25 @@ pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
     app.sync_page();
     Ok(())
 }
+#[test]
+fn composition_round_trips_and_invalid_layers_do_not_silently_disappear() {
+    let mut p = Profile::default();
+    assert_eq!(Profile::parse(r#"{"version":2}"#).mix, p.mix);
+    let mix = Arc::make_mut(&mut p.mix);
+    mix.fade_ms = 575;
+    mix.palettes.push(Default::default());
+    mix.layers.push(compositor::Layer {
+        source: compositor::Source::Solid([22, 43, 78]),
+        zone: Some("ZQSD".into()),
+        ..Default::default()
+    });
+    assert_eq!(Profile::parse(&p.encode()).mix, p.mix);
+    assert_eq!(decode(&encode(&p)).unwrap().mix, p.mix);
+    let mut bad: Value = serde_json::from_slice(&encode(&p)).unwrap();
+    bad["profile"]["mix"]["layers"][0]["opacity"] = json!(101);
+    assert!(decode(&serde_json::to_vec(&bad).unwrap()).is_err());
+}
+
 #[test]
 fn canvas_backup_does_not_transfer_device_identity() {
     let mut p = Profile::parse(r#"{"model":"tkl","keys":[[5,3]]}"#);

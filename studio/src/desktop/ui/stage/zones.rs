@@ -789,11 +789,53 @@ impl App {
 }
 
 impl App {
+    pub(in super::super) fn lighting_sites(
+        &self,
+        p: &Profile,
+    ) -> impl Iterator<Item = ((usize, usize), (i32, i32))> {
+        self.zone_dots(p, self.lighting_view(&p.scene))
+            .into_iter()
+            .map(|Dot(address, pos)| (address, pos))
+    }
+
+    pub(in super::super) fn lighting_select(&mut self, x: i32, y: i32, ctrl: bool) -> bool {
+        let p = {
+            let g = self.shared.lock().unwrap();
+            if g.wled_active || g.game_frame.is_some() || g.p.scene.items.is_empty() {
+                return false;
+            }
+            g.p.clone()
+        };
+        let view = self.lighting_view(&p.scene);
+        if !inside(view.clip, x, y) {
+            return false;
+        }
+        let hit = nearest(&self.zone_dots(&p, view), (x, y));
+        let selection = &mut self.layers.selection;
+        if !ctrl {
+            selection.clear();
+        }
+        if let Some(Dot(addr, _)) = hit {
+            if !selection.insert(addr) {
+                selection.remove(&addr);
+            }
+        }
+        true
+    }
+
+    pub(in super::super) fn lighting_rings(&self, c: &Canvas, p: &Profile) {
+        self.zones_overlay(c, p, self.lighting_view(&p.scene));
+    }
+
     pub(super) fn zones_overlay(&self, c: &Canvas, p: &Profile, view: View) {
         let editor = &self.stage.zones;
         let (left, top, w, h) = view.clip;
-        let gesture = &editor.path;
-        if editor.selected.is_empty() && gesture.len() < 2 {
+        let (selection, gesture) = if self.tab == 0 {
+            (&self.layers.selection, &[][..])
+        } else {
+            (&editor.selected, editor.path.as_slice())
+        };
+        if selection.is_empty() && gesture.len() < 2 {
             return;
         }
         // A single clipped texture instead of thousands of Slint nodes on strips.
@@ -836,7 +878,7 @@ impl App {
         }
         let mut rings = PathBuilder::new();
         for Dot(addr, (x, y)) in self.zone_dots(p, view) {
-            if editor.selected.contains(&addr) {
+            if selection.contains(&addr) {
                 rings.push_circle((x - left) as f32, (y - top) as f32, 5.);
             }
         }

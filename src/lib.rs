@@ -1,5 +1,6 @@
 #[cfg(target_os = "macos")]
 extern crate self as rgb_hub;
+pub mod compositor;
 pub mod diagnostics;
 mod effects;
 pub mod keyboards;

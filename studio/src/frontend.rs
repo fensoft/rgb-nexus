@@ -332,7 +332,7 @@ impl Session {
         let app = &mut self.app;
         if app.picker.is_none() {
             match app.tab {
-                0 if y >= 212 && x >= app.layout.panel() => {
+                0 if !app.layers.open && y >= 212 && x >= app.layout.panel() => {
                     if self.edit.parameter(app, ui, x, y) {
                         return;
                     }
@@ -405,6 +405,24 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.tab == 0 && app.layers.open && app.picker.is_none() {
+                let before = app.shared.lock().unwrap().p.clone();
+                let handled = if app.palette.active {
+                    app.palette_key(ch)
+                } else {
+                    app.layers_key(ch)
+                };
+                if before != app.shared.lock().unwrap().p {
+                    app.save();
+                }
+                if !handled && ch == char::from(K::Escape) {
+                    app.layers = Default::default();
+                }
+                if !handled && ch == ' ' {
+                    toggle_pause(app);
+                }
+                continue;
+            }
             if app.editing_stage() && app.stage_key(ch, false, false) {
                 continue;
             }
@@ -526,6 +544,9 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
                 s.draw(&ui);
                 return;
             }
+            if s.app.tab == 0 && s.app.layers.open {
+                return;
+            }
             if dy == 0.
                 || s.last_scroll
                     .is_some_and(|t| t.elapsed() < Duration::from_millis(110))
@@ -621,6 +642,112 @@ fn headless_window() -> Result<
     Ok((adapter, ui))
 }
 
+// Offline demonstration: use the same masks, samples, layer controls and
+// packet builder as the live engine. No profile writes or hardware probes.
+fn layer_demo(app: &mut App) {
+    app.click(64, 106, false);
+    app.click(580, 35, false);
+    assert!(app.layers.open);
+    app.keys = models::shape("full", layout());
+    {
+        let mut g = app.shared.lock().unwrap();
+        g.p = Profile::default();
+        g.p.switch_model("full".into());
+        g.p.auto_model = false;
+        g.p.level = 100;
+        g.rig = Default::default();
+        let live = [workspace::fixture("hid", 104, 9)];
+        let leds: Vec<_> = CELLS
+            .iter()
+            .chain(&scene::PAD)
+            .copied()
+            .enumerate()
+            .collect();
+        g.apply_status(json!({"active":"rust","outputActive":true,"effectsVersion":2,"surfaces":live,
+            "keyboards":[{"device":9,"revision":1,"name":"Full 104","stable":null,"model":"full","leds":leds,"zones":0}]}));
+        Arc::make_mut(&mut g.rig.boards)[0].keys = (0..104).map(Some).collect();
+        let scene = Arc::make_mut(&mut g.p.scene);
+        scene.enabled = true;
+        scene.items[0].rect = scene::Placement {
+            x: 55,
+            y: 214,
+            w: 890,
+            h: 572,
+            ..Default::default()
+        };
+        g.tiles = Arc::new(workspace::compile(
+            &g.p.scene,
+            &g.surfaces,
+            &g.rig.boards,
+            &mut Vec::new(),
+        ));
+    }
+    let p = app.shared.lock().unwrap().p.clone();
+    let sites: Vec<_> = app.lighting_sites(&p).collect();
+    let bar = app.layout.bar();
+    for (name, pad) in [("ZQSD", false), ("Numpad", true)] {
+        app.click(744, bar + 18, false);
+        for &((_, k), (x, y)) in &sites {
+            if if pad {
+                k >= 87
+            } else {
+                ["Z", "Q", "S", "D"].contains(&app.keys[k].name.as_str())
+            } {
+                app.click(x, y, true);
+            }
+        }
+        assert_eq!(app.layers.selection.len(), if pad { 17 } else { 4 });
+        app.click(350, 671, false);
+        for ch in name
+            .chars()
+            .chain([char::from(slint::platform::Key::Return)])
+        {
+            assert!(app.layers_key(ch));
+        }
+        if pad {
+            app.click(964, 186, false);
+            app.click(940, 232, false);
+            app.click(300, bar + 72, false);
+        } else {
+            app.click(851, 222, false);
+        }
+    }
+    let mut g = app.shared.lock().unwrap();
+    Arc::make_mut(&mut g.p.mix).fade_ms = 450;
+    let p = &g.p;
+    assert!(p.mix.valid());
+    let mut points = models::centers(&app.keys, p);
+    let legacy = points.len();
+    let mut tiles = workspace::compile(&p.scene, &g.surfaces, &g.rig.boards, &mut points);
+    let plan = Plan::new(&p.mix, &p.scene, &mut tiles, legacy, points.len());
+    let mut frame: Vec<_> = points
+        .iter()
+        .enumerate()
+        .map(|(i, &[x, y])| EFFECTS[p.effect].at(1., i, x as f32 / 320., y as f32 / 200.))
+        .collect();
+    let original = frame.clone();
+    plan.render(&points, &mut frame, 1.);
+    let packet = tiles[0].frame(&frame, None).unwrap();
+    for (k, &rgb) in packet.colors.iter().enumerate() {
+        let i = legacy + k;
+        let [x, y] = points[i];
+        let expected = if p.scene.zones.named["ZQSD"].contains(&(0, k)) {
+            [255; 3]
+        } else if k >= 87 {
+            EFFECTS[0].at(1., i, x as f32 / 320., y as f32 / 200.)
+        } else {
+            original[i]
+        };
+        assert_eq!(rgb, expected, "LED {k}");
+        assert_eq!(tiles[0].samples[k].color(&frame, 100), rgb);
+    }
+    g.tiles = Arc::new(tiles);
+    g.frame = frame;
+    g.preview_points = Arc::new(points);
+    g.plan = Some(Arc::new(plan));
+    g.backdrop.clear();
+}
+
 fn self_test() -> Result<(), slint::PlatformError> {
     let (adapter, ui) = headless_window()?;
     let state = initial(Profile::default());
@@ -628,7 +755,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..26 {
+    for tab in 0..28 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -654,6 +781,17 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     g.render.record(now, Some(Duration::from_micros(450)));
                     g.sent.record(now, Some(Duration::from_micros(80)));
                 }
+            }
+            s.draw(&ui);
+        } else if tab >= 26 {
+            let mut s = session.borrow_mut();
+            if tab == 26 {
+                layer_demo(&mut s.app);
+            } else {
+                s.app.click(940, 332, false);
+                assert!(s.app.palette.active);
+                s.app.click(1023, 627, false);
+                s.app.click(989, 208, false);
             }
             s.draw(&ui);
         } else if tab >= 17 {
@@ -969,6 +1107,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
+    session.borrow_mut().app.click(550, 662, false);
     // Exercise both rows of tools at minimum size, then the single-row
     // toolbar and scaled pointer coordinates on a high-resolution display.
     for (width, height) in [(770, 504), (3840, 2160), (W, H)] {
@@ -1101,14 +1240,18 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 let animated = !dialog
                     && app.tab <= 1
                     && app.picker.is_none()
-                    && ((!g.paused && g.p.mode != 1)
+                    && !app.palette.active
+                    && ((!g.paused
+                        && (g.p.mode != 1 || g.plan.as_ref().is_some_and(|p| p.animated)))
+                        || g.fading
                         || g.wled_active
                         || g.game_frame.is_some()
                         || hover);
                 // A script can send identical frames indefinitely. Do not
                 // rerasterize unchanged devices, but keep input, status and
                 // the independent effect-hover clock responsive.
-                let changed = visible && g.preview_scene && *last_preview != g.frame;
+                let changed =
+                    visible && g.preview_scene && !app.palette.active && *last_preview != g.frame;
                 if changed {
                     last_preview.clone_from(&g.frame);
                 }

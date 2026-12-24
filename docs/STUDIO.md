@@ -20,6 +20,31 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
 - Closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
 
+### Lighting → Layers
+
+Existing profiles start with one **Base** layer: the selected effect, solid color or Lightscript, including any LED paint. **Effects** changes that source; **Layers** edits the stack. When the canvas is disabled, **Preview only** leaves the original hardware route in place. Use the switch at the top right to enable **Canvas output**. An active game, WLED or sleep takes priority over desktop lighting.
+
+![Animated background, white ZQSD keys and an independent rainbow on the number pad](screenshots/layers.png)
+
+To reproduce the example on a full-size keyboard:
+
+1. Select an animated effect in **Effects**, then open **Layers**. Keep the current effect at the bottom.
+2. Click **Add**, select **Solid**, then choose white. Click Z in the preview and Ctrl-click Q, S and D (Command-click on Mac). Type **ZQSD** in the zone field, then press Enter or **Create & assign**. A zone can contain just one LED.
+3. Add another layer, choose **Effect → Rainbow**, then set its speed. Select the number pad in the preview and create **Numpad**. For a rectangle or lasso, use **Manage zones**, save the selection in Layout, then return to Lighting and select it from the zone menu.
+4. Overlapping zones combine from bottom to top. Use the eye to hide a layer, the arrows to reorder it, or **Duplicate** to reuse its settings. Normal crossfades toward the layer color, Add saturates at 255, and Multiply darkens the lower layers. At 0% opacity a layer contributes nothing. Global brightness applies once after blending, before device gain.
+
+The stack holds up to 16 layers. Each additional effect can run a native animation, show a fixed color or gradient, or reuse the current Base source. Base layers share one script instance. Selecting an opaque full-canvas layer can hide the base entirely. A missing named zone affects **no** LEDs until you reassign it or restore a layout with that zone. Stacks and palettes belong to the profile backup; layout-only files contain the zone selections, not the effects.
+
+**Global fade** runs from 0 (instant) to 5 seconds. Changing effects during a fade starts from the last displayed colors. A new duration applies to the next fade; setting it to zero ends the current fade immediately.
+
+### Palette editor
+
+![Editing a color ramp and saving it for another effect](screenshots/palette.png)
+
+Open **Palette** on the selected layer. A gradient maps across the canvas from left to right. On Base and native effects, the brightest RGB channel selects a color from the ramp. Applying a palette to a solid layer converts it to a gradient.
+
+Click the ramp to add a stop, drag a handle to move it, or select a swatch below the ramp to edit its RGB channels or six-digit hex value. Use 2–16 stops at positions from 0 to 100%. The colors extend to the edges. At coincident stops the last stop wins, creating a sharp boundary. **Save** stores an independent copy in the profile library (up to 32 palettes). **Apply** changes the layer; **Cancel** discards the draft, not previously saved library entries.
+
 ### Shared 2D canvas
 
 Open **Layout → 2D canvas**. The first view is a preview: existing profiles keep their original output until you choose **Enable canvas**. The same switch restores the original rendering without deleting the scene. Select **Keyboard** above the preview to edit individual keys. The canvas shows the keycaps in the selected template; physical LEDs outside a compact template still receive their colors.
@@ -54,7 +79,7 @@ The right panel follows the selected tool. Use **Properties** for ordinary posit
 |---|---|
 | Devices | Select a row, rename it and press Enter. The eye hides it from the preview, not from hardware. Use the slider to dim just that device. Offline devices retain their position until you confirm removal. |
 | Strips | Choose a strip with the arrows. Start with a line, circle, rectangle, U, L or free path. Drag a white handle, Ctrl-click near an edge to insert a point, or use Add and Delete. Open or close the loop. The orange marker shows the first address. Change its offset or reverse direction without rearranging cables. |
-| Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. They do not assign separate animations. |
+| Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. Assign independent animations in **Lighting → Layers**. |
 | Desk | Enter millimetres for your desktop, display and selected device. The device keeps its proportions. Turn on the desk outline and monitor guide; drag the monitor in this tab. Choose **Strips → Surround screen** to match it. Calibrated sizes are estimates until measured; the SMK X51 shortcut uses its reported 360 × 120 mm light area. |
 | Layouts | Save a named snapshot. Click a thumbnail to switch instantly, or Ctrl-click to select without loading. Duplicate, rename, replace or delete a selection. The four starting layouts are Gaming, Office, Ambilight and Sim Racing. They arrange existing devices and leave locked devices in place. Ambilight is a placement preset, not screen capture. |
 | Alignment | Ctrl-click devices to align their edges or centers. Distribute three or more objects horizontally or vertically. Groups move as units; locked objects act as anchors. Rulers and edge distances use the Desk scale. Drag the overview to pan, or drag the circular handle on a selected device to rotate it. |

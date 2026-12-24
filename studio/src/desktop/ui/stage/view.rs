@@ -212,7 +212,7 @@ impl App {
         view: View,
         editor: bool,
     ) {
-        let (live, tiles, boards, external, mut backdrop, points) = {
+        let (live, tiles, boards, external, mut backdrop, points, plan) = {
             let g = self.shared.lock().unwrap();
             (
                 g.surfaces.clone(),
@@ -221,11 +221,12 @@ impl App {
                 g.wled_active || g.game_frame.is_some(),
                 g.backdrop.clone(),
                 g.preview_points.clone(),
+                g.plan.clone(),
             )
         };
         // Hover uses the already compiled points. It never calls a driver or
         // replaces the running effect, including when a script is selected.
-        let candidate = (!editor && self.hover >= 0 && !points.is_empty())
+        let candidate = (!editor && !self.layers.open && self.hover >= 0 && !points.is_empty())
             .then(|| {
                 self.ids(p)
                     .get(self.page * self.layout.count() + self.hover as usize)
@@ -233,7 +234,7 @@ impl App {
             })
             .flatten()
             .filter(|&id| id <= EFFECTS.len() && !self.selected_id(p, id));
-        let preview;
+        let mut preview;
         let f = if let Some(id) = candidate {
             static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
             let t = START.get_or_init(Instant::now).elapsed().as_secs_f32() * p.speed as f32 / 100.;
@@ -241,17 +242,22 @@ impl App {
                 .iter()
                 .enumerate()
                 .map(|(i, &[x, y])| {
-                    let c = if let Some(effect) = EFFECTS.get(id) {
+                    if let Some(effect) = EFFECTS.get(id) {
                         effect.at(t, i, x as f32 / 320., y as f32 / 200.)
                     } else {
                         [(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8]
-                    };
-                    c.map(|v| (v as i32 * p.level / 100) as u8)
+                    }
                 })
                 .collect::<Vec<_>>();
-            if backdrop.len() == workspace::BACKDROP_LEN && preview.len() >= workspace::BACKDROP_LEN
+            if let Some(plan) = plan {
+                plan.render(&points, &mut preview, t);
+            }
+            brightness(&mut preview, p.level);
+            if backdrop.len() == workspace::BACKDROP_LEN && points.len() >= workspace::BACKDROP_LEN
             {
-                backdrop.copy_from_slice(&preview[preview.len() - workspace::BACKDROP_LEN..]);
+                backdrop.copy_from_slice(
+                    &preview[points.len() - workspace::BACKDROP_LEN..points.len()],
+                );
             }
             preview.as_slice()
         } else {
@@ -326,7 +332,9 @@ impl App {
                         &self.keys,
                         p,
                         f,
-                        (endpoint.is_some() || self.stage.tool == Tool::Zones && editor)
+                        (endpoint.is_some()
+                            || self.stage.tool == Tool::Zones && editor
+                            || !editor && self.layers.open)
                             && !external,
                         selected,
                     );
