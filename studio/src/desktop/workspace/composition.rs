@@ -17,10 +17,41 @@ pub(in crate::desktop) struct Plan {
     skip: usize,
     pub(in crate::desktop) animated: bool,
     pub(in crate::desktop) scripts: Option<Mix>,
+    pub(in crate::desktop) layer_count: usize,
+    pub(in crate::desktop) reactions: Vec<(usize, compositor::Reaction, u16)>,
+    pub(in crate::desktop) screens: Vec<(usize, compositor::Screen)>,
     pub(in crate::desktop) needs_base: bool,
 }
 
 impl Plan {
+    /// Simulated sites are useful only while visible. An unrelated online
+    /// device must not keep a masked screen/keyboard reader running.
+    pub(in crate::desktop) fn retain_active(
+        &mut self,
+        mix: &Mix,
+        scene: &Scene,
+        tiles: &[Tile],
+        preview: bool,
+    ) {
+        let eligible = |i: usize, led: usize| {
+            tiles.get(i).is_some_and(|tile| {
+                tile.gain > 0
+                    && led < tile.samples.len()
+                    && (scene.enabled && tile.target.is_some() || preview && !scene.items[i].hidden)
+            })
+        };
+        let used = |slot: usize| match &mix.layers[slot].zone {
+            None => (0..tiles.len()).any(|i| eligible(i, 0)),
+            Some(zone) => scene
+                .zones
+                .named
+                .get(zone)
+                .is_some_and(|set| set.iter().any(|&(i, k)| eligible(i, k))),
+        };
+        self.reactions.retain(|(slot, _, _)| used(*slot));
+        self.screens.retain(|(slot, _)| used(*slot));
+    }
+
     pub(in crate::desktop) fn new(
         mix: &Mix,
         scene: &Scene,
@@ -30,22 +61,33 @@ impl Plan {
     ) -> Self {
         let program = (mix.layers != [Layer::default()]).then(|| Program::new(mix));
         let mut scripts = None;
+        let mut reactions = Vec::new();
+        let mut screens = Vec::new();
         if (scene.enabled || !tiles.is_empty())
-            && mix
-                .layers
-                .iter()
-                .any(|l| matches!(l.source, Source::Script { .. }))
+            && mix.layers.iter().any(|l| {
+                matches!(
+                    l.source,
+                    Source::Script { .. } | Source::Reactive(_) | Source::Screen(_)
+                )
+            })
         {
             let mut workers = mix.clone();
             // Leave indices intact for blending, but do not spin up a VM for
             // a zone that currently has no addressable points.
-            for layer in &mut workers.layers {
+            for (i, layer) in workers.layers.iter_mut().enumerate() {
                 if let Some(zone) = &layer.zone {
                     layer.visible &= scene.zones.named.get(zone).is_some_and(|members| {
                         members
                             .iter()
                             .any(|&(i, k)| tiles.get(i).is_some_and(|t| k < t.samples.len()))
                     });
+                }
+                if layer.visible && layer.opacity > 0 {
+                    match &layer.source {
+                        Source::Reactive(kind) => reactions.push((i, *kind, layer.speed)),
+                        Source::Screen(config) => screens.push((i, config.clone())),
+                        _ => {}
+                    }
                 }
             }
             if workers
@@ -62,6 +104,8 @@ impl Plan {
                 .iter()
                 .any(|l| l.visible && l.opacity > 0 && matches!(l.source, Source::Base));
         let animated = scripts.is_some()
+            || !screens.is_empty()
+            || !reactions.is_empty()
             || mix
                 .layers
                 .iter()
@@ -97,6 +141,9 @@ impl Plan {
             }
         }
         Self {
+            layer_count: mix.layers.len(),
+            reactions,
+            screens,
             scripts,
             needs_base,
             ends: [legacy, canvas_end, count],

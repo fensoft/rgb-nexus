@@ -158,7 +158,15 @@ pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
     app.error = false;
     #[cfg(target_os = "macos")]
     rgb_hub::mac_output::configure(&p.outputs);
-    app.shared.lock().unwrap().p = p;
+    app.keyboard_enabled = false;
+    app.screen_enabled = false;
+    app.refresh_screens = false;
+    {
+        let mut state = app.shared.lock().unwrap();
+        state.access = Default::default();
+        state.pulses = Default::default();
+        state.p = p;
+    }
     app.sync_page();
     Ok(())
 }

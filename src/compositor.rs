@@ -30,6 +30,8 @@ pub enum Source {
     Base,
     Solid([u8; 3]),
     Native(String),
+    Reactive(Reaction),
+    Screen(Screen),
     /// Only a local library identifier and this layer's controls travel with
     /// a profile. No path, URL, source code or shared script runtime.
     Script {
@@ -38,6 +40,85 @@ pub enum Source {
         instance: u64,
     },
     Gradient,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Reaction {
+    Typing,
+    Ripple,
+    Heatmap,
+    Echo,
+    Cross,
+    Comet,
+    Rain,
+    Nova,
+    Frost,
+    Embers,
+    Prism,
+    Diamond,
+    Orbit,
+    Sweep,
+    Lightning,
+}
+
+impl Reaction {
+    pub const ALL: [Self; 15] = [
+        Self::Typing,
+        Self::Ripple,
+        Self::Heatmap,
+        Self::Echo,
+        Self::Cross,
+        Self::Comet,
+        Self::Rain,
+        Self::Nova,
+        Self::Frost,
+        Self::Embers,
+        Self::Prism,
+        Self::Diamond,
+        Self::Orbit,
+        Self::Sweep,
+        Self::Lightning,
+    ];
+}
+
+/// Geometry is in percent of one monitor. This is configuration, never
+/// permission to read that monitor, and contains no captured pixels.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Screen {
+    pub display: String,
+    pub region: [u8; 4],
+    pub edges: bool,
+    pub fps: u8,
+    pub smoothing: u8,
+}
+
+impl Default for Screen {
+    fn default() -> Self {
+        Self {
+            display: String::new(),
+            region: [0, 0, 100, 100],
+            edges: false,
+            fps: 24,
+            smoothing: 40,
+        }
+    }
+}
+impl Screen {
+    pub fn valid(&self) -> bool {
+        let [x, y, w, h] = self.region;
+        (self.display.is_empty()
+            || self.display.len() == 64
+                && self
+                    .display
+                    .bytes()
+                    .all(|c| matches!(c,b'0'..=b'9'|b'a'..=b'f')))
+            && w > 0
+            && h > 0
+            && u16::from(x) + u16::from(w) <= 100
+            && u16::from(y) + u16::from(h) <= 100
+            && (1..=60).contains(&self.fps)
+            && self.smoothing <= 100
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,6 +207,7 @@ impl Mix {
                     && l.palette.as_ref().is_none_or(Palette::valid)
                     && match &l.source {
                         Source::Native(id) => EFFECTS.iter().any(|e| e.id == id),
+                        Source::Screen(config) => config.valid(),
                         Source::Script {
                             id,
                             params,
@@ -255,7 +337,8 @@ enum Input {
     Base,
     Solid([u8; 3]),
     Native(usize, u16),
-    Script(usize),
+    Sample(usize),
+    Reactive(usize),
     Gradient,
 }
 
@@ -271,7 +354,8 @@ impl Program {
                     let source = match &l.source {
                         Source::Base => Input::Base,
                         Source::Solid(color) => Input::Solid(*color),
-                        Source::Script { .. } => Input::Script(slot),
+                        Source::Script { .. } | Source::Screen(_) => Input::Sample(slot),
+                        Source::Reactive(_) => Input::Reactive(slot),
                         Source::Native(id) => {
                             Input::Native(EFFECTS.iter().position(|e| e.id == id)?, l.speed)
                         }
@@ -328,7 +412,7 @@ impl Program {
         clock: f32,
         index: usize,
         [x, y]: [u16; 2],
-        script: impl Fn(usize) -> Option<[u8; 3]>,
+        sample: impl Fn(usize) -> Option<[u8; 3]>,
     ) -> [u8; 3] {
         let mut dst = [0; 3];
         for (i, pass) in self.0.iter().enumerate() {
@@ -344,7 +428,19 @@ impl Program {
             };
             let src = match pass.source {
                 Input::Base => map(base),
-                Input::Script(slot) => match script(slot) {
+                Input::Reactive(slot) => {
+                    let Some(rgb) = sample(slot) else { continue };
+                    let energy = *rgb.iter().max().unwrap();
+                    if energy == 0 {
+                        continue;
+                    }
+                    if pass.colors.is_empty() {
+                        rgb
+                    } else {
+                        map(rgb).map(|v| ((v as u16 * energy as u16 + 127) / 255) as u8)
+                    }
+                }
+                Input::Sample(slot) => match sample(slot) {
                     Some(rgb) => map(rgb),
                     None => continue, // Unavailable is transparent, not black.
                 },

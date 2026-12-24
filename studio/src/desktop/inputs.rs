@@ -3,6 +3,7 @@ use std::io;
 
 mod layers;
 pub(super) use layers::{LayerFeeds, LayerFrames};
+pub(super) mod reactive;
 mod worker;
 
 #[cfg(test)]

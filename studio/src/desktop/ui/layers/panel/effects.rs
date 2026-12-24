@@ -37,15 +37,12 @@ impl<'a> Panel<'a> {
         self.market.rows.iter().find(|r| r.owns(id))
     }
 
-    pub(super) fn script_error(
+    pub(super) fn layer_error(
         &self,
         index: usize,
         layer: &Layer,
         row: Option<&Listing>,
     ) -> Option<&'a str> {
-        let Source::Script { id, .. } = &layer.source else {
-            return None;
-        };
         if let Some(error) = self
             .frames
             .and_then(|f| f.errors.get(index))
@@ -53,6 +50,9 @@ impl<'a> Panel<'a> {
         {
             return Some(error);
         }
+        let Source::Script { id, .. } = &layer.source else {
+            return None;
+        };
         if row.is_some_and(|r| r.variants().any(|v| v.local.as_ref() == Some(id))) {
             return None;
         }
@@ -114,6 +114,16 @@ impl<'a> Panel<'a> {
         let Some(c) = self.canvas else { return };
         let (x, y, w, h) = rect;
         let (active, title, tag, tint) = match choice {
+            Choice::Interactive(kind) => (
+                Interactive::from_source(source) == Some(kind),
+                kind.name().to_owned(),
+                kind.family(),
+                if kind == Interactive::Screen {
+                    TINT[4]
+                } else {
+                    MINT
+                },
+            ),
             Choice::Native(i) => {
                 let id = EFFECTS[i].id;
                 let active = matches!(source, Source::Native(current) if current == id);
@@ -135,6 +145,7 @@ impl<'a> Panel<'a> {
         c.rect(x, y, w, h, 12, if active { ACTIVE } else { PANEL });
         let thumb = (x + 8, y + 9, 45, 26);
         match choice {
+            Choice::Interactive(kind) => interactive::sample(c, thumb, kind),
             Choice::Native(i) => sample(c, thumb, i),
             Choice::Installed(i) => script_sample(c, thumb, Some(&self.market.rows[i]), None),
         }

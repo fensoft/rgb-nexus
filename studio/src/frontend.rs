@@ -375,10 +375,12 @@ impl Session {
             }
         }
         let before = app.shared.lock().unwrap().p.clone();
+        let access = (app.keyboard_enabled, app.screen_enabled);
         if app.click(x, y, group) {
             let _ = slint::quit_event_loop();
             return;
         }
+        app.sync_access(access);
         if app.drag >= 0 {
             app.moving(x, y);
         } else if app.shared.lock().unwrap().p != before {
@@ -399,7 +401,7 @@ impl Session {
             .map_or(0, |i| (i + 1) % ids.len());
         app.choose(&mut s.p, ids[next]);
         if s.p.solo {
-            app.layers = Default::default();
+            app.layers.close();
             app.palette = Default::default();
             app.layer_settings = false;
             app.hover = -1;
@@ -426,11 +428,14 @@ impl Session {
                 } else {
                     app.layers_key(ch)
                 };
+                if app.refresh_screens {
+                    app.sync_access((app.keyboard_enabled, app.screen_enabled));
+                }
                 if before != app.shared.lock().unwrap().p {
                     app.save();
                 }
                 if !handled && ch == char::from(K::Escape) {
-                    app.layers = Default::default();
+                    app.layers.close();
                 }
                 if !handled && ch == ' ' {
                     toggle_pause(app);
@@ -724,7 +729,7 @@ fn layer_demo(app: &mut App) {
         if pad {
             app.click(964, 186, false);
             app.click(550, bar + 18, false);
-            app.click(300, bar + 72, false);
+            app.click(500, bar + 122, false);
         } else {
             app.click(851, 222, false);
         }
@@ -772,7 +777,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..31 {
+    for tab in 0..34 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -856,7 +861,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 drop(g);
                 app.fields = native::metadata(&html, &Value::Null).0;
                 app.schema = id.clone();
-            } else {
+            } else if tab == 30 {
                 s.app.click(885, 333, false);
                 assert!(s.app.layer_settings);
                 s.press(&ui, 990, 365, false);
@@ -866,6 +871,89 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 let (_, values, _) = s.app.field_target(&g.p).unwrap();
                 assert!(values["sensitivity"].is_number());
                 assert!(g.p.params["AudioSpectrum.html"].is_null());
+            } else {
+                // Direct editor actions exercise only synthetic data. Never
+                // request OS permissions, enumerate displays or read switches here.
+                let app = &mut s.app;
+                let y = app.layout.bar();
+                if tab == 31 {
+                    app.click(891, 104, false);
+                    app.click(744, y + 18, false);
+                    app.click(964, 186, false);
+                } else if tab == 32 {
+                    app.click(500, y + 72, false);
+                    app.click(65, 328, false);
+                    app.click(74, layers::TYPING_Y + 22, false);
+                    assert_eq!(app.tab, 0);
+                    assert_eq!(app.layers.selected, 3);
+                    assert_eq!(app.shared.lock().unwrap().p.mix.layers.len(), 4);
+                    let mut g = app.shared.lock().unwrap();
+                    let p = g.p.clone();
+                    assert_eq!(
+                        p.mix.layers[3].source,
+                        compositor::Source::Reactive(compositor::Reaction::Ripple)
+                    );
+                    let mut points = models::centers(&app.keys, &p);
+                    let legacy = points.len();
+                    let mut tiles =
+                        workspace::compile(&p.scene, &g.surfaces, &g.rig.boards, &mut points);
+                    let plan = Plan::new(&p.mix, &p.scene, &mut tiles, legacy, points.len());
+                    let points = Arc::new(points);
+                    let mut frames = g.layer_frames.clone();
+                    frames.colors.resize(4, None);
+                    let mut animation = inputs::reactive::Engine::default();
+                    let origins = [points[legacy + 35], points[legacy + 59]];
+                    animation.update(
+                        &plan.reactions,
+                        Duration::ZERO,
+                        &points,
+                        &origins,
+                        &mut frames,
+                    );
+                    assert_eq!(frames.colors[3].as_ref().unwrap()[legacy + 35][2], 255);
+                    animation.update(
+                        &plan.reactions,
+                        Duration::from_millis(170),
+                        &points,
+                        &[],
+                        &mut frames,
+                    );
+                    let mut frame = vec![[12, 21, 49]; points.len()];
+                    plan.render_with(&points, &mut frame, 1., &frames);
+                    assert!(tiles[0]
+                        .frame(&frame, None)
+                        .unwrap()
+                        .colors
+                        .iter()
+                        .any(|c| c[1] > 100));
+                    g.frame = frame;
+                } else {
+                    app.click(964, 186, false);
+                    app.click(300, y + 122, false);
+                    assert!(std::mem::take(&mut app.refresh_screens));
+                    app.click(725, y + 143, false);
+                    let mut g = app.shared.lock().unwrap();
+                    let p = g.p.clone();
+                    assert!(
+                        matches!(&p.mix.layers[3].source,compositor::Source::Screen(config) if config.edges && config.valid())
+                    );
+                    let mut frame: Vec<_> = g
+                        .preview_points
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &[x, y])| {
+                            EFFECTS[p.effect].at(1., i, x as f32 / 320., y as f32 / 200.)
+                        })
+                        .collect();
+                    g.plan.as_ref().unwrap().render_with(
+                        &g.preview_points,
+                        &mut frame,
+                        1.,
+                        &g.layer_frames,
+                    );
+                    g.frame = frame;
+                }
+                assert!(!app.screen_enabled && !app.keyboard_enabled);
             }
             s.draw(&ui);
         } else if tab >= 17 {
@@ -873,7 +961,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
             let app = &mut s.app;
             match tab {
                 17 => {
-                    app.click(35, 155, false);
+                    app.click(35, 220, false);
                     if !app.stage.open {
                         app.click(715, 35, false);
                     }
@@ -1134,7 +1222,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
             }
             s.draw(&ui);
         } else {
-            let y = [105., 155., 210., 660., 319., 265.][tab];
+            let y = [112., 220., 274., 660., 382., 328.][tab];
             let position = slint::LogicalPosition::new(72., y);
             let button = slint::platform::PointerEventButton::Left;
             ui.window()
@@ -1181,7 +1269,6 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
-    session.borrow_mut().app.click(891, 104, false);
     assert!(!session.borrow().app.layer_settings);
     // Exercise both rows of tools at minimum size, then the single-row
     // toolbar and scaled pointer coordinates on a high-resolution display.
@@ -1200,7 +1287,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     session.borrow_mut().app.hover = -1;
     session.borrow_mut().app.stage.open = false;
     // Exercise live key routing and the searchable layout picker without writing a profile.
-    ui.invoke_pointer(1, 40, 152, false);
+    ui.invoke_pointer(1, 40, 220, false);
     ui.invoke_pointer(1, 275, 399, false);
     ui.invoke_typed("wooting 60".into());
     assert_eq!(
@@ -1301,6 +1388,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 _ => {}
             }
             let visible = ui.window().is_visible() && !ui.window().is_minimized();
+            #[cfg(target_os = "macos")]
+            if s.app.screen_enabled && capture::cancelled() {
+                s.app.screen_enabled = false;
+                s.app.shared.lock().unwrap().access.screen = interaction::Grant::Denied;
+            }
             let dialog = !ui.get_dialog().is_empty();
             let stage_changed = s.app.stage_tick(visible && !dialog);
             let (animated, preview_changed) = {

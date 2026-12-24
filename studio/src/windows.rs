@@ -24,6 +24,43 @@ use windows_sys::Win32::{
 const TRAY_MESSAGE: u32 = WM_APP + 2;
 const SHOW_MESSAGE: u32 = WM_APP + 3;
 const CONTROL_TITLE: &str = "RGB Nexus Studio (tray)";
+
+pub fn request_keyboard_access() -> bool {
+    true
+}
+
+/// Opt-in lighting only. Sample the *current* switch state, never characters,
+/// a history of key events, or the unreliable "pressed since" flag. Template
+/// order is the one used by models::shape, including the ISO and pad slots.
+pub fn lighting_positions() -> Option<u128> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, MapVirtualKeyW, MAPVK_VSC_TO_VK_EX,
+    };
+    // Set 1 positions. 0x100..0x1ff represent explicit virtual switches
+    // where the scan is ambiguous (Num Lock, Pause and keypad navigation).
+    const SLOTS: [u32; 105] = [
+        1, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88, 0x12c, 70, 0x113, 41, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 13, 14, 0xe052, 0xe047, 0xe049, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+        25, 26, 27, 43, 0xe053, 0xe04f, 0xe051, 58, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 28,
+        42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 0xe048, 29, 0xe05b, 56, 57, 0xe038, 0xe05c,
+        0xe05d, 0xe01d, 0xe04b, 0xe050, 0xe04d, 0x190, 0x16f, 0x16a, 0x16d, 0x167, 0x168, 0x169,
+        0x16b, 0x164, 0x165, 0x166, 0x161, 0x162, 0x163, 0x100, 0x160, 0x16e, 86,
+    ];
+    thread_local! {
+        static SWITCHES:[i32;105]=SLOTS.map(|scan| if (0x100..0x200).contains(&scan){
+            (scan-0x100) as i32
+        }else{unsafe {MapVirtualKeyW(scan,MAPVK_VSC_TO_VK_EX) as i32}});
+    }
+    Some(SWITCHES.with(|keys| {
+        keys.iter().enumerate().fold(0u128, |state, (i, &vk)| {
+            if vk != 0 && unsafe { GetAsyncKeyState(vk) } < 0 {
+                state | (1u128 << i)
+            } else {
+                state
+            }
+        })
+    }))
+}
 thread_local! {
     static TRAY: Cell<HWND> = const { Cell::new(null_mut()) };
     static OWNER: Cell<HWND> = const { Cell::new(null_mut()) };

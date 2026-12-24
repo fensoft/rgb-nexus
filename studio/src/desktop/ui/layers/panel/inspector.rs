@@ -2,27 +2,38 @@ use super::*;
 
 impl Panel<'_> {
     fn slider(&mut self, x: i32, y: i32, key: Slider, value: i32) {
-        self.target((x - 5, y - 12, 240, 26), Action::Slide(key));
+        self.track(x, y, 230, key, value);
+    }
+
+    pub(super) fn track(&mut self, x: i32, y: i32, width: i32, key: Slider, value: i32) {
+        self.target(
+            (x - 5, y - 12, width + 10, 26),
+            Action::Slide(Track { key, x, width }),
+        );
         let Some(c) = self.canvas else { return };
         let (label, unit) = match key {
             Slider::Opacity => ("Opacité", "%"),
             Slider::Speed => ("Vitesse", "%"),
             Slider::Fade => ("Fondu global", "ms"),
+            Slider::Fps => ("Cadence", tr("im/s")),
+            Slider::Smoothing => ("Lissage", "%"),
+            Slider::Region(k) => (["Gauche", "Haut", "Largeur", "Hauteur"][k], "%"),
         };
         let (min, max) = key.range();
-        let dx = ((value - min) * 230 + (max - min) / 2) / (max - min);
-        c.text(x, y - 37, 150, 23, 14, WHITE, label, false);
+        let dx = ((value - min) * width + (max - min) / 2) / (max - min);
+        let value_width = width.min(230) / 3 + 4;
+        c.text(x, y - 37, width - value_width, 23, 14, WHITE, label, false);
         c.text(
-            x + 152,
+            x + width - value_width,
             y - 37,
-            78,
+            value_width,
             23,
             13,
             MINT,
             &format!("{value} {unit}"),
             true,
         );
-        c.rect(x, y - 2, 230, 4, 4, 0x3a4655);
+        c.rect(x, y - 2, width, 4, 4, 0x3a4655);
         if dx > 0 {
             c.rect(x, y - 2, dx, 4, 4, MINT);
         }
@@ -111,7 +122,13 @@ impl Panel<'_> {
             "Effet",
             Action::Browse(View::Effects),
             editor.view == View::Effects
-                || matches!(current, Source::Native(_) | Source::Script { .. }),
+                || matches!(
+                    current,
+                    Source::Native(_)
+                        | Source::Script { .. }
+                        | Source::Reactive(_)
+                        | Source::Screen(_)
+                ),
             true,
         );
         match current {
@@ -120,13 +137,32 @@ impl Panel<'_> {
                 self.dropdown(x, 215, &effect_name(id), View::Effects, editor, false);
                 self.slider(x, 292, Slider::Speed, layer.speed.into());
             }
-            Source::Script { id, .. } => {
+            Source::Script { .. } | Source::Reactive(_) | Source::Screen(_) => {
                 let row = self.script(layer);
-                let title = row.map_or(id, |r| &r.title);
-                let failed = self.script_error(editor.index(p), layer, row).is_some();
+                let (title, settings) = match current {
+                    Source::Script { id, .. } => (
+                        row.map_or(id.as_str(), |r| r.title.as_str()),
+                        Action::Settings,
+                    ),
+                    _ => (
+                        Interactive::from_source(current).unwrap().name(),
+                        Action::Browse(View::Interactive),
+                    ),
+                };
+                let failed = self.layer_error(editor.index(p), layer, row).is_some();
                 self.dropdown(x, 215, title, View::Effects, editor, failed);
-                self.slider(x, 292, Slider::Speed, layer.speed.into());
-                self.button((x, 315, 112, 36), "Réglages", Action::Settings, false, true);
+                if let Source::Screen(screen) = current {
+                    self.screen_summary(x, screen);
+                } else {
+                    self.slider(x, 292, Slider::Speed, layer.speed.into());
+                }
+                self.button(
+                    (x, 315, 112, 36),
+                    "Réglages",
+                    settings,
+                    editor.view == View::Interactive,
+                    true,
+                );
                 self.button(
                     (x + 118, 315, 112, 36),
                     "Palette",

@@ -811,6 +811,18 @@ impl App {
             return false;
         }
         let hit = nearest(&self.zone_dots(&p, view), (x, y));
+        if p.playback_mix()
+            .layers
+            .iter()
+            .any(|l| matches!(l.source, compositor::Source::Reactive(_)))
+        {
+            let mut s = self.shared.lock().unwrap();
+            let point = hit
+                .as_ref()
+                .and_then(|Dot((i, k), _)| s.tiles.get(*i)?.samples.get(*k).map(|d| d.center))
+                .unwrap_or_else(|| view.tap(x, y));
+            s.pulses.push(Instant::now(), point);
+        }
         let selection = &mut self.layers.selection;
         if !ctrl {
             selection.clear();

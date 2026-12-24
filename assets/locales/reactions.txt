@@ -1,0 +1,27 @@
+fr|Échos|Croix|Comète|Pluie|Nova|Givre|Braises|Prisme|Losange|Orbite|Balayage|Éclair|Nouveautés
+en|Echo rings|Cross beam|Comet|Rainfall|Nova|Frost bloom|Embers|Prism|Diamond wave|Orbit|Row sweep|Lightning|New effects
+de|Echoringe|Lichtkreuz|Komet|Regen|Nova|Eisblume|Glut|Prisma|Rautenwelle|Umlaufbahn|Zeilenlauf|Blitz|Neue Effekte
+es|Anillos de eco|Cruz de luz|Cometa|Lluvia|Nova|Flor de hielo|Brasas|Prisma|Onda romboidal|Órbita|Barrido por fila|Relámpago|Nuevos efectos
+it|Anelli d’eco|Croce di luce|Cometa|Pioggia|Nova|Fiore di gelo|Braci|Prisma|Onda a rombo|Orbita|Scia per riga|Fulmine|Nuovi effetti
+pt|Anéis de eco|Cruz de luz|Cometa|Chuva|Nova|Flor de gelo|Brasas|Prisma|Onda em losango|Órbita|Varrimento|Relâmpago|Novos efeitos
+nl|Echokringen|Lichtkruis|Komeet|Regen|Nova|IJsbloem|Sintels|Prisma|Ruitgolf|Omloopbaan|Rijscan|Bliksem|Nieuwe effecten
+zh|回声波纹|十字光束|彗星|落雨|新星|冰霜绽放|余烬|棱镜|菱形波|环绕|行扫描|闪电|新效果
+zh-Hant|回聲波紋|十字光束|彗星|落雨|新星|冰霜綻放|餘燼|稜鏡|菱形波|環繞|橫向掃光|閃電|新效果
+ja|反響の輪|十字光線|彗星|雨|新星|霜の花|残り火|プリズム|ひし形の波|軌道|横一列の光|稲妻|新着エフェクト
+ko|메아리 고리|십자 광선|혜성|빗줄기|신성|서리꽃|잔불|프리즘|마름모 물결|궤도|가로줄 스캔|번개|새 효과
+ru|Кольца эха|Крест света|Комета|Дождь|Новая звезда|Ледяной цветок|Угли|Призма|Волна ромбом|Орбита|Бегущая строка|Молния|Новые эффекты
+uk|Кільця луни|Хрест світла|Комета|Дощ|Нова зоря|Крижана квітка|Жарини|Призма|Хвиля ромбом|Орбіта|Рухомий рядок|Блискавка|Нові ефекти
+ar|حلقات الصدى|أشعة متقاطعة|مذنب|مطر|نجم مستعر|زهرة الصقيع|جمر|موشور|موجة معينية|مدار|مسح الصف|برق|تأثيرات جديدة
+pl|Kręgi echa|Krzyż światła|Kometa|Deszcz|Nowa|Kwiat mrozu|Żar|Pryzmat|Fala rombowa|Orbita|Przebieg rzędu|Błyskawica|Nowe efekty
+tr|Yankı halkaları|Işık haçı|Kuyruklu yıldız|Yağmur|Nova|Buz çiçeği|Közler|Prizma|Elmas dalgası|Yörünge|Satır taraması|Şimşek|Yeni efektler
+sv|Ekoringar|Ljuskors|Komet|Regn|Nova|Frostblomma|Glöd|Prisma|Rombvåg|Omloppsbana|Radsvep|Blixt|Nya effekter
+da|Ekkoringe|Lyskors|Komet|Regn|Nova|Frostblomst|Gløder|Prisme|Rombebølge|Kredsløb|Rækkesvejp|Lyn|Nye effekter
+fi|Kaikurenkaat|Valoristi|Komeetta|Sade|Nova|Jääkukka|Hiillos|Prisma|Vinoneliöaalto|Kiertorata|Rivipyyhkäisy|Salama|Uudet tehosteet
+cs|Kruhy ozvěny|Světelný kříž|Kometa|Déšť|Nova|Ledový květ|Žhavé uhlíky|Hranol|Kosočtverec|Oběžná dráha|Průlet řádkem|Blesk|Nové efekty
+el|Δακτύλιοι ηχούς|Σταυρός φωτός|Κομήτης|Βροχή|Νόβα|Άνθος πάγου|Χόβολη|Πρίσμα|Ρομβικό κύμα|Τροχιά|Σάρωση σειράς|Αστραπή|Νέα εφέ
+ro|Inele de ecou|Cruce de lumină|Cometă|Ploaie|Novă|Floare de gheață|Jar|Prismă|Undă rombică|Orbită|Baleiaj pe rând|Fulger|Efecte noi
+hu|Visszhanggyűrűk|Fénykereszt|Üstökös|Eső|Nóva|Jégvirág|Parázs|Prizma|Rombuszhullám|Keringés|Sorpásztázás|Villám|Új effektek
+hi|गूँज के छल्ले|प्रकाश क्रॉस|धूमकेतु|बारिश|नोवा|हिम पुष्प|अंगारे|प्रिज़्म|हीराकार लहर|कक्षा|पंक्ति स्कैन|बिजली|नए प्रभाव
+id|Cincin gema|Silang cahaya|Komet|Hujan|Nova|Bunga es|Bara|Prisma|Gelombang wajik|Orbit|Sapuan baris|Kilat|Efek baru
+vi|Vòng sóng âm|Tia chữ thập|Sao chổi|Mưa rơi|Tân tinh|Hoa băng|Than hồng|Lăng kính|Sóng hình thoi|Quỹ đạo|Quét theo hàng|Tia chớp|Hiệu ứng mới
+he|טבעות הד|קרני אור מצטלבות|שביט|גשם|נובה|פרח כפור|גחלים|מנסרה|גל מעוין|מסלול|סריקת שורה|ברק|אפקטים חדשים

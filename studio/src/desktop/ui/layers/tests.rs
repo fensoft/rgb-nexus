@@ -10,6 +10,106 @@ fn editor() -> App {
 }
 
 #[test]
+fn sidebar_order_and_hit_targets_match_at_minimum_and_large_sizes() {
+    let mut app = editor();
+    for (w, h) in [(1100, 720), (1600, 900)] {
+        app.layout = Layout { w, h };
+        for (y, tab) in [
+            (112, 0),
+            (166, 0),
+            (220, 1),
+            (274, 2),
+            (328, 5),
+            (382, 4),
+            (h - 50, 3),
+        ] {
+            app.click(73, y, false);
+            assert_eq!(app.tab, tab, "y={y}");
+            if y == 166 {
+                assert!(app.layers.view == View::Interactive);
+            }
+        }
+    }
+}
+
+#[test]
+fn typing_shortcut_creates_one_additive_layer_and_opens_its_settings() {
+    let mut app = editor();
+    app.tab = 3;
+    for _ in 0..2 {
+        app.click(73, 166, false);
+        assert_eq!(app.tab, 0);
+        assert!(app.layers.open && app.layers.view == View::Interactive);
+        assert_eq!(app.layers.selected, 1);
+        let g = app.shared.lock().unwrap();
+        assert!(app.typing_active(&g.p));
+        assert_eq!(g.p.mix.layers.len(), 2);
+        assert_eq!(g.p.mix.layers[0], Layer::default());
+        assert_eq!(g.p.mix.layers[1].source, Source::Reactive(Reaction::Typing));
+        assert_eq!(g.p.mix.layers[1].blend, Blend::Add);
+        assert!(!app.keyboard_enabled && !app.screen_enabled);
+        assert!(!g.p.scene.enabled);
+    }
+}
+
+#[test]
+fn typing_shortcut_reopens_the_chosen_reaction_and_preserves_its_mask() {
+    let mut app = editor();
+    {
+        let mut g = app.shared.lock().unwrap();
+        Arc::make_mut(&mut g.p.scene)
+            .zones
+            .named
+            .insert("Center".into(), [(0, 42)].into());
+        let mix = Arc::make_mut(&mut g.p.mix);
+        for kind in [Reaction::Ripple, Reaction::Heatmap] {
+            mix.layers.push(Layer {
+                source: Source::Reactive(kind),
+                zone: Some("Center".into()),
+                speed: 300,
+                opacity: 65,
+                ..Default::default()
+            });
+        }
+    }
+    app.focus_layer(1);
+    let before = app.shared.lock().unwrap().p.clone();
+    app.click(456, 32, false); // browse Effects, then return to the selected layer
+    app.click(73, 166, false);
+    assert_eq!(app.layers.selected, 1);
+    assert!(app.layers.view == View::Interactive);
+    let mut g = app.shared.lock().unwrap();
+    assert!(g.p == before);
+    let tiles = workspace::compile(
+        &before.scene,
+        &[],
+        &[],
+        &mut models::centers(&app.keys, &before),
+    );
+    assert_eq!(g.pulses.take(Instant::now()), [tiles[0].samples[42].center]);
+}
+
+#[test]
+fn typing_shortcut_never_overwrites_a_full_stack_or_disables_session_access() {
+    let mut app = editor();
+    app.keyboard_enabled = true;
+    app.screen_enabled = true;
+    {
+        let mut g = app.shared.lock().unwrap();
+        Arc::make_mut(&mut g.p.mix)
+            .layers
+            .resize(MAX_LAYERS, Layer::default());
+    }
+    let before = app.shared.lock().unwrap().p.clone();
+    app.click(155, app.layout.h - 160, false);
+    app.click(155, app.layout.h - 116, false);
+    app.click(73, 166, false);
+    assert!(app.screen_enabled && app.keyboard_enabled);
+    assert!(app.shared.lock().unwrap().p == before);
+    assert!(app.layers.import_error.is_some());
+}
+
+#[test]
 fn top_row_and_move_buttons_follow_the_same_layer_across_reorders() {
     let mut app = editor();
     let y = app.layout.bar();
@@ -79,7 +179,7 @@ fn source_and_slider_edits_are_local_except_for_fade_and_output() {
     app.layers_click(744, app.layout.bar() + 18, false);
     app.layers_click(964, 186, false);
     app.layers_click(550, app.layout.bar() + 18, false);
-    app.layers_click(300, app.layout.bar() + 72, false);
+    app.layers_click(500, app.layout.bar() + 122, false);
     app.layers_click(946, 548, false);
     app.layers_click(944, 479, false);
     app.layers_move(780, 650);
@@ -116,7 +216,7 @@ fn picker_cancels_without_changing_the_layer_and_handles_empty_search() {
     assert!(app.layers_key(char::from(K::Return)));
     assert_eq!(
         app.shared.lock().unwrap().p.mix.layers[0].source,
-        Source::Native(EFFECTS[15].id.into())
+        Source::Native(EFFECTS[11].id.into())
     );
 }
 
@@ -153,6 +253,7 @@ fn script_selection_and_duplication_keep_independent_parameters_and_speed() {
         params["gain"] = json!(7);
     }
     app.layers_click(940, 232, false);
+    app.layers_click(456, app.layout.bar() + 18, false);
     app.layers_click(300, app.layout.bar() + 72, false);
     app.layers_click(885, 333, false);
     assert!(app.layer_settings);
@@ -174,12 +275,144 @@ fn picker_only_assigns_installed_rows_including_market_and_imports() {
     app.market.rows[0].local = None;
     app.market.rows[1].local = Some(key.clone());
     app.layers_click(964, 186, false);
+    app.layers_click(456, app.layout.bar() + 18, false);
     app.layers_click(300, app.layout.bar() + 72, false);
     assert!(matches!(&app.shared.lock().unwrap().p.mix.layers[0].source,
         Source::Script { id, params, .. } if id == &key && params == &json!({})));
     app.layers_click(964, 186, false);
     app.layers_click(630, app.layout.bar() + 18, false);
     assert!(app.import_layer);
+}
+
+#[test]
+fn keyboard_effects_are_additive_and_only_an_explicit_click_grants_session_access() {
+    let mut app = editor();
+    let y = app.layout.bar();
+    for (x, kind) in [
+        (300, Reaction::Typing),
+        (500, Reaction::Ripple),
+        (695, Reaction::Heatmap),
+    ] {
+        app.layers_click(964, 186, false);
+        app.layers_click(x, y + 72, false);
+        let mix = app.shared.lock().unwrap().p.mix.clone();
+        assert_eq!(mix.layers[0].source, Source::Reactive(kind));
+        assert_eq!(mix.layers[0].blend, Blend::Add);
+        assert!(!app.keyboard_enabled && !app.screen_enabled);
+        app.layers_click(x, y + 72, false);
+        assert!(!app.keyboard_enabled && !app.screen_enabled);
+        app.layers_click(630, y + 18, false);
+        assert!(app.keyboard_enabled && !app.screen_enabled);
+        assert!(app.layers_key(char::from(K::Escape)));
+        app.layers_click(885, 333, false);
+        app.layers_click(630, y + 18, false);
+        assert!(!app.keyboard_enabled && !app.screen_enabled);
+        assert_eq!(app.shared.lock().unwrap().p.mix, mix);
+    }
+}
+
+#[test]
+fn interactive_search_respects_filters_and_preserves_layer_controls() {
+    let mut app = editor();
+    let y = app.layout.bar();
+    app.layers_click(744, y + 18, false);
+    app.layers_click(944, 479, false);
+    app.layers_click(964, 186, false);
+    app.layers_click(456, y + 18, false);
+    app.market.rows.clear();
+    for ch in "Ripple".chars().chain([char::from(K::Return)]) {
+        assert!(app.layers_key(ch));
+    }
+    assert!(matches!(
+        app.shared.lock().unwrap().p.mix.layers[1].source,
+        Source::Solid(_)
+    ));
+    app.layers_click(550, y + 18, false);
+    assert!(app.layers_key(char::from(K::Return)));
+    app.layers_click(1064, 292, false);
+    let mix = app.shared.lock().unwrap().p.mix.clone();
+    assert_eq!(mix.layers[0], Layer::default());
+    assert_eq!(mix.layers[1].source, Source::Reactive(Reaction::Ripple));
+    assert_eq!((mix.layers[1].opacity, mix.layers[1].speed), (48, 300));
+    assert!(!app.keyboard_enabled && !app.screen_enabled);
+}
+
+#[test]
+fn screen_controls_keep_the_crop_valid_without_granting_capture_access() {
+    let mut app = editor();
+    let y = app.layout.bar();
+    app.screen_list.push(("a".repeat(64), "Desk".into()));
+    app.layers_click(744, y + 18, false);
+    app.layers_click(946, 548, false);
+    app.layers_click(964, 186, false);
+    app.layers_click(300, y + 122, false);
+    assert!(std::mem::take(&mut app.refresh_screens));
+    app.layers_click(430, y + 143, false);
+    app.layers_click(490, y + 143, false);
+    assert!(std::mem::take(&mut app.refresh_screens));
+    app.layers_click(725, y + 143, false);
+    for (x, dy) in [
+        (250, 208),
+        (250, 263),
+        (450, 208),
+        (450, 263),
+        (650, 208),
+        (650, 263),
+    ] {
+        app.drag = -1;
+        app.layers_click(x, y + dy, false);
+        assert_eq!(app.drag, 13);
+        app.layers_move(1200, y + dy);
+        assert!(app.shared.lock().unwrap().p.mix.valid());
+    }
+    let mix = app.shared.lock().unwrap().p.mix.clone();
+    assert_eq!(mix.layers[1].blend, Blend::Normal);
+    let Source::Screen(settings) = &mix.layers[1].source else {
+        panic!("expected Ambilight")
+    };
+    assert_eq!(settings.display, "a".repeat(64));
+    assert!(settings.edges);
+    assert_eq!(settings.region, [99, 99, 1, 1]);
+    assert_eq!((settings.fps, settings.smoothing), (60, 100));
+    assert!(!app.keyboard_enabled && !app.screen_enabled);
+    app.layers_click(630, y + 18, false);
+    assert!(!app.keyboard_enabled && app.screen_enabled);
+    app.layers_click(742, y + 18, false);
+    app.layers_click(885, 333, false);
+    assert!(app.refresh_screens);
+    app.layers_click(630, y + 18, false);
+    assert!(!app.keyboard_enabled && !app.screen_enabled);
+    app.layers_click(964, 186, false);
+    app.layers_click(300, y + 122, false);
+    assert_eq!(app.shared.lock().unwrap().p.mix, mix);
+}
+
+#[test]
+fn wide_picker_and_missing_screen_never_redirect_or_enable_capture() {
+    let mut app = editor();
+    app.layout = Layout { w: 1550, h: 720 };
+    let l = app.layout;
+    let y = l.bar();
+    let right = 212 + l.width();
+    let source = Source::Screen(Screen {
+        display: "1".repeat(64),
+        ..Default::default()
+    });
+    Arc::make_mut(&mut app.shared.lock().unwrap().p.mix).layers[0].source = source.clone();
+    app.layers_click(l.panel() + 142, 186, false);
+    for _ in 0..2 {
+        app.layers_click(212 + 3 * ((l.width() + 6) / l.cols()) + 80, y + 72, false);
+    }
+    assert!(std::mem::take(&mut app.refresh_screens));
+    app.layers_click(right - 283, y + 143, false);
+    assert!(app.refresh_screens);
+    assert_eq!(app.shared.lock().unwrap().p.mix.layers[0].source, source);
+    app.layers_click(right - 362, y + 143, false);
+    assert_eq!(
+        app.shared.lock().unwrap().p.mix.layers[0].source,
+        Source::Screen(Screen::default())
+    );
+    assert!(!app.keyboard_enabled && !app.screen_enabled);
 }
 
 #[test]

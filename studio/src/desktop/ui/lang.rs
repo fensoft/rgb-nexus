@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::HashMap, sync::OnceLock};
 type Pack = HashMap<&'static str, &'static str>;
-fn tools() -> [&'static [&'static str]; 3] {
+fn tools() -> [&'static [&'static str]; 5] {
     [
         &[
             include_str!("../../../../assets/locales/layout-tools.txt"),
@@ -15,6 +15,13 @@ fn tools() -> [&'static [&'static str]; 3] {
             include_str!("../../../../assets/locales/compositor-world.txt"),
         ],
         &[include_str!("../../../../assets/locales/script-layers.txt")],
+        &[include_str!("../../../../assets/locales/reactions.txt")],
+        &[
+            include_str!("../../../../assets/locales/interactive.txt"),
+            include_str!("../../../../assets/locales/interactive-west.txt"),
+            include_str!("../../../../assets/locales/interactive-east.txt"),
+            include_str!("../../../../assets/locales/interactive-world.txt"),
+        ],
     ]
 }
 fn packs() -> &'static HashMap<&'static str, Pack> {

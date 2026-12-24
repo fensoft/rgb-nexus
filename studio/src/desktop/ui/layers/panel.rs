@@ -3,6 +3,7 @@ use super::*;
 
 mod effects;
 mod inspector;
+mod interactive;
 
 type Rect = (i32, i32, i32, i32);
 const MUTED: u32 = 0x707c8c;
@@ -125,8 +126,10 @@ impl Panel<'_> {
         if editor.view != View::Stack {
             if editor.view == View::Effects {
                 self.effect_header(l, editor);
-            } else if let Some(c) = self.canvas {
-                c.label(215, y + 2, l.width() - 120, 19, WHITE, "Zone");
+            } else if editor.view == View::Zones {
+                if let Some(c) = self.canvas {
+                    c.label(215, y + 2, l.width() - 120, 19, WHITE, "Zone");
+                }
             }
             self.button(
                 (right - 96, y, 96, 36),
@@ -216,6 +219,10 @@ impl Panel<'_> {
             Source::Gradient => tr("Dégradé").to_owned(),
             Source::Native(id) => effect_name(id),
             Source::Script { id, .. } => script.map_or(id, |r| &r.title).clone(),
+            Source::Reactive(_) | Source::Screen(_) => Interactive::from_source(&layer.source)
+                .unwrap()
+                .name()
+                .into(),
         };
         match (&layer.source, active_palette(layer)) {
             (Source::Solid(color), _) => c.rect(x + 50, y + 11, 54, 22, 9, tone(*color, 1.)),
@@ -233,13 +240,16 @@ impl Panel<'_> {
                     sample(c, thumb, index);
                 }
             }
+            (Source::Reactive(_) | Source::Screen(_), _) => {
+                interactive::sample(c, thumb, Interactive::from_source(&layer.source).unwrap())
+            }
             (Source::Base, _) if p.mode == 0 => sample(c, thumb, p.effect),
             (Source::Base, _) if p.mode == 1 => c.rect(x + 50, y + 11, 54, 22, 9, p.fixed),
             _ => c.text(x + 50, y, 54, h, 20, ink, "◈", true),
         }
         let (zone, missing) = mask(p, layer);
         let meta = if live { DIM } else { MUTED };
-        let error = self.script_error(i, layer, script);
+        let error = self.layer_error(i, layer, script);
         let split = (w - 280) / 2;
         let line_h = if error.is_some() { h / 2 } else { h };
         c.text(x + 118, y, split - 5, line_h, 15, ink, &title, false);
@@ -296,6 +306,7 @@ impl Panel<'_> {
         let (len, columns) = match editor.view {
             View::Stack => (layers.len(), 1),
             View::Effects => (choices.clone().count(), l.cols() as usize),
+            View::Interactive => return,
             View::Zones => (1 + p.scene.zones.named.len(), (l.width() / 260) as usize),
         };
         let per_page = Layers::rows(l) * columns;
@@ -328,6 +339,7 @@ impl Panel<'_> {
             let y = l.bar() + 50 + ((pos - start) / columns) as i32 * 50;
             let rect = (x, y, pitch - 6, 44);
             match editor.view {
+                View::Interactive => unreachable!(),
                 View::Stack => {
                     let index = len - 1 - pos;
                     self.layer(p, rect, index, index == i);
@@ -499,8 +511,12 @@ impl Layers {
             hit: None,
         };
         panel.header(layout, p, self);
-        panel.list(layout, p, self);
-        panel.footer(layout, p, self);
+        if self.view == View::Interactive {
+            panel.interactive(app, p, self);
+        } else {
+            panel.list(layout, p, self);
+            panel.footer(layout, p, self);
+        }
         if !app.layer_settings {
             panel.inspector(layout, p, self);
         }

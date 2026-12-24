@@ -36,6 +36,10 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    keyboard_enabled: bool,
+    screen_enabled: bool,
+    screen_list: Vec<(String, String)>,
+    refresh_screens: bool,
     layer_settings: bool,
     import_layer: bool,
     importing: Option<library::ImportJob>,
@@ -69,6 +73,38 @@ struct App {
     hover: i32,
 }
 impl App {
+    // Called only after an explicit control action, never on startup or
+    // profile load. OS dialogs must not hold the renderer's state lock.
+    fn sync_access(&mut self, was: (bool, bool)) {
+        use interaction::Grant;
+        if std::mem::take(&mut self.refresh_screens) {
+            self.screen_list = vec![(String::new(), tr("Écran principal").into())];
+            self.screen_list.extend(capture::displays());
+        }
+        if was.0 != self.keyboard_enabled {
+            let grant = if !self.keyboard_enabled {
+                Grant::Off
+            } else if crate::platform::request_keyboard_access() {
+                Grant::Allowed
+            } else {
+                self.keyboard_enabled = false;
+                Grant::Denied
+            };
+            self.shared.lock().unwrap().access.keyboard = grant;
+        }
+        if was.1 != self.screen_enabled {
+            let grant = if !self.screen_enabled {
+                Grant::Off
+            } else if capture::request_access() {
+                Grant::Allowed
+            } else {
+                self.screen_enabled = false;
+                Grant::Denied
+            };
+            self.shared.lock().unwrap().access.screen = grant;
+        }
+    }
+
     fn new() -> Self {
         Self::with_state(start())
     }
@@ -77,6 +113,10 @@ impl App {
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            keyboard_enabled: false,
+            screen_enabled: false,
+            screen_list: vec![(String::new(), tr("Écran principal").into())],
+            refresh_screens: false,
             layer_settings: false,
             import_layer: false,
             importing: None,
@@ -190,8 +230,8 @@ impl App {
             "Sortie",
         ];
         for (i, name) in tabs.iter().enumerate() {
-            let y = [90, 144, 198, self.layout.h - 72, 306, 252][i];
-            let on = self.tab == i;
+            let y = l.tab_tops()[i];
+            let on = self.tab == i && !self.typing_active(&p);
             if on {
                 c.rect(10, y, 170, 44, 14, 0x203b37);
                 c.rect(10, y + 8, 4, 28, 5, MINT);
@@ -200,6 +240,7 @@ impl App {
             c.label(25, y + 5, 28, 19, col, ["☼", "⌨", "◈", "⚙", "▦", "▣"][i]);
             c.label(56, y + 5, 120, 17, col, name);
         }
+        self.draw_typing_shortcut(c, &p);
         c.text(220, 9, 400, 52, 29, WHITE, tabs[self.tab], false);
         if self.tab == 4 {
             self.market.draw(c, &p);
@@ -952,10 +993,11 @@ impl App {
             return false;
         }
         if x < 190 {
-            for (i, top) in [90, 144, 198, self.layout.h - 72, 306, 252]
-                .into_iter()
-                .enumerate()
-            {
+            if (10..180).contains(&x) && (layers::TYPING_Y..layers::TYPING_Y + 44).contains(&y) {
+                self.open_typing();
+                return false;
+            }
+            for (i, top) in self.layout.tab_tops().into_iter().enumerate() {
                 if (top..top + 44).contains(&y) {
                     self.palette.active = false;
                     self.layer_settings = false;
@@ -1057,7 +1099,7 @@ impl App {
                 }
                 self.hover = -1;
                 if !self.layers.open {
-                    self.layers = Default::default();
+                    self.layers.close();
                 }
                 return false;
             }
@@ -1111,6 +1153,7 @@ impl App {
                 let mut s = self.shared.lock().unwrap();
                 if !s.p.scene.items.is_empty() && s.game_frame.is_none() && !s.wled_active {
                     if let Some(point) = self.scene_tap(&s.p.scene, x, y) {
+                        s.pulses.push(Instant::now(), point);
                         if s.p.mode == 2 || s.plan.as_ref().is_some_and(|p| p.scripts.is_some()) {
                             s.tap = Some(point);
                         }
@@ -1122,6 +1165,7 @@ impl App {
             let by = (y - 76) * 866 / l.board() - 16;
             if (0..840).contains(&bx) && (0..252).contains(&by) {
                 let mut s = self.shared.lock().unwrap();
+                s.pulses.push(Instant::now(), models::pixel(bx, by));
                 if s.p.mode == 2 || s.plan.as_ref().is_some_and(|p| p.scripts.is_some()) {
                     s.tap = Some(models::pixel(bx, by));
                 }

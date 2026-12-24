@@ -13,6 +13,51 @@ pub(super) enum Filter {
 pub(super) enum Choice {
     Installed(usize),
     Native(usize),
+    Interactive(Interactive),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Interactive {
+    Keyboard(Reaction),
+    Screen,
+}
+
+impl Interactive {
+    pub(super) fn from_source(source: &Source) -> Option<Self> {
+        match source {
+            Source::Reactive(kind) => Some(Self::Keyboard(*kind)),
+            Source::Screen(_) => Some(Self::Screen),
+            _ => None,
+        }
+    }
+
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Keyboard(Reaction::Typing) => "Frappe",
+            Self::Keyboard(Reaction::Ripple) => "Onde",
+            Self::Keyboard(Reaction::Heatmap) => "Carte de chaleur",
+            Self::Keyboard(Reaction::Echo) => "Échos",
+            Self::Keyboard(Reaction::Cross) => "Croix",
+            Self::Keyboard(Reaction::Comet) => "Comète",
+            Self::Keyboard(Reaction::Rain) => "Pluie",
+            Self::Keyboard(Reaction::Nova) => "Nova",
+            Self::Keyboard(Reaction::Frost) => "Givre",
+            Self::Keyboard(Reaction::Embers) => "Braises",
+            Self::Keyboard(Reaction::Prism) => "Prisme",
+            Self::Keyboard(Reaction::Diamond) => "Losange",
+            Self::Keyboard(Reaction::Orbit) => "Orbite",
+            Self::Keyboard(Reaction::Sweep) => "Balayage",
+            Self::Keyboard(Reaction::Lightning) => "Éclair",
+            Self::Screen => "Ambilight",
+        }
+    }
+
+    pub(super) fn family(self) -> &'static str {
+        match self {
+            Self::Keyboard(_) => "Activité clavier",
+            Self::Screen => "Capture d’écran",
+        }
+    }
 }
 
 #[derive(Default)]
@@ -54,7 +99,45 @@ impl Picker {
             (filter != Filter::Installed && fx.id.contains(native_query))
                 .then_some(Choice::Native(i))
         });
-        installed.chain(native)
+        let interactive = [
+            (
+                Interactive::Keyboard(Reaction::Typing),
+                "typing frappe clavier keyboard",
+            ),
+            (
+                Interactive::Keyboard(Reaction::Ripple),
+                "ripple onde clavier keyboard",
+            ),
+            (
+                Interactive::Keyboard(Reaction::Heatmap),
+                "heatmap heat map carte de chaleur clavier keyboard",
+            ),
+            (Interactive::Screen, "ambilight capture écran ecran screen"),
+        ]
+        .into_iter()
+        .filter_map(move |(kind, aliases)| {
+            (filter != Filter::Installed
+                && (aliases.contains(query)
+                    || tr(kind.name()).to_lowercase().contains(query)
+                    || tr(kind.family()).to_lowercase().contains(query)))
+            .then_some(Choice::Interactive(kind))
+        });
+        // Keep installed scripts and the original first page easy to reach.
+        // All keyboard presets are also available directly from Typing.
+        let more = Reaction::ALL
+            .into_iter()
+            .skip(3)
+            .filter_map(move |reaction| {
+                let kind = Interactive::Keyboard(reaction);
+                (filter != Filter::Installed
+                    && (query.is_empty()
+                        || tr(kind.name()).to_lowercase().contains(query)
+                        || tr(kind.family()).to_lowercase().contains(query)
+                        || format!("{reaction:?}").to_lowercase().contains(query)
+                        || "typing keyboard".contains(query)))
+                .then_some(Choice::Interactive(kind))
+            });
+        interactive.chain(installed).chain(native).chain(more)
     }
 }
 
@@ -88,6 +171,33 @@ impl App {
                 Arc::make_mut(&mut state.p.mix).layers[i].source =
                     Source::Native(EFFECTS[effect].id.into());
                 self.layers.focus(i);
+            }
+            Choice::Interactive(kind) => {
+                let mut state = self.shared.lock().unwrap();
+                let i = self.layers.index(&state.p);
+                // Reselecting the same source opens settings without resetting a crop or blend.
+                if Interactive::from_source(&state.p.mix.layers[i].source) != Some(kind) {
+                    let layer = &mut Arc::make_mut(&mut state.p.mix).layers[i];
+                    (layer.source, layer.blend) = match kind {
+                        Interactive::Keyboard(reaction) => (
+                            Source::Reactive(reaction),
+                            if matches!(layer.source, Source::Reactive(_)) {
+                                layer.blend
+                            } else {
+                                Blend::Add
+                            },
+                        ),
+                        Interactive::Screen => (Source::Screen(Screen::default()), Blend::Normal),
+                    };
+                }
+                self.layers.focus(i);
+                self.layers.view = View::Interactive;
+                drop(state);
+                if kind == Interactive::Screen {
+                    self.refresh_screens = true;
+                } else {
+                    self.test_reaction();
+                }
             }
         }
     }

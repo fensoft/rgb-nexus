@@ -81,14 +81,22 @@ impl Editor {
         let selected = stops[self.selected];
         let mapping = matches!(
             layer.source,
-            Source::Base | Source::Native(_) | Source::Script { .. }
+            Source::Base
+                | Source::Native(_)
+                | Source::Script { .. }
+                | Source::Reactive(_)
+                | Source::Screen(_)
         );
         if let Some(c) = c {
             c.rect(212, 76, w + 48, 270 + extra, 24, PANEL);
             c.label(LEFT, 90, w - 214, 21, WHITE, "Dégradé");
             c.rect(right - 202, 92, 202, 28, 16, 0x203b37);
             let mode = match layer.source {
-                Source::Base | Source::Native(_) | Source::Script { .. } => "Intensité de l’effet",
+                Source::Base
+                | Source::Native(_)
+                | Source::Script { .. }
+                | Source::Reactive(_)
+                | Source::Screen(_) => "Intensité de l’effet",
                 Source::Solid(_) => "Convertir en dégradé",
                 Source::Gradient => "De gauche à droite",
             };

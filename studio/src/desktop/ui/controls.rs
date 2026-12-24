@@ -5,6 +5,12 @@ pub(super) struct Layout {
     pub h: i32,
 }
 impl Layout {
+    /// Internal tab IDs stay stable. The Typing shortcut occupies the
+    /// second row between Lighting and Layout.
+    pub fn tab_tops(self) -> [i32; 6] {
+        [90, 198, 252, self.h - 72, 360, 306]
+    }
+
     pub fn panel(self) -> i32 {
         self.w - 280
     }

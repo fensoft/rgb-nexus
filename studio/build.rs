@@ -4,9 +4,16 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         cc::Build::new()
             .file("mac.m")
+            .file("src/desktop/capture/mac.m")
+            .flag("-fblocks")
             .flag("-fobjc-arc")
             .compile("studio_mac");
         println!("cargo:rustc-link-lib=framework=AppKit");
+        for framework in ["CoreGraphics", "ColorSync", "CoreMedia", "CoreVideo"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
+        println!("cargo:rerun-if-changed=src/desktop/capture/mac.m");
         println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
         println!("cargo:rerun-if-changed=mac.m");
     }

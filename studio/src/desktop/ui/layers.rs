@@ -4,8 +4,10 @@ use rgb_hub::compositor::*;
 use slint::platform::Key as K;
 
 mod panel;
+mod typing;
+pub(super) use typing::TYPING_Y;
 mod picker;
-use picker::{Choice, Filter, Picker};
+use picker::{Choice, Filter, Interactive, Picker};
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +16,7 @@ enum View {
     #[default]
     Stack,
     Effects,
+    Interactive,
     Zones,
 }
 
@@ -36,7 +39,14 @@ pub(super) struct Layers {
     input: Option<Field>,
     name: String,
     hex: String,
-    slider: Option<Slider>,
+    slider: Option<Track>,
+}
+
+#[derive(Clone, Copy)]
+struct Track {
+    key: Slider,
+    x: i32,
+    width: i32,
 }
 
 #[derive(Clone, Copy)]
@@ -44,24 +54,50 @@ enum Slider {
     Speed,
     Opacity,
     Fade,
+    Region(usize),
+    Fps,
+    Smoothing,
 }
 
 impl Slider {
     fn range(self) -> (i32, i32) {
         match self {
             Self::Speed => (10, 300),
-            Self::Opacity => (0, 100),
+            Self::Opacity | Self::Smoothing => (0, 100),
             Self::Fade => (0, 5000),
+            Self::Region(0 | 1) => (0, 99),
+            Self::Region(_) => (1, 100),
+            Self::Fps => (1, 60),
         }
     }
+}
 
-    fn set(self, mix: &mut Mix, index: usize, dx: i32) {
-        let (min, max) = self.range();
-        let value = min + ((max - min) * dx.clamp(0, 230) + 115) / 230;
-        match self {
-            Self::Speed => mix.layers[index].speed = value as u16,
-            Self::Opacity => mix.layers[index].opacity = value as u8,
-            Self::Fade => mix.fade_ms = value as u32,
+impl Track {
+    fn set(self, mix: &mut Mix, index: usize, x: i32) {
+        let (min, max) = self.key.range();
+        let dx = (x - self.x).clamp(0, self.width);
+        let value = min + ((max - min) * dx + self.width / 2) / self.width;
+        match self.key {
+            Slider::Speed => mix.layers[index].speed = value as u16,
+            Slider::Opacity => mix.layers[index].opacity = value as u8,
+            Slider::Fade => mix.fade_ms = value as u32,
+            key => {
+                let Source::Screen(screen) = &mut mix.layers[index].source else {
+                    return;
+                };
+                match key {
+                    Slider::Region(k) => {
+                        let r = &mut screen.region;
+                        r[k] = value as u8;
+                        // Moving an origin can shrink its extent, but never past one percent.
+                        let axis = k % 2;
+                        r[axis + 2] = r[axis + 2].min(100 - r[axis]);
+                    }
+                    Slider::Fps => screen.fps = value as u8,
+                    Slider::Smoothing => screen.smoothing = value as u8,
+                    _ => unreachable!(),
+                }
+            }
         }
     }
 }
@@ -88,7 +124,12 @@ enum Action {
     Manage,
     Output,
     Palette,
-    Slide(Slider),
+    Slide(Track),
+    KeyboardAccess,
+    ScreenAccess,
+    RefreshScreens,
+    Monitor(usize),
+    Edges(bool),
     Blend(Blend),
 }
 
@@ -97,6 +138,14 @@ fn rgb(color: u32) -> [u8; 3] {
 }
 
 impl Layers {
+    pub(super) fn close(&mut self) {
+        // Keep the selected layer when browsing the Effects library.
+        *self = Self {
+            selected: self.selected,
+            ..Default::default()
+        };
+    }
+
     fn index(&self, p: &Profile) -> usize {
         self.selected.min(p.mix.layers.len() - 1)
     }
@@ -233,6 +282,10 @@ impl App {
                     if view == View::Effects {
                         editor.picker = Picker::default();
                         editor.input = Some(Field::Search);
+                    } else if view == View::Interactive
+                        && matches!(p.mix.layers[i].source, Source::Screen(_))
+                    {
+                        self.refresh_screens = true;
                     }
                 }
             }
@@ -299,7 +352,19 @@ impl App {
             Action::Slide(slider) => {
                 self.drag = 13;
                 editor.slider = Some(slider);
-                slider.set(Arc::make_mut(&mut p.mix), i, x - self.layout.panel() - 14);
+                slider.set(Arc::make_mut(&mut p.mix), i, x);
+            }
+            Action::KeyboardAccess => self.keyboard_enabled = !self.keyboard_enabled,
+            Action::ScreenAccess => self.screen_enabled = !self.screen_enabled,
+            Action::RefreshScreens => self.refresh_screens = true,
+            Action::Monitor(_) | Action::Edges(_) => {
+                if let Source::Screen(screen) = &mut Arc::make_mut(&mut p.mix).layers[i].source {
+                    match action {
+                        Action::Monitor(n) => screen.display.clone_from(&self.screen_list[n].0),
+                        Action::Edges(edges) => screen.edges = edges,
+                        _ => unreachable!(),
+                    }
+                }
             }
             Action::Blend(blend) => Arc::make_mut(&mut p.mix).layers[i].blend = blend,
         }
@@ -310,11 +375,7 @@ impl App {
             if let Some(slider) = self.layers.slider {
                 let mut state = self.shared.lock().unwrap();
                 let i = self.layers.index(&state.p);
-                slider.set(
-                    Arc::make_mut(&mut state.p.mix),
-                    i,
-                    x - self.layout.panel() - 14,
-                );
+                slider.set(Arc::make_mut(&mut state.p.mix), i, x);
             }
         }
     }

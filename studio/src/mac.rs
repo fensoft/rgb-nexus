@@ -7,6 +7,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
 extern "C" {
+    fn CGPreflightListenEventAccess() -> bool;
+    fn CGRequestListenEventAccess() -> bool;
+    fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
     fn studio_install(tray: bool, power: extern "C" fn(bool)) -> bool;
     fn studio_set_title(action: i32, title: *const c_char);
     fn studio_poll() -> i32;
@@ -16,6 +19,32 @@ extern "C" {
     fn studio_open_url(url: *const c_char);
     fn studio_choose_backup(save: bool, kind: u8, path: *mut *mut c_char) -> i32;
     fn studio_free_path(path: *mut c_char);
+}
+
+pub fn request_keyboard_access() -> bool {
+    unsafe { CGPreflightListenEventAccess() || CGRequestListenEventAccess() }
+}
+
+/// Sample HID switch positions only. No global event tap, text translation,
+/// or recording. Recheck access after System Settings changes.
+pub fn lighting_positions() -> Option<u128> {
+    if !unsafe { CGPreflightListenEventAccess() } {
+        return None;
+    }
+    const SLOTS: [u16; 105] = [
+        53, 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 50, 18, 19, 20,
+        21, 23, 22, 26, 28, 25, 29, 27, 24, 51, 114, 115, 116, 48, 12, 13, 14, 15, 17, 16, 32, 34,
+        31, 35, 33, 30, 42, 117, 119, 121, 57, 0, 1, 2, 3, 5, 4, 38, 40, 37, 41, 39, 36, 56, 6, 7,
+        8, 9, 11, 45, 46, 43, 47, 44, 60, 126, 59, 58, 55, 49, 54, 61, 110, 62, 123, 125, 124, 71,
+        75, 67, 78, 89, 91, 92, 69, 86, 87, 88, 83, 84, 85, 76, 82, 65, 10,
+    ];
+    Some(SLOTS.iter().enumerate().fold(0u128, |state, (i, &code)| {
+        if unsafe { CGEventSourceKeyState(1, code) } {
+            state | (1u128 << i)
+        } else {
+            state
+        }
+    }))
 }
 
 pub fn install() -> bool {

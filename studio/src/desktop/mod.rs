@@ -11,7 +11,9 @@ use std::{
 mod audio;
 mod bindings;
 mod canvas;
+mod capture;
 mod inputs;
+mod interaction;
 mod native;
 mod store;
 #[cfg(test)]
@@ -401,6 +403,8 @@ struct LedTest {
 }
 
 struct State {
+    access: interaction::Access,
+    pulses: interaction::Pulses,
     layer_frames: inputs::LayerFrames,
     library_revision: u64,
     removed_scripts: std::collections::BTreeSet<String>,
@@ -594,6 +598,8 @@ pub(crate) fn status() -> Option<Value> {
 }
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
+        access: Default::default(),
+        pulses: Default::default(),
         layer_frames: Default::default(),
         library_revision: 0,
         removed_scripts: Default::default(),
@@ -708,6 +714,7 @@ fn start_engine(
         let mut points = Arc::new(Vec::new());
         let mut script_layout: Option<Arc<inputs::ScriptLayout>> = None;
         let mut layer_feeds = inputs::LayerFeeds::default();
+        let mut interactive = interaction::Live::default();
         let mut routes = Vec::new();
         let mut surfaces = Arc::new(Vec::new());
         let mut scene = Arc::new(scene::Scene::default());
@@ -736,6 +743,8 @@ fn start_engine(
                 blocked,
                 revision,
                 removed,
+                access,
+                mut pulses,
             ) = {
                 let mut g = s.lock().unwrap();
                 #[cfg(target_os = "macos")]
@@ -758,9 +767,13 @@ fn start_engine(
                     g.surfaces.clone(),
                     g.preview_scene && g.visible,
                     g.identify.is_some() || g.led_test.is_some(),
-                    g.suspended || g.game_frame.is_some(),
+                    g.suspended
+                        || g.game_frame.is_some()
+                        || !matches!(g.active.as_str(), "rust" | "desktop" | ""),
                     g.library_revision,
                     std::mem::take(&mut g.removed_scripts),
+                    g.access,
+                    std::mem::take(&mut g.pulses),
                 )
             };
             let now = Instant::now();
@@ -809,7 +822,19 @@ fn start_engine(
                 mix = Some(p.playback_mix().clone());
                 offsets.clone_from(&p.offsets);
                 boards = next_boards;
-                let mut next_points = models::centers(&models::shape(&model, layout()), &p);
+                let keys = models::shape(&model, layout());
+                let mut next_points = models::centers(&keys, &p);
+                let origins = if p
+                    .playback_mix()
+                    .layers
+                    .iter()
+                    .any(|l| matches!(l.source, compositor::Source::Reactive(_)))
+                {
+                    interaction::Origins::new(&scene, &keys, &next_points)
+                } else {
+                    Default::default()
+                };
+                interactive.set_origins(origins);
                 routes = bindings::routes(&boards, &mut next_points);
                 let legacy = next_points.len();
                 let mut next_tiles = if scene.enabled || preview {
@@ -841,20 +866,22 @@ fn start_engine(
                         points = Arc::new(next_points);
                     }
                 }
-                plan = Some(Arc::new(Plan::new(
+                let mut compiled = Plan::new(
                     p.playback_mix(),
                     &scene,
                     &mut next_tiles,
                     legacy,
                     points.len(),
-                )));
+                );
+                compiled.retain_active(p.playback_mix(), &scene, &next_tiles, preview);
+                plan = Some(Arc::new(compiled));
                 tiles = Arc::new(next_tiles);
             }
             let program = plan.as_ref().expect("first render compiles the scene");
             if !removed.is_empty() {
                 layer_feeds.invalidate(&removed);
             }
-            let layer_frames =
+            let mut layer_frames =
                 if let (Some(workers), Some(layout)) = (&program.scripts, &script_layout) {
                     layer_feeds.update(
                         workers,
@@ -867,6 +894,21 @@ fn start_engine(
                     layer_feeds = Default::default();
                     inputs::LayerFrames::default()
                 };
+            interactive.update(
+                program,
+                &points,
+                access,
+                blocked
+                    || live.is_some()
+                    || p.level == 0
+                    || (!preview && (!scene.enabled || surfaces.is_empty() || out.is_none())),
+                paused,
+                Duration::from_secs_f32(layer_clock),
+                now,
+                &mut pulses,
+                &mut layer_frames,
+                crate::platform::lighting_positions,
+            );
             if !program.needs_base {
                 feed = None;
                 frozen = None;
@@ -1030,7 +1072,7 @@ fn start_engine(
                 g.preview_points = points.clone();
             }
             next += Duration::from_nanos(16_666_667);
-            if out.is_none()
+            if out.is_none() && !(preview && program.animated)
                 || (!p.wled && !playback.active() && (paused || p.mode == 1 && !program.animated))
             {
                 next = now + Duration::from_millis(if out.is_none() { 500 } else { 80 });

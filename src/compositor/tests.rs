@@ -49,6 +49,47 @@ fn script_layers_use_stack_slots_not_filtered_pass_indices() {
     assert!(!mix.valid());
 }
 
+#[test]
+fn interactive_sources_are_transparent_until_their_frames_are_available() {
+    let mut mix = Mix::default();
+    for source in [
+        Source::Reactive(Reaction::Typing),
+        Source::Reactive(Reaction::Ripple),
+        Source::Reactive(Reaction::Heatmap),
+        Source::Screen(Screen::default()),
+    ] {
+        mix.layers.push(Layer {
+            source,
+            ..Default::default()
+        });
+    }
+    let saved = serde_json::to_value(&mix).unwrap();
+    assert_eq!(serde_json::from_value::<Mix>(saved.clone()).unwrap(), mix);
+    assert!(mix.valid());
+    let p = Program::new(&mix);
+    let mask = p.mask(&Zones::default(), None);
+    assert_eq!(p.pixel(mask, [5; 3], 0., 0, [0, 0]), [5; 3]);
+    for slot in 1..=4 {
+        assert_eq!(
+            p.pixel_with(mask, [5; 3], 0., 0, [0, 0], |i| (i == slot)
+                .then_some([44; 3])),
+            [44; 3]
+        );
+    }
+    for (field, bad) in [
+        ("region", serde_json::json!([95, 1, 6, 9])),
+        ("region", serde_json::json!([5, 1, 0, 9])),
+        ("fps", serde_json::json!(0)),
+        ("fps", serde_json::json!(61)),
+        ("smoothing", serde_json::json!(101)),
+        ("display", serde_json::json!("bad\nname")),
+    ] {
+        let mut value = saved.clone();
+        value["layers"][4]["source"]["Screen"][field] = bad;
+        assert!(!serde_json::from_value::<Mix>(value).unwrap().valid());
+    }
+}
+
 use super::*;
 
 fn solid(color: [u8; 3]) -> Layer {
