@@ -299,25 +299,39 @@ pub fn open_url(url: &str) {
 }
 
 pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
-    choose_file(save, false, false)
+    choose_file(save, "settings")
 }
 pub fn choose_image() -> Result<Option<PathBuf>, String> {
-    choose_file(false, true, false)
+    choose_file(false, "image")
 }
 pub fn choose_layout(save: bool) -> Result<Option<PathBuf>, String> {
-    choose_file(save, false, true)
+    choose_file(save, "layout")
 }
-fn choose_file(save: bool, image: bool, layout: bool) -> Result<Option<PathBuf>, String> {
+pub fn choose_model(save: bool) -> Result<Option<PathBuf>, String> {
+    choose_file(save, "model")
+}
+pub fn choose_silhouette() -> Result<Option<PathBuf>, String> {
+    choose_file(false, "silhouette")
+}
+fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
+    let image = matches!(kind, "image" | "silhouette");
+    let layout = kind == "layout";
     let mut buf = vec![0u16; 32768];
     if save {
-        let name = wide(if layout {
+        let name = wide(if kind == "model" {
+            "RGB Nexus device.json"
+        } else if layout {
             "RGB Nexus layout.json"
         } else {
             "RGB Nexus settings.json"
         });
         buf[..name.len()].copy_from_slice(&name);
     }
-    let filter = wide(if image {
+    let filter = wide(if kind == "silhouette" {
+        "PNG, SVG (*.png;*.svg)\0*.png;*.svg\0"
+    } else if kind == "model" {
+        "RGB Nexus device (*.json)\0*.json\0"
+    } else if image {
         "PNG, JPEG (*.png;*.jpg;*.jpeg)\0*.png;*.jpg;*.jpeg\0"
     } else if layout {
         "RGB Nexus layout (*.json)\0*.json\0"

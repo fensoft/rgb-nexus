@@ -8,7 +8,7 @@ const LIBRARY_BYTES: usize = 32 * 1024 * 1024;
 const FILE_BYTES: usize = 8 * 1024 * 1024;
 pub(super) const MAX_ROWS: usize = 128;
 pub(super) const NAME_LEN: usize = 40;
-pub(super) type Result<T> = std::result::Result<T, &'static str>;
+pub(in super::super) type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Clone)]
 pub(super) struct Saved {
@@ -61,7 +61,7 @@ impl Saved {
             serde_json::from_value(v["keys"].take()).map_err(|_| INVALID)?;
         let scene: scene::Scene = serde_json::from_value(v["scene"].take()).map_err(|_| INVALID)?;
         if !valid_name(&name)
-            || !scene.valid()
+            || !workspace::valid_scene(&scene)
             || !models::items().iter().any(|r| r.0 == model)
             || keyboard.is_empty()
             || keyboard.len() > 64
@@ -164,7 +164,7 @@ fn read_json(file: fs::File, limit: usize) -> Result<Value> {
     serde_json::from_slice(&bytes).map_err(|_| INVALID)
 }
 
-fn atomic_write(path: &Path, value: &Value, limit: usize) -> Result<()> {
+pub(in super::super) fn atomic_write(path: &Path, value: &Value, limit: usize) -> Result<()> {
     let bytes = serde_json::to_vec(value).map_err(|_| SAVE_ERROR)?;
     if bytes.len() > limit {
         return Err("Bibliothèque pleine");
@@ -193,7 +193,7 @@ pub(super) fn save_library(path: &Path, rows: &[Saved]) -> Result<()> {
     atomic_write(path, &library_value(rows), LIBRARY_BYTES)
 }
 
-pub(super) fn check_path(path: &Path) -> Result<()> {
+pub(in super::super) fn check_path(path: &Path) -> Result<()> {
     let protected = "Fichier protégé";
     backup::verify_destination(path).map_err(|_| protected)?;
     // Include aliases of existing settings, and case variants of names that

@@ -164,11 +164,13 @@ void studio_open_url(const char *text) {
     }
 }
 
-int studio_choose_backup(bool save, bool image, bool layout, char **path) {
+int studio_choose_backup(bool save, unsigned char kind, char **path) {
     @autoreleasepool {
         NSSavePanel *panel = save ? NSSavePanel.savePanel : NSOpenPanel.openPanel;
-        panel.allowedContentTypes = image ? @[UTTypePNG, UTTypeJPEG] : @[UTTypeJSON];
-        if (save) panel.nameFieldStringValue = layout ? @"RGB Nexus layout.json" : @"RGB Nexus.json";
+        panel.allowedContentTypes = kind == 4 ? @[UTTypePNG, UTTypeSVG] :
+            (kind == 1 ? @[UTTypePNG, UTTypeJPEG] : @[UTTypeJSON]);
+        if (save) panel.nameFieldStringValue = kind == 3 ? @"RGB Nexus device.json" :
+            (kind == 2 ? @"RGB Nexus layout.json" : @"RGB Nexus.json");
         if ([panel runModal] != NSModalResponseOK) return 0;
         const char *selected = panel.URL.fileSystemRepresentation;
         *path = selected ? strdup(selected) : NULL;

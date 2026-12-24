@@ -14,7 +14,7 @@ extern "C" {
     fn studio_focus();
     fn studio_cleanup();
     fn studio_open_url(url: *const c_char);
-    fn studio_choose_backup(save: bool, image: bool, layout: bool, path: *mut *mut c_char) -> i32;
+    fn studio_choose_backup(save: bool, kind: u8, path: *mut *mut c_char) -> i32;
     fn studio_free_path(path: *mut c_char);
 }
 
@@ -72,18 +72,24 @@ pub fn open_url(url: &str) {
 }
 
 pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
-    choose_file(save, false, false)
+    choose_file(save, 0)
 }
 pub fn choose_image() -> Result<Option<PathBuf>, String> {
-    choose_file(false, true, false)
+    choose_file(false, 1)
 }
 pub fn choose_layout(save: bool) -> Result<Option<PathBuf>, String> {
-    choose_file(save, false, true)
+    choose_file(save, 2)
 }
-fn choose_file(save: bool, image: bool, layout: bool) -> Result<Option<PathBuf>, String> {
+pub fn choose_model(save: bool) -> Result<Option<PathBuf>, String> {
+    choose_file(save, 3)
+}
+pub fn choose_silhouette() -> Result<Option<PathBuf>, String> {
+    choose_file(false, 4)
+}
+fn choose_file(save: bool, kind: u8) -> Result<Option<PathBuf>, String> {
     let mut path = std::ptr::null_mut();
     unsafe {
-        match studio_choose_backup(save, image, layout, &mut path) {
+        match studio_choose_backup(save, kind, &mut path) {
             0 => Ok(None),
             1 => {
                 let selected = PathBuf::from(OsStr::from_bytes(CStr::from_ptr(path).to_bytes()));

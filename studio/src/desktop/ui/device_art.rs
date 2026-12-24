@@ -84,6 +84,32 @@ struct Art {
 }
 
 impl Art {
+    // The plate and shell never depend on LED colors. Keep four immutable
+    // layers, each subject to the same texture limit as a live device.
+    fn static_layer(&mut self, kind: u8, render: impl FnOnce(&mut Art)) {
+        type Shell = (u8, Transform, f32, f32, Pixmap);
+        thread_local! {
+            static SHELLS: std::cell::RefCell<std::collections::VecDeque<Shell>> =
+                const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
+        }
+        SHELLS.with_borrow_mut(|cache| {
+            let entry = if let Some(i) = cache.iter().position(|(id, pose, w, h, pix)| {
+                (*id, *pose, *w, *h) == (kind, self.pose, self.w, self.h)
+                    && pix.width() == self.map.width()
+                    && pix.height() == self.map.height()
+            }) {
+                let entry = cache.remove(i).unwrap();
+                self.map.data_mut().copy_from_slice(entry.4.data());
+                entry
+            } else {
+                render(self);
+                (kind, self.pose, self.w, self.h, self.map.clone())
+            };
+            cache.push_front(entry);
+            cache.truncate(4);
+        });
+    }
+
     fn new(item: &Item, width: i32, height: i32, glow: bool) -> Option<Self> {
         if width <= 0 || height <= 0 {
             return None;
@@ -190,11 +216,15 @@ impl Art {
         let mut light = Pixmap::new(w, h).unwrap();
         let stride = self.map.width() as usize;
         let n = step as usize;
+        // The glow is already downsampled and blurred. Large cells only
+        // need a representative grid; keep every pixel for narrow strips.
+        let skip = if n >= 6 { 2 } else { 1 };
+        let area = n.div_ceil(skip).pow(2) as u32;
         for (y, rows) in self.map.pixels().chunks(stride * n).enumerate() {
             for x in 0..w as usize {
                 let mut sum = [0u32; 3];
-                for row in rows.chunks_exact(stride) {
-                    for p in &row[x * n..((x + 1) * n).min(stride)] {
+                for row in rows.chunks_exact(stride).step_by(skip) {
+                    for p in row[x * n..((x + 1) * n).min(stride)].iter().step_by(skip) {
                         // Reject graphite, bezel highlights and most of the
                         // neutral legend ink. Keep dim, saturated hues alive.
                         let (r, g, b) = (p.red(), p.green(), p.blue());
@@ -204,7 +234,7 @@ impl Art {
                         }
                     }
                 }
-                let rgb = sum.map(|v| (v / (step * step)) as u8);
+                let rgb = sum.map(|v| (v / area) as u8);
                 let a = rgb[0].max(rgb[1]).max(rgb[2]);
                 let i = (y * w as usize + x) * 4;
                 light.data_mut()[i..i + 4].copy_from_slice(&[rgb[0], rgb[1], rgb[2], a]);

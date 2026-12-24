@@ -24,6 +24,9 @@ pub(super) fn preset(family: &str, shape: Shape, index: usize) -> Placement {
 
 pub(super) fn reconcile(scene: &mut Arc<Scene>, live: &[Surface]) {
     for s in live {
+        if s.family == "virtual" {
+            continue;
+        }
         let matched = scene
             .items
             .iter()
@@ -87,6 +90,7 @@ pub(super) fn reconcile(scene: &mut Arc<Scene>, live: &[Surface]) {
                 }
             }
             list.push(Item {
+                custom: None,
                 name: String::new(),
                 strip: Default::default(),
                 hidden: false,
@@ -110,11 +114,12 @@ pub(super) fn reconcile(scene: &mut Arc<Scene>, live: &[Surface]) {
 }
 
 pub(super) fn connected<'a>(item: &Item, live: &'a [Surface]) -> Option<&'a Surface> {
+    if item.family == "virtual" || item.custom.is_some() {
+        return None;
+    }
     live.iter()
         .find(|s| s.family == item.family && s.binding == item.binding)
 }
-/// The bridge gives a canvas address priority over its legacy keyboard
-/// route. Replace that route rather than claiming a second packet slot.
 pub(super) fn identify(
     packet: &mut scene::Batch,
     surface: &Surface,
@@ -132,10 +137,16 @@ pub(super) fn identify(
         probe: None,
         colors: vec![[white; 3]; surface.count],
     };
+    replace_route(packet, surface.keyboard, frame);
+}
+
+/// The bridge gives a canvas address priority over its legacy keyboard
+/// route. Replace that route rather than claiming a second packet slot.
+fn replace_route(packet: &mut scene::Batch, keyboard: Option<u64>, frame: DeviceFrame) {
     if let Some(slot) = packet
         .devices
         .iter_mut()
-        .find(|f| f.device == surface.device || Some(f.device) == surface.keyboard)
+        .find(|f| f.device == frame.device || Some(f.device) == keyboard)
     {
         *slot = frame;
     } else if packet.devices.len() < scene::MAX_DEVICES {
@@ -201,6 +212,37 @@ pub(super) struct Tile {
     target: Option<(u64, u64, Option<u64>)>,
 }
 impl Tile {
+    /// Do not use the bridge's keyboard-only probe: it applies full white
+    /// after brightness processing. Overlay one dimmed LED on a normal frame.
+    pub fn blink(
+        &self,
+        packet: &mut scene::Batch,
+        colors: &[[u8; 3]],
+        led: usize,
+        elapsed: Duration,
+        level: i32,
+    ) {
+        let Some((device, _, keyboard)) = self.target else {
+            return;
+        };
+        if led >= self.samples.len() {
+            return;
+        }
+        let value = if elapsed.as_millis() % 700 < 350 {
+            (255 * level.clamp(0, 100) * i32::from(self.gain) / 10_000) as u8
+        } else {
+            0
+        };
+        if let Some(frame) = packet.devices.iter_mut().find(|f| f.device == device) {
+            if let Some(color) = frame.colors.get_mut(led) {
+                *color = [value; 3];
+            }
+        } else if let Some(mut frame) = self.frame(colors, None) {
+            frame.colors[led] = [value; 3];
+            replace_route(packet, keyboard, frame);
+        }
+    }
+
     pub fn frame(&self, colors: &[[u8; 3]], probe: Option<(u64, usize)>) -> Option<DeviceFrame> {
         let (device, revision, keyboard) = self.target?;
         let probe = probe
@@ -252,6 +294,22 @@ pub(super) fn keyboard_preview(
         }
     }
 }
+// Accept artwork only if it can actually be decoded. Bounds are checked
+// before allocating a raster, including for layout and settings imports.
+pub(super) fn valid_scene(scene: &Scene) -> bool {
+    scene.valid()
+        && scene
+            .items
+            .iter()
+            .filter_map(|item| item.custom.as_ref())
+            .all(|custom| {
+                custom.png.is_empty()
+                    || custom
+                        .png_bytes()
+                        .is_some_and(|bytes| tiny_skia::Pixmap::decode_png(&bytes).is_ok())
+            })
+}
+
 pub(super) fn compile(
     scene: &Scene,
     live: &[Surface],
@@ -268,10 +326,12 @@ pub(super) fn compile_with_level(
     level: i32,
 ) -> Vec<Tile> {
     let keys = points.clone();
-    scene
-        .items
-        .iter()
-        .enumerate()
+    // Effects can use the sample index as a phase or random seed. Append
+    // virtual points after every hardware sample, then restore UI order.
+    let mut order: Vec<_> = scene.items.iter().enumerate().collect();
+    order.sort_by_key(|(_, item)| item.custom.is_some());
+    let mut tiles: Vec<_> = order
+        .into_iter()
         .map(|(index, item)| {
             let surface = connected(item, live);
             let board =
@@ -285,6 +345,18 @@ pub(super) fn compile_with_level(
                     .zones
                     .color(index, i)
                     .map(|rgb| rgb.map(|c| (c as i32 * level.clamp(0, 100) / 100) as u8));
+                if let Some(custom) = &item.custom {
+                    let [u, v] = custom.point(i);
+                    let center = rect.pixel(item.local(u, v));
+                    samples.push(Sample {
+                        paint,
+                        center,
+                        start: points.len(),
+                        len: 1,
+                    });
+                    points.push(center);
+                    continue;
+                }
                 if i > 0 && item.shape == Shape::Point {
                     let prev: &Sample = &samples[0];
                     samples.push(Sample {
@@ -348,13 +420,19 @@ pub(super) fn compile_with_level(
                     len: points.len() - start,
                 });
             }
-            Tile {
-                samples,
-                gain: (surface.map_or(100, |s| s.gain) as u16 * item.brightness as u16 / 100) as u8,
-                target,
-            }
+            (
+                index,
+                Tile {
+                    samples,
+                    gain: (surface.map_or(100, |s| s.gain) as u16 * item.brightness as u16 / 100)
+                        as u8,
+                    target,
+                },
+            )
         })
-        .collect()
+        .collect();
+    tiles.sort_unstable_by_key(|(index, _)| *index);
+    tiles.into_iter().map(|(_, tile)| tile).collect()
 }
 
 pub(super) fn fixture(family: &str, count: usize, i: u64) -> Surface {
@@ -376,6 +454,59 @@ pub(super) fn fixture(family: &str, count: usize, i: u64) -> Surface {
         gain: 100,
     }
 }
+#[test]
+fn custom_sites_preserve_address_order_rotation_and_paint_without_a_route() {
+    let mut scene = Arc::new(Scene::default());
+    let live = [fixture("virtual", 2, 1)];
+    reconcile(&mut scene, &live);
+    assert!(scene.items.is_empty());
+    reconcile(&mut scene, &[fixture("wled", 2, 1)]);
+    let s = Arc::make_mut(&mut scene);
+    s.items[0].family = "virtual".into();
+    s.items[0].binding.clear();
+    s.items[0].shape = Shape::Grid;
+    s.items[0].custom = Some(scene::Custom {
+        points: vec![[1000, 0], [125, 750]],
+        ..Default::default()
+    });
+    s.items[0].rect = Placement {
+        rotation: 90,
+        ..Default::default()
+    };
+    s.zones.paint(0, 1, Some([40, 50, 60]));
+    let mut points = Vec::new();
+    let tiles = compile(s, &live, &[], &mut points);
+    assert_eq!(points, [[0, 0], [240, 175]]);
+    assert!(tiles[0].frame(&[[7; 3]; 2], None).is_none());
+    assert_eq!(tiles[0].samples[0].color(&[[7; 3]; 2], 100), [7; 3]);
+    assert_eq!(tiles[0].samples[1].color(&[[7; 3]; 2], 100), [40, 50, 60]);
+    assert!(output_sites(&points, 0, &tiles, true).is_empty());
+}
+
+#[test]
+fn dense_workspace_keeps_all_16384_addresses_independent() {
+    let mut scene = Arc::new(Scene::default());
+    let live: Vec<_> = (1..=4)
+        .map(|i| {
+            let mut s = fixture("wled", 4096, i);
+            s.shape = Shape::Grid;
+            s.columns = 64;
+            s
+        })
+        .collect();
+    reconcile(&mut scene, &live);
+    let mut points = Vec::new();
+    let tiles = compile(&scene, &live, &[], &mut points);
+    assert_eq!(points.len(), 16384);
+    let colors: Vec<_> = (0..points.len())
+        .map(|i| [i as u8, (i >> 8) as u8, 41])
+        .collect();
+    assert_eq!(tiles.len(), 4);
+    for (tile, expected) in tiles.iter().zip(colors.chunks_exact(4096)) {
+        assert_eq!(tile.frame(&colors, None).unwrap().colors, expected);
+    }
+}
+
 #[test]
 fn curved_strip_and_rotated_grid_drive_the_same_samples_as_the_canvas() {
     let mut scene = Arc::new(Scene::default());
@@ -422,6 +553,47 @@ fn script_sites_exclude_offline_devices_disabled_tiles_and_backdrop() {
     assert_eq!(sites.len(), 6);
     assert_eq!(sites[0], [12, 17]);
     assert_eq!(sites[1..], points[4..9]);
+}
+
+#[test]
+fn led_test_preserves_every_other_channel_and_respects_all_three_dimmers() {
+    let mut surface = fixture("hid", 3, 5);
+    surface.gain = 80;
+    let mut scene = Arc::new(Scene::default());
+    reconcile(&mut scene, &[surface.clone()]);
+    Arc::make_mut(&mut scene).items[0].brightness = 50;
+    let tiles = compile(&scene, &[surface.clone()], &[], &mut Vec::new());
+    let base = [[15, 20, 25], [70; 3], [30; 3]];
+    let other = DeviceFrame {
+        device: 19,
+        revision: 1,
+        colors: vec![[20; 3]],
+        probe: None,
+    };
+    let mut packet = scene::Batch {
+        legacy: [[7; 3]; 87],
+        devices: vec![
+            other.clone(),
+            DeviceFrame {
+                device: 5,
+                ..other.clone()
+            },
+        ],
+    };
+    let tile = &tiles[0];
+    tile.blink(&mut packet, &base, 1, Duration::ZERO, 50);
+    assert!(packet.valid());
+    assert_eq!(packet.devices.len(), 2);
+    assert_eq!(packet.devices[0], other);
+    assert!(surface.accepts(&packet.devices[1]));
+    assert_eq!(packet.devices[1].probe, None);
+    assert_eq!(packet.devices[1].colors, [[6, 8, 10], [51; 3], [12; 3]]);
+    assert_eq!(packet.legacy, [[7; 3]; 87]);
+    tile.blink(&mut packet, &base, 1, Duration::from_millis(400), 50);
+    assert_eq!(packet.devices[1].colors, [[6, 8, 10], [0; 3], [12; 3]]);
+    let before = packet.clone();
+    tile.blink(&mut packet, &base, 3, Duration::ZERO, 50);
+    assert_eq!(packet, before);
 }
 
 #[test]

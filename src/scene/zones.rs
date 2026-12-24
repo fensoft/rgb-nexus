@@ -13,6 +13,12 @@ pub struct Zones {
 }
 
 impl Zones {
+    pub fn painted(&self, item: usize) -> impl Iterator<Item = usize> + '_ {
+        self.colors
+            .get(&item)
+            .into_iter()
+            .flat_map(|row| row.keys().copied())
+    }
     pub fn color(&self, item: usize, led: usize) -> Option<[u8; 3]> {
         self.colors.get(&item)?.get(&led).copied()
     }
@@ -41,6 +47,28 @@ impl Zones {
                 .copied()
                 .filter(|(i, _)| *i != idx)
                 .map(|(i, led)| (shift(i), led))
+                .collect();
+            !members.is_empty()
+        });
+    }
+
+    pub fn remove_led(&mut self, item: usize, led: usize) {
+        if let Some(row) = self.colors.get_mut(&item) {
+            *row = std::mem::take(row)
+                .into_iter()
+                .filter(|(k, _)| *k != led)
+                .map(|(k, v)| (k - usize::from(k > led), v))
+                .collect();
+            if row.is_empty() {
+                self.colors.remove(&item);
+            }
+        }
+        self.named.retain(|_, members| {
+            *members = members
+                .iter()
+                .copied()
+                .filter(|&address| address != (item, led))
+                .map(|(i, k)| (i, k - usize::from(i == item && k > led)))
                 .collect();
             !members.is_empty()
         });

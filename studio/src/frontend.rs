@@ -243,6 +243,7 @@ struct Session {
     model: Rc<VecModel<Node>>,
     edit: Edit,
     last_draw: Instant,
+    last_preview: models::Preview,
     last_scroll: Option<Instant>,
 }
 
@@ -250,7 +251,12 @@ fn scene_size(w: i32, h: i32) -> (i32, i32) {
     if w < W || h < H {
         (W, H)
     } else {
-        (w, h)
+        // Keep the same coordinate system for rendering and hit testing.
+        let zoom = (w as f64 / 1440.).min(h as f64 / 900.).max(1.);
+        (
+            (w as f64 / zoom).round() as i32,
+            (h as f64 / zoom).round() as i32,
+        )
     }
 }
 
@@ -273,6 +279,7 @@ impl Session {
             model,
             edit: Edit::None,
             last_draw: Instant::now(),
+            last_preview: Vec::new(),
             last_scroll: None,
         }
     }
@@ -487,7 +494,8 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             0 => {
                 let old = s.app.hover;
                 s.app.moving(x, y);
-                if s.app.drag < 0 && s.app.hover == old {
+                let redraw = s.app.stage_hover(x, y);
+                if s.app.drag < 0 && s.app.hover == old && !redraw {
                     return;
                 }
             }
@@ -614,13 +622,13 @@ fn headless_window() -> Result<
 }
 
 fn self_test() -> Result<(), slint::PlatformError> {
-    let (_adapter, ui) = headless_window()?;
+    let (adapter, ui) = headless_window()?;
     let state = initial(Profile::default());
     state.lock().unwrap().frame = models::expand(EFFECTS[20].render(1.));
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..23 {
+    for tab in 0..26 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -704,6 +712,46 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 21 => {
                     app.click(452, 136, false);
                     app.click(921, 349, false);
+                }
+                23 => {
+                    app.click(300, 180, false);
+                    assert!(app.stage.tool == stage::Tool::Arrange);
+                }
+                24 => {
+                    app.click(700, 180, false);
+                    assert!(app.stage.tool == stage::Tool::Check);
+                    let mut g = app.shared.lock().unwrap();
+                    g.preview_scene = true;
+                    g.rig.probe = None;
+                }
+                25 => {
+                    app.click(501, 180, false);
+                    assert!(app.stage.tool == stage::Tool::Custom);
+                    app.click(891, 200, false);
+                    app.fit_stage();
+                    for n in 0..12 {
+                        let angle = std::f64::consts::TAU * n as f64 / 12.;
+                        app.click(
+                            510 + (60. * angle.cos()) as i32,
+                            418 + (44. * angle.sin()) as i32,
+                            false,
+                        );
+                        assert_eq!(app.drag, 11);
+                        app.finish_stage_drag();
+                    }
+                    let g = app.shared.lock().unwrap();
+                    assert_eq!(
+                        g.p.scene
+                            .items
+                            .last()
+                            .unwrap()
+                            .custom
+                            .as_ref()
+                            .unwrap()
+                            .points
+                            .len(),
+                        13
+                    );
                 }
                 _ => {
                     app.click(753, 140, false);
@@ -921,6 +969,19 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
+    // Exercise both rows of tools at minimum size, then the single-row
+    // toolbar and scaled pointer coordinates on a high-resolution display.
+    for (width, height) in [(770, 504), (3840, 2160), (W, H)] {
+        adapter.set_size(slint::PhysicalSize::new(width as u32, height as u32));
+        let mut s = session.borrow_mut();
+        s.draw(&ui);
+        assert_eq!((s.app.layout.w, s.app.layout.h), scene_size(width, height));
+        let image = ui.window().take_snapshot()?;
+        assert_eq!(
+            (image.width(), image.height()),
+            (width as u32, height as u32)
+        );
+    }
     session.borrow_mut().app.end_calibration();
     session.borrow_mut().app.hover = -1;
     session.borrow_mut().app.stage.open = false;
@@ -1027,18 +1088,34 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
             let visible = ui.window().is_visible() && !ui.window().is_minimized();
             let dialog = !ui.get_dialog().is_empty();
-            let animated = {
-                let mut g = s.app.shared.lock().unwrap();
+            let stage_changed = s.app.stage_tick(visible && !dialog);
+            let (animated, preview_changed) = {
+                let Session {
+                    app, last_preview, ..
+                } = &mut *s;
+                let mut g = app.shared.lock().unwrap();
                 g.visible = visible;
                 g.preview_scene = visible
-                    && (s.app.editing_stage() || (s.app.tab == 0 && !g.p.scene.items.is_empty()));
-                !dialog
-                    && s.app.tab <= 1
-                    && s.app.picker.is_none()
+                    && (app.editing_stage() || (app.tab == 0 && !g.p.scene.items.is_empty()));
+                let hover = app.tab == 0 && app.hover >= 0;
+                let animated = !dialog
+                    && app.tab <= 1
+                    && app.picker.is_none()
                     && ((!g.paused && g.p.mode != 1)
                         || g.wled_active
                         || g.game_frame.is_some()
-                        || (s.app.tab == 0 && s.app.hover >= 0))
+                        || hover);
+                // A script can send identical frames indefinitely. Do not
+                // rerasterize unchanged devices, but keep input, status and
+                // the independent effect-hover clock responsive.
+                let changed = visible && g.preview_scene && *last_preview != g.frame;
+                if changed {
+                    last_preview.clone_from(&g.frame);
+                }
+                (
+                    animated,
+                    changed || animated && (!g.preview_scene || hover || g.game_frame.is_some()),
+                )
             };
             s.app.sync_hardware();
             if let Some(clock) = clock.upgrade() {
@@ -1060,11 +1137,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
             if dialog && s.model.row_count() > 0 {
                 return;
             }
-            if s.model.row_count() == 0
-                || animated
+            if stage_changed
+                || s.model.row_count() == 0
+                || preview_changed
                 || command != 0
                 || (pending && s.app.tab == 4)
-                || s.last_draw.elapsed() >= Duration::from_millis(500)
+                || s.last_draw.elapsed()
+                    >= Duration::from_millis(if s.app.editing_stage() { 1000 } else { 500 })
                 || scene_size(ui.get_client_w(), ui.get_client_h())
                     != (s.app.layout.w, s.app.layout.h)
             {

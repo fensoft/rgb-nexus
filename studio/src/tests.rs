@@ -442,7 +442,7 @@ fn canvas_shortcuts_in_disposable_profile() {
     app.stage_key('y', true, false);
     assert_eq!(saved().items[0].rect.x, 126);
     app.context_stage(kx, ky);
-    app.click(kx + 30, ky.min(434) + 55, false);
+    app.click(kx + 30, ky.min(H - 400) + 55, false);
     assert!(scene().items.iter().all(|i| i.locked));
     app.stage_key(slint::platform::Key::F11.into(), false, false);
     assert!(app.stage.full);
@@ -727,4 +727,6 @@ fn narrow_windows_use_the_same_geometry_for_draw_and_resize_checks() {
     assert_eq!(scene_size(900, 850), (W, H));
     assert_eq!(scene_size(1400, 620), (W, H));
     assert_eq!(scene_size(1400, 850), (1400, 850));
+    assert_eq!(scene_size(3840, 2160), (1600, 900));
+    assert_eq!(scene_size(2560, 1600), (1440, 900));
 }

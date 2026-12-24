@@ -4,13 +4,13 @@ use super::*;
 use std::collections::BTreeSet;
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
-type Address = (usize, usize);
-type Point = (i32, i32);
+pub(super) type Address = (usize, usize);
+pub(super) type Point = (i32, i32);
 type Selection = BTreeSet<Address>;
 const ROWS: usize = 3;
 
 #[derive(Clone, Copy)]
-struct Dot(Address, Point);
+pub(super) struct Dot(pub(super) Address, pub(super) Point);
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Tool {
@@ -75,7 +75,7 @@ fn on_stroke((x, y): Point, (a, b): Point, (u, v): Point) -> bool {
     (x - dx * t).hypot(y - dy * t) <= 5.
 }
 
-fn nearest(dots: &[Dot], (x, y): Point) -> Option<Dot> {
+pub(super) fn nearest(dots: &[Dot], (x, y): Point) -> Option<Dot> {
     // Primary item is drawn last, so it wins exact overlaps.
     let dist = |d: &Dot| {
         let (a, b) = d.1;
@@ -501,7 +501,7 @@ fn key_selection(g: &State, keys: &[Key], group: &str) -> Selection {
 impl App {
     // Match the tile order, binding and sample used by the output engine. Only
     // the final projection into screen coordinates depends on camera zoom.
-    fn zone_dots(&self, p: &Profile, view: View) -> Vec<Dot> {
+    pub(super) fn zone_dots(&self, p: &Profile, view: View) -> Vec<Dot> {
         let (tiles, surfaces, boards) = {
             let g = self.shared.lock().unwrap();
             (g.tiles.clone(), g.surfaces.clone(), g.rig.boards.clone())
@@ -532,6 +532,16 @@ impl App {
                 )
             };
             for (led, sample) in tile.samples.iter().take(item.count).enumerate() {
+                if let Some(model) = &item.custom {
+                    if led < model.points.len() {
+                        let [u, v] = model.point(led);
+                        let point = screen(item.local(u, v));
+                        if inside(view.clip, point.0, point.1) {
+                            dots.push(Dot((i, led), point));
+                        }
+                    }
+                    continue;
+                }
                 let [x, y] = sample.center;
                 let mut address = led;
                 let mut point = view.point(i32::from(x) * 1000 / 320, i32::from(y) * 1000 / 200);

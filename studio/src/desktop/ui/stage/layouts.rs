@@ -3,7 +3,7 @@ use super::*;
 use std::cell::OnceCell;
 
 mod panel;
-mod storage;
+pub(super) mod storage;
 use storage::*;
 #[cfg(test)]
 mod tests;
@@ -156,6 +156,8 @@ impl App {
         self.stage.edit = Edit::default();
         self.stage.zones = Default::default();
         self.stage.strips = Default::default();
+        self.stage.custom = Default::default();
+        self.stage.check = Default::default();
         self.fit_stage();
     }
 

@@ -88,7 +88,13 @@ impl App {
                 DIM,
                 &format!(
                     "{} · {}%",
-                    tr(if on { "En ligne" } else { "Hors ligne" }),
+                    tr(if item.custom.is_some() {
+                        "Virtuel"
+                    } else if on {
+                        "En ligne"
+                    } else {
+                        "Hors ligne"
+                    }),
                     item.brightness
                 ),
                 false,
@@ -243,6 +249,8 @@ impl App {
                 self.stage.edit = Edit::default();
                 self.stage.zones = Default::default();
                 self.stage.strips = Default::default();
+                self.stage.custom = Default::default();
+                self.stage.check = Default::default();
                 self.stage.camera = None;
                 devices.page = 0;
             } else {

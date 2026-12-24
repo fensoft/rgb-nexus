@@ -2,7 +2,9 @@
 //! lookup table for an individually addressed frame.
 use crate::{Frame, CELLS};
 use serde::{Deserialize, Serialize};
+mod custom;
 mod strip;
+pub use custom::Custom;
 mod zones;
 use std::io::{self, ErrorKind, Read, Write};
 pub use strip::Strip;
@@ -175,6 +177,8 @@ impl Surface {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Item {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom: Option<Custom>,
     #[serde(default)]
     pub strip: Strip,
     #[serde(default)]
@@ -358,7 +362,16 @@ impl Scene {
                     && (1..=MAX_PIXELS).contains(&i.count)
                     && (1..=i.count).contains(&i.columns)
                     && i.binding.len() <= 96
-                    && crate::keyboards::FAMILIES.iter().any(|f| f.id == i.family)
+                    && match &i.custom {
+                        Some(model) => {
+                            i.family == "virtual"
+                                && i.binding.is_empty()
+                                && i.shape == Shape::Grid
+                                && i.count == model.points.len()
+                                && model.valid()
+                        }
+                        None => crate::keyboards::FAMILIES.iter().any(|f| f.id == i.family),
+                    }
             })
     }
 }

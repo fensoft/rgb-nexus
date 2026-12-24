@@ -93,6 +93,17 @@ impl Change {
             if item.strip == a.strip {
                 item.strip.clone_from(&b.strip);
             }
+            // A virtual LED map and its dimensions are a single edit. Physical
+            // output counts, by contrast, belong to the live bridge.
+            if a.custom.is_some()
+                && b.custom.is_some()
+                && item.custom == a.custom
+                && (item.count, item.columns) == (a.count, a.columns)
+            {
+                item.custom.clone_from(&b.custom);
+                item.count = b.count;
+                item.columns = b.columns;
+            }
             restore(&mut item.group, a.group, b.group);
             restore(&mut item.bend, a.bend, b.bend);
             restore(&mut item.corner, a.corner, b.corner);

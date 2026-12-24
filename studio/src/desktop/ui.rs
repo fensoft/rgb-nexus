@@ -1156,7 +1156,7 @@ impl App {
         if self.drag < 0 {
             return;
         }
-        if matches!(self.drag, 3..=9) {
+        if self.editing_stage() && matches!(self.drag, 3..=9 | 11 | 12) {
             self.move_stage(x, y);
             return;
         }

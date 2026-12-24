@@ -30,6 +30,8 @@ impl Field {
 }
 #[derive(Clone, Copy)]
 pub(super) enum Op {
+    Properties(bool),
+    Inspect,
     Do(Action),
     Field(Field),
     Slider(Field, Box2),
@@ -300,7 +302,7 @@ impl App {
             ui.target((right, top, 257, 34), Do(Enable));
         }
         let Some(i) = self.stage.edit.primary(scene) else {
-            if let Some(c) = c.filter(|_| self.stage.tool != Tool::Desk) {
+            if let Some(c) = c.filter(|_| !matches!(self.stage.tool, Tool::Desk | Tool::Custom)) {
                 c.text(
                     cx - 215,
                     cy - 24,
@@ -374,7 +376,9 @@ impl App {
                     format!(
                         "{} LED   ·   {}",
                         item.count,
-                        tr(if endpoint.is_some() {
+                        tr(if item.custom.is_some() {
+                            "Virtuel"
+                        } else if endpoint.is_some() {
                             "En ligne"
                         } else {
                             "Hors ligne"
@@ -427,7 +431,11 @@ impl App {
                 if line { 112 } else { 230 },
                 shape,
                 false,
-                transform(Shape(next)),
+                if item.custom.is_some() {
+                    Op::Inert
+                } else {
+                    transform(Shape(next))
+                },
             );
             if line {
                 ui.button(
@@ -471,8 +479,8 @@ impl App {
         if let Some((a, b)) = self.stage.menu {
             ui.hit = None;
             if let Some(c) = c {
-                c.rect(a - 1, b - 1, 204, 276, 15, 0x434d5b);
-                c.rect(a, b, 202, 274, 14, 0x151b24);
+                c.rect(a - 1, b - 1, 204, 390, 15, 0x434d5b);
+                c.rect(a, b, 202, 388, 14, 0x151b24);
             }
             for (k, (label, op)) in [
                 ("Identifier", identify),
@@ -482,6 +490,16 @@ impl App {
                 ("Rotation +90°", transform(Rotate(item.rect.rotation + 90))),
                 ("Réinitialiser", transform(Reset(fallback))),
                 ("Ajuster", Op::Fit),
+                ("Copier · Ctrl+C", Op::Properties(false)),
+                (
+                    "Coller · Ctrl+V",
+                    if self.stage.arrange.copied() && !lock {
+                        Op::Properties(true)
+                    } else {
+                        Op::Inert
+                    },
+                ),
+                ("Contrôle LED", Op::Inspect),
             ]
             .into_iter()
             .enumerate()

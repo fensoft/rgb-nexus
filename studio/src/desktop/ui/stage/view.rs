@@ -314,19 +314,27 @@ impl App {
                     .and_then(|id| boards.iter().find(|b| b.t.device == id));
                 let selected =
                     editor && (primary == Some(i) || self.stage.edit.selected.contains(&i));
-                device_art::draw(
-                    c,
-                    bounds,
-                    item,
-                    tiles.get(i),
-                    board,
-                    &self.keys,
-                    p,
-                    f,
-                    (endpoint.is_some() || self.stage.tool == Tool::Zones && editor) && !external,
-                    selected,
-                );
-                if !editor || self.stage.tool == Tool::Zones {
+                if item.custom.is_some() {
+                    custom::draw_virtual(c, bounds, item, tiles.get(i), f, p.scene.glow);
+                } else {
+                    device_art::draw(
+                        c,
+                        bounds,
+                        item,
+                        tiles.get(i),
+                        board,
+                        &self.keys,
+                        p,
+                        f,
+                        (endpoint.is_some() || self.stage.tool == Tool::Zones && editor)
+                            && !external,
+                        selected,
+                    );
+                }
+                if !editor
+                    || matches!(self.stage.tool, Tool::Zones | Tool::Check)
+                    || (self.stage.tool == Tool::Custom && item.custom.is_some())
+                {
                     continue;
                 }
                 let edge = if item.locked { 0xffbc75 } else { MINT };

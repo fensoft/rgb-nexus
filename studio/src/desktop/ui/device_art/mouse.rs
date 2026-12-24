@@ -10,44 +10,46 @@ pub(super) fn draw(art: &mut Art, colors: &[u32]) {
     );
     let detailed = art.w.min(art.h) >= 47.;
     art.pose = art.pose.pre_scale(art.w / 100., art.h / 146.);
-    let mut shell = PathBuilder::new();
-    shell.move_to(47., 1.);
-    shell.cubic_to(75., 1., 88., 11., 92., 32.);
-    shell.cubic_to(95., 53., 90., 55., 96., 78.);
-    shell.cubic_to(104., 110., 94., 143., 56., 145.);
-    shell.cubic_to(23., 147., 3., 130., 2., 108.);
-    shell.cubic_to(1., 90., 12., 76., 9., 57.);
-    shell.cubic_to(4., 28., 10., 2., 47., 1.);
-    shell.close();
-    let shell = shell.finish().unwrap();
-    art.fill(
-        &shell,
-        gradient(
-            (2., 74.),
-            (97., 74.),
-            &[0x333b47, 0x0d1119, 0x06080c, 0x111720, 0x2d3746],
-        ),
-    );
-    art.stroke(&shell, 1.35, solid(0x515e71));
+    art.static_layer(2, |art| {
+        let mut shell = PathBuilder::new();
+        shell.move_to(47., 1.);
+        shell.cubic_to(75., 1., 88., 11., 92., 32.);
+        shell.cubic_to(95., 53., 90., 55., 96., 78.);
+        shell.cubic_to(104., 110., 94., 143., 56., 145.);
+        shell.cubic_to(23., 147., 3., 130., 2., 108.);
+        shell.cubic_to(1., 90., 12., 76., 9., 57.);
+        shell.cubic_to(4., 28., 10., 2., 47., 1.);
+        shell.close();
+        let shell = shell.finish().unwrap();
+        art.fill(
+            &shell,
+            gradient(
+                (2., 74.),
+                (97., 74.),
+                &[0x333b47, 0x0d1119, 0x06080c, 0x111720, 0x2d3746],
+            ),
+        );
+        art.stroke(&shell, 1.35, solid(0x515e71));
 
-    let mut palm = PathBuilder::new();
-    palm.move_to(15., 52.);
-    palm.cubic_to(42., 62., 60., 63., 87., 52.);
-    palm.cubic_to(85., 74., 96., 85., 89., 109.);
-    palm.cubic_to(80., 143., 27., 145., 14., 112.);
-    palm.cubic_to(9., 95., 23., 75., 15., 52.);
-    palm.close();
-    let palm = palm.finish().unwrap();
-    art.fill(
-        &palm,
-        radial(
-            41.,
-            71.,
-            77.,
-            &[(0x4a5362, 255), (0x2c3440, 255), (0x0d1119, 255)],
-        ),
-    );
-    art.stroke(&palm, 1.3, solid(0x131821));
+        let mut palm = PathBuilder::new();
+        palm.move_to(15., 52.);
+        palm.cubic_to(42., 62., 60., 63., 87., 52.);
+        palm.cubic_to(85., 74., 96., 85., 89., 109.);
+        palm.cubic_to(80., 143., 27., 145., 14., 112.);
+        palm.cubic_to(9., 95., 23., 75., 15., 52.);
+        palm.close();
+        let palm = palm.finish().unwrap();
+        art.fill(
+            &palm,
+            radial(
+                41.,
+                71.,
+                77.,
+                &[(0x4a5362, 255), (0x2c3440, 255), (0x0d1119, 255)],
+            ),
+        );
+        art.stroke(&palm, 1.3, solid(0x131821));
+    });
 
     // Recessed, independently illuminated side rails.
     for (start, curve, color) in [

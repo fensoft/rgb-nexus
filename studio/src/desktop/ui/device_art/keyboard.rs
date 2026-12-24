@@ -25,14 +25,16 @@ pub(super) fn draw(
     let (w, h) = (art.w, art.h);
     let r = h.min(w) * 0.07;
     let rim = (r * 0.15).min(2.);
-    art.fill(
-        &rounded(0., 0., w, h, r),
-        gradient((0., 0.), (0., h), &[0x566373, 0x293340, 0x0b0e14, 0x343e4a]),
-    );
-    art.fill(
-        &rounded(rim, rim, w - 2. * rim, h - 2. * rim, r - rim),
-        gradient((0., 0.), (w, h), &[0x29313e, 0x10151e, 0x191f2b]),
-    );
+    art.static_layer(1, |art| {
+        art.fill(
+            &rounded(0., 0., w, h, r),
+            gradient((0., 0.), (0., h), &[0x566373, 0x293340, 0x0b0e14, 0x343e4a]),
+        );
+        art.fill(
+            &rounded(rim, rim, w - 2. * rim, h - 2. * rim, r - rim),
+            gradient((0., 0.), (w, h), &[0x29313e, 0x10151e, 0x191f2b]),
+        );
+    });
     let mut addressed = vec![None; keys.len()];
     if let Some(b) = board {
         for (i, key) in b.keys.iter().enumerate() {

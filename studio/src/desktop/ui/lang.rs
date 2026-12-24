@@ -1,5 +1,13 @@
 use std::{cell::RefCell, collections::HashMap, sync::OnceLock};
 type Pack = HashMap<&'static str, &'static str>;
+fn layout_rows() -> impl Iterator<Item = &'static str> {
+    [
+        include_str!("../../../../assets/locales/layout-tools.txt"),
+        include_str!("../../../../assets/locales/layout-west.txt"),
+        include_str!("../../../../assets/locales/layout-east.txt"),
+        include_str!("../../../../assets/locales/layout-world.txt"),
+    ].into_iter().flat_map(str::lines)
+}
 fn packs() -> &'static HashMap<&'static str, Pack> {
     static DATA: OnceLock<HashMap<&str, Pack>> = OnceLock::new();
     DATA.get_or_init(||{
@@ -128,6 +136,13 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("résultats","results"),("dépôts GitHub","GitHub repositories"),("installés","installed"),("Éch","Esc"),("Maj","Shift"),("Verr","Caps"),("Espace","Space"),("Entrée","Enter"),("Retour","Backspace"),("Sup","Del"),("Début","Home"),("Fin","End"),("Imp","Prt"),("Déf","Scr"),
  ("Lightscripts en attente   ·   effet de secours","Waiting for Lightscripts   ·   fallback"),("WLED en attente   ·   effet de secours","Waiting for WLED   ·   fallback")
  ]);
+ let mut rows = layout_rows();
+ let keys: Vec<_> = rows.next().unwrap().split('|').skip(1).collect();
+ for row in rows {
+     let mut fields = row.split('|');
+     let pack = all.get_mut(fields.next().unwrap()).unwrap();
+     pack.extend(keys.iter().copied().zip(fields));
+ }
  all
 })
 }
@@ -165,6 +180,25 @@ pub fn tr(s: &str) -> &str {
             .unwrap_or(s)
     })
 }
+#[test]
+fn layout_strings_cover_every_locale() {
+    let mut rows = layout_rows();
+    let keys: Vec<_> = rows.next().unwrap().split('|').skip(1).collect();
+    let mut languages = std::collections::HashSet::new();
+    for row in rows {
+        let mut fields = row.split('|');
+        let id = fields.next().unwrap();
+        assert!(languages.insert(id));
+        let values: Vec<_> = fields.collect();
+        assert_eq!(values.len(), keys.len(), "{id}");
+        for (key, value) in keys.iter().zip(values) {
+            assert!(!value.trim().is_empty(), "{id}: {key}");
+            assert_eq!(packs()[id][key], value);
+        }
+    }
+    assert_eq!(languages.len(), packs().len());
+}
+
 #[test]
 fn check_packs() {
     for pack in packs().values() {

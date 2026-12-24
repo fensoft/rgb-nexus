@@ -7,6 +7,21 @@ fn fixture(family: &str, count: usize) -> Item {
 }
 
 #[test]
+fn static_layer_reuses_the_shell_but_not_its_lighting_or_rotation() {
+    let mut item = fixture("kone", 3);
+    let mut first = Art::new(&item, 123, 194, true).unwrap();
+    first.static_layer(9, |art| art.map.fill(rgba(0x001122, 255)));
+    first.map.fill(rgba(0xffffff, 255));
+    let mut same = Art::new(&item, 123, 194, true).unwrap();
+    same.static_layer(9, |_| panic!("redrew identical shell"));
+    assert_eq!(same.map.pixel(0, 0).unwrap().blue(), 0x22);
+    item.rect.rotation = 15;
+    let mut rotated = Art::new(&item, 123, 194, true).unwrap();
+    rotated.static_layer(9, |art| art.map.fill(rgba(0x112233, 255)));
+    assert_eq!(rotated.map.pixel(0, 0).unwrap().blue(), 0x33);
+}
+
+#[test]
 fn compact_caps_stay_separate_in_the_rotated_preview() {
     let keys = models::shape("mini:ansi-61-fn-right", layout());
     let mut item = fixture("hid", 87);

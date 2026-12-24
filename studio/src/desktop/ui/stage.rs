@@ -1,8 +1,12 @@
 //! Layout editor: separate viewport, device editing and UI-only transient state.
 use super::*;
 use scene::Placement;
+mod arrange;
+mod check;
+mod custom;
 mod devices;
 mod edit;
+mod hints;
 mod layouts;
 mod panel;
 mod room;
@@ -24,6 +28,9 @@ pub(super) enum Tool {
     Zones,
     Desk,
     Layouts,
+    Arrange,
+    Custom,
+    Check,
 }
 fn inside((a, b, w, h): Box2, x: i32, y: i32) -> bool {
     (a..a + w).contains(&x) && (b..b + h).contains(&y)
@@ -31,6 +38,10 @@ fn inside((a, b, w, h): Box2, x: i32, y: i32) -> bool {
 
 #[derive(Default)]
 pub(super) struct Stage {
+    arrange: arrange::Arrange,
+    custom: custom::CustomEditor,
+    check: check::Check,
+    hints: hints::Hints,
     pub tool: Tool,
     room: room::Room,
     devices: devices::Devices,
@@ -85,7 +96,8 @@ impl Stage {
         if self.full {
             (16, 64, l.w - 32, l.h - 136)
         } else {
-            (212, 169, l.w - 505, l.h - 263)
+            let top = if l.w - 505 < 935 { 209 } else { 169 };
+            (212, top, l.w - 505, l.h - top - 94)
         }
     }
     fn commit_number(&mut self, scene: &mut Arc<scene::Scene>) {
@@ -124,6 +136,7 @@ impl App {
         self.scene_picture(c, p, f, view, true);
         self.draw_tools(c, p, view);
         self.stage_controls(Some(c), None, p, view);
+        self.draw_hint(c);
     }
     #[cfg(test)]
     pub(crate) fn stage_center(&self, r: Placement) -> (i32, i32) {
@@ -167,7 +180,7 @@ impl App {
         self.stage.dismiss();
         if let Some((i, _)) = view.pick(scene, self.stage.edit.primary(scene), x, y) {
             self.stage.edit.select(scene, i, false);
-            self.stage.menu = Some((x.min(self.layout.w - 214), y.min(self.layout.h - 286)));
+            self.stage.menu = Some((x.min(self.layout.w - 214), y.min(self.layout.h - 400)));
         }
     }
     pub(super) fn finish_stage_drag(&mut self) {
@@ -175,7 +188,7 @@ impl App {
             self.zones_release();
         }
         let s = self.shared.lock().unwrap();
-        if matches!(self.drag, 3 | 4 | 6..=9) {
+        if matches!(self.drag, 3 | 4 | 6..=9 | 11 | 12) {
             self.stage.edit.end(&s.p.scene);
         }
         self.drag = -1;
@@ -200,6 +213,7 @@ impl App {
         g.preview_scene = false;
     }
     pub(super) fn stage_click(&mut self, x: i32, y: i32, ctrl: bool) {
+        self.stage.hints = Default::default();
         let shared = self.shared.clone();
         let p = shared.lock().unwrap().p.clone();
         let view = self.stage_view(&p.scene);
@@ -259,6 +273,20 @@ impl App {
                     self.stage.camera = Some(view.zoom(l + w / 2, t + h / 2, k));
                 }
                 Op::Full => self.stage.full = !self.stage.full,
+                Op::Properties(paste) => {
+                    self.stage.edit.begin(&s.p.scene);
+                    self.stage
+                        .arrange
+                        .properties(&self.stage.edit, &mut s.p.scene, paste);
+                    self.stage.edit.end(&s.p.scene);
+                }
+                Op::Inspect => {
+                    s.identify = None;
+                    drop(s);
+                    self.dismiss_tools();
+                    self.stage.tool = Tool::Check;
+                    self.stage.full = false;
+                }
                 Op::Inert => {}
             }
             return;
@@ -286,7 +314,7 @@ impl App {
     }
     pub(super) fn move_stage(&mut self, x: i32, y: i32) {
         let shared = self.shared.clone();
-        if matches!(self.drag, 7..=9) {
+        if matches!(self.drag, 7..=9 | 11 | 12) {
             let before = shared.lock().unwrap().p.scene.clone();
             let view = self.stage_view(&before);
             match self.drag {
@@ -294,6 +322,8 @@ impl App {
                 8 => self.zones_move(x, y, view),
                 9 if self.stage.tool == Tool::Devices => self.brightness_move(x),
                 9 => self.room_move(x, y, view),
+                11 => self.custom_move(x, y, view),
+                12 => self.arrange_move(x, y, view),
                 _ => {}
             }
             self.stage.changed |= shared.lock().unwrap().p.scene != before;
@@ -336,7 +366,7 @@ impl App {
     pub(super) fn stage_key(&mut self, ch: char, ctrl: bool, shift: bool) -> bool {
         use slint::platform::Key as K;
         let is = |key: K| ch == char::from(key);
-        if !ctrl && self.drag < 0 && self.stage.menu.is_none() && self.tool_key(ch) {
+        if self.drag < 0 && self.stage.menu.is_none() && self.tool_key(ch, ctrl) {
             return true;
         }
         if is(K::Escape) {

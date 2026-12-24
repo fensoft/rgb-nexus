@@ -57,7 +57,7 @@ fn preset(item: &Item, desk: &scene::Desk) -> Preset {
 
 fn apply_preset(scene: &mut scene::Scene, index: usize, shape: Preset) {
     let item = &mut scene.items[index];
-    if item.hidden || item.locked {
+    if item.hidden || item.locked || item.custom.is_some() {
         return;
     }
     if shape == Preset::Free && preset(item, &scene.desk) == Preset::Free {
@@ -291,6 +291,10 @@ impl Strips {
         let path = &item.strip;
         let name = device_name(i, scene, &[], &[]);
         text(52, 14, MINT, &format!("{}  ·  {} LED", name, item.count));
+        if item.custom.is_some() {
+            text(93, 14, DIM, "Objet virtuel");
+            return action;
+        }
         if item.locked {
             text(93, 14, 0xffbc75, "Ruban verrouillé");
             return action;

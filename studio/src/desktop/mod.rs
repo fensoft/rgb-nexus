@@ -18,6 +18,51 @@ mod store;
 mod profile_tests {
     use super::*;
     #[test]
+    fn led_test_does_not_resume_after_takeover_expiry_or_hotplug() {
+        let shared = initial(Profile::default());
+        let mut s = shared.lock().unwrap();
+        let surface = workspace::fixture("aura", 3, 5);
+        s.apply_status(json!({"active":"rust","effectsVersion":2,"surfaces":[surface]}));
+        s.visible = true;
+        s.preview_scene = true;
+        Arc::make_mut(&mut s.p.scene).enabled = true;
+        s.connected = true;
+        s.native_channel = true;
+        let now = Instant::now();
+        assert!(!s.start_led_test(0, 3, now));
+        assert!(s.start_led_test(0, 1, now));
+        assert!(s.testing_led(now, true).is_none());
+        assert!(s.testing_led(now, false).is_none());
+        for reason in 0..6 {
+            assert!(s.start_led_test(0, 1, now));
+            match reason {
+                0 => s.visible = false,
+                1 => s.native_channel = false,
+                2 => s.active = "sdk".into(),
+                3 => s.suspended = true,
+                4 => s.preview_scene = false,
+                _ => s.rig.probe = Some((1, 0, now)),
+            }
+            assert!(s.testing_led(now, false).is_none());
+            s.visible = true;
+            s.preview_scene = true;
+            s.native_channel = true;
+            s.active = "rust".into();
+            s.suspended = false;
+            s.rig.probe = None;
+            assert!(s.testing_led(now, false).is_none());
+        }
+        assert!(s.start_led_test(0, 1, now));
+        assert!(s.testing_led(now + Duration::from_secs(5), false).is_none());
+        assert!(s.start_led_test(0, 1, now));
+        Arc::make_mut(&mut s.surfaces)[0].revision += 1;
+        assert!(s.testing_led(now, false).is_none());
+        assert!(s.start_led_test(0, 1, now));
+        Arc::make_mut(&mut s.surfaces)[0].device += 1;
+        assert!(s.testing_led(now, false).is_none());
+    }
+
+    #[test]
     fn identify_expires_and_cannot_resume_after_an_external_takeover() {
         let shared = initial(Profile::default());
         let mut s = shared.lock().unwrap();
@@ -147,7 +192,7 @@ impl Profile {
         };
         if v["version"] == 2 {
             if let Ok(scene) = serde_json::from_value::<scene::Scene>(v["scene"].clone()) {
-                if scene.valid() {
+                if workspace::valid_scene(&scene) {
                     p.scene = Arc::new(scene);
                 }
             }
@@ -291,12 +336,22 @@ pub fn layout() -> Vec<Key> {
     }
     keys
 }
+#[derive(Clone, Copy)]
+struct LedTest {
+    item: usize,
+    led: usize,
+    device: u64,
+    revision: u64,
+    started: Instant,
+}
+
 struct State {
     surfaces: Arc<Vec<scene::Surface>>,
     tiles: Arc<Vec<workspace::Tile>>,
     preview_points: Arc<models::Points>,
     pub(super) backdrop: Vec<[u8; 3]>,
     pub(super) identify: Option<(u64, Instant)>,
+    led_test: Option<LedTest>,
     preview_scene: bool,
     rig: bindings::Rig,
     p: Profile,
@@ -330,18 +385,74 @@ struct State {
     restart_audio: bool,
 }
 impl State {
+    fn owns_output(&self) -> bool {
+        self.visible
+            && self.connected
+            && self.native_channel
+            && self.rig.v2
+            && !self.suspended
+            && self.rig.probe.is_none()
+            && (self.active == "rust" || (cfg!(target_os = "macos") && self.active == "desktop"))
+    }
+
+    fn test_surface(&self, index: usize) -> Option<&scene::Surface> {
+        if !self.owns_output()
+            || !self.p.scene.enabled
+            || !self.preview_scene
+            || self.wled_active
+            || self.game_frame.is_some()
+        {
+            return None;
+        }
+        let item = self.p.scene.items.get(index)?;
+        workspace::connected(item, &self.surfaces).filter(|s| {
+            !item.hidden
+                && item.count == s.count
+                && item.brightness > 0
+                && s.gain > 0
+                && self.p.level > 0
+        })
+    }
+
+    fn start_led_test(&mut self, item: usize, led: usize, started: Instant) -> bool {
+        self.led_test = self
+            .test_surface(item)
+            .filter(|s| led < s.count)
+            .map(|s| LedTest {
+                item,
+                led,
+                device: s.device,
+                revision: s.revision,
+                started,
+            });
+        if self.led_test.is_some() {
+            self.identify = None;
+        }
+        self.led_test.is_some()
+    }
+
+    fn testing_led(&mut self, now: Instant, wled: bool) -> Option<(usize, usize, Duration)> {
+        let test = self.led_test?;
+        let elapsed = now.saturating_duration_since(test.started);
+        if wled
+            || self.identify.is_some()
+            || elapsed >= Duration::from_secs(3)
+            || !self.test_surface(test.item).is_some_and(|s| {
+                s.device == test.device && s.revision == test.revision && test.led < s.count
+            })
+        {
+            self.led_test = None;
+            return None;
+        }
+        Some((test.item, test.led, elapsed))
+    }
+
     fn identifying(&mut self, now: Instant, wled: bool) -> Option<(u64, Duration)> {
         let (device, started) = self.identify?;
         let elapsed = now.saturating_duration_since(started);
         if elapsed >= Duration::from_secs(2)
-            || !self.visible
-            || !self.connected
-            || !self.native_channel
-            || !self.rig.v2
-            || self.suspended
+            || !self.owns_output()
             || wled
-            || self.rig.probe.is_some()
-            || !(self.active == "rust" || (cfg!(target_os = "macos") && self.active == "desktop"))
             || !self.surfaces.iter().any(|s| s.device == device)
         {
             self.identify = None;
@@ -398,6 +509,8 @@ impl State {
         } else {
             None
         };
+        // A short-lived takeover between render ticks must cancel the test too.
+        self.testing_led(Instant::now(), self.wled_active);
         game
     }
 }
@@ -426,6 +539,7 @@ fn initial(p: Profile) -> Shared {
         preview_points: Default::default(),
         backdrop: Vec::new(),
         identify: None,
+        led_test: None,
         preview_scene: false,
         p,
         frame: vec![[0; 3]; 87],
@@ -530,7 +644,7 @@ fn start_engine(
         let mut scene = Arc::new(scene::Scene::default());
         let mut preview = false;
         let mut scene_level = -1;
-        let mut identifying = false;
+        let mut before_blink = None;
         let mut tiles = Arc::new(Vec::new());
         let mut clock = 0.;
         let mut last = Instant::now();
@@ -556,7 +670,7 @@ fn start_engine(
                     g.rig.v2,
                     g.surfaces.clone(),
                     g.preview_scene && g.visible,
-                    g.identify.is_some(),
+                    g.identify.is_some() || g.led_test.is_some(),
                 )
             };
             let now = Instant::now();
@@ -664,9 +778,16 @@ fn start_engine(
                 && external.is_none()
                 && render_error.is_none()
                 && live.is_none()
-                && !identify
-                && !identifying
             {
+                // A remap invalidates the script's point order. Never render
+                // an all-black fallback just to start or cancel a LED test.
+                if let Some(packet) = before_blink.take() {
+                    if let Some((true, send)) = &mut out {
+                        if send(packet).is_err() {
+                            out = None;
+                        }
+                    }
+                }
                 thread::sleep(Duration::from_millis(4));
                 continue;
             }
@@ -693,7 +814,7 @@ fn start_engine(
                 *c = (*c as i32 * p.level / 100) as u8;
             }
             let rendered = Instant::now();
-            identifying = false;
+            before_blink = None;
             if let Some((native, send)) = &mut out {
                 let spatial =
                     scene.enabled && !wled && !surfaces.is_empty() && f.len() == points.len();
@@ -703,11 +824,31 @@ fn start_engine(
                     packet.devices = tiles.iter().filter_map(|t| t.frame(&f, probe)).collect();
                 }
                 if *native && identify {
-                    let active = s.lock().unwrap().identifying(Instant::now(), wled);
+                    let (active, test) = {
+                        let mut g = s.lock().unwrap();
+                        let now = Instant::now();
+                        let active = g.identifying(now, wled);
+                        let test = g.testing_led(now, wled).filter(|_| {
+                            Arc::ptr_eq(&g.surfaces, &surfaces)
+                                && Arc::ptr_eq(&g.p.scene, &scene)
+                                && g.p.level == p.level
+                                && f.len() == points.len()
+                        });
+                        (active, test)
+                    };
                     if let Some((device, elapsed)) = active {
                         if let Some(surface) = surfaces.iter().find(|t| t.device == device) {
+                            if mode == 2 {
+                                before_blink = Some(packet.clone());
+                            }
                             workspace::identify(&mut packet, surface, elapsed, p.level);
-                            identifying = true;
+                        }
+                    } else if let Some((index, led, elapsed)) = test {
+                        if let Some(tile) = tiles.get(index) {
+                            if mode == 2 {
+                                before_blink = Some(packet.clone());
+                            }
+                            tile.blink(&mut packet, &f, led, elapsed, p.level);
                         }
                     }
                 }
@@ -727,6 +868,7 @@ fn start_engine(
                 g.native_channel = matches!(out, Some((true, _)));
                 if !g.native_channel {
                     g.identify = None;
+                    g.led_test = None;
                 }
                 if g.connected {
                     g.sent.record(sent, Some(sent - rendered));

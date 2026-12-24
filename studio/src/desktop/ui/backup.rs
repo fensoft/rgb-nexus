@@ -1,4 +1,5 @@
 use super::*;
+const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 fn encode(p: &Profile) -> Vec<u8> {
     let mut profile: Value = serde_json::from_str(&p.encode()).unwrap();
@@ -6,8 +7,7 @@ fn encode(p: &Profile) -> Vec<u8> {
     for item in profile["scene"]["items"].as_array_mut().unwrap() {
         item.as_object_mut().unwrap().remove("binding");
     }
-    serde_json::to_vec_pretty(&json!({"format":"rgb-hub/windows","version":2,"profile":profile}))
-        .unwrap()
+    serde_json::to_vec(&json!({"format":"rgb-hub/windows","version":2,"profile":profile})).unwrap()
 }
 fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     let invalid = "Invalid or incompatible RGB Nexus settings.";
@@ -46,7 +46,7 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
     if v["version"] == 2 {
         let mut scene: scene::Scene =
             serde_json::from_value(p["scene"].clone()).map_err(|_| invalid)?;
-        if !scene.valid() {
+        if !workspace::valid_scene(&scene) {
             return Err(invalid);
         }
         for item in &mut scene.items {
@@ -63,6 +63,9 @@ fn decode(bytes: &[u8]) -> Result<Profile, &'static str> {
 pub(super) fn export(path: &std::path::Path, profile: &Profile) -> Result<(), String> {
     verify_destination(path)?;
     let bytes = encode(profile);
+    if bytes.len() > MAX_BYTES {
+        return Err("Settings exceed 8 MiB.".into());
+    }
     let tmp = path.with_extension(format!("json.{}.tmp", std::process::id()));
     let mut file = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
     let result = file.write_all(&bytes).and_then(|_| file.sync_all());
@@ -103,10 +106,10 @@ pub(super) fn prepare_import(
     let mut bytes = Vec::new();
     fs::File::open(path)
         .map_err(|e| e.to_string())?
-        .take(8388609)
+        .take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
-    if bytes.len() > 8388608 {
+    if bytes.len() > MAX_BYTES {
         return Err("Settings exceed 8 MiB.".into());
     }
     let mut p = decode(&bytes)?;
