@@ -1,111 +1,12 @@
 use super::*;
 use std::io;
 
+mod layers;
+pub(super) use layers::{LayerFeeds, LayerFrames};
+mod worker;
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn preview_sites_cannot_change_a_stateful_dense_script() {
-        let src = r#"<canvas></canvas><script>
-          const ctx = document.querySelector("canvas").getContext("2d");
-          let count = 0;
-          function draw() {
-            for(let y=0;y<200;y++) for(let x=0;x<320;x++) {
-              ctx.fillStyle = 'rgb('+(++count)+',0,0)';
-              ctx.fillRect(x, y, 1, 1);
-            }
-            requestAnimationFrame(draw);
-          }
-          requestAnimationFrame(draw);
-        </script>"#;
-        let sites = vec![[50, 50], [200, 150]];
-        let render = native::Renderer::load_at(src, &Value::Null, Some(&sites)).unwrap();
-        let mut points = sites.clone();
-        points.push([49, 50]);
-        workspace::append_backdrop(&mut points);
-        let preview = ScriptLayout::new(Arc::new(points), sites.clone());
-        let hidden = ScriptLayout::new(Arc::new(sites.clone()), sites);
-        for (frame, layout) in [&hidden, &preview, &hidden].into_iter().enumerate() {
-            let colors = render
-                .tick_at(frame as f64, &Value::Null, None, layout.sites(&render))
-                .unwrap();
-            let samples = layout.expand(colors);
-            let start = 1 + frame as u8 * 2;
-            assert_eq!(samples[..2], [[start, 0, 0], [start + 1, 0, 0]]);
-            if frame == 1 {
-                assert_eq!(samples[2], [start, 0, 0]);
-                assert_eq!(samples[802], [start + 1, 0, 0]);
-            }
-        }
-    }
-
-    #[test]
-    fn a_script_frame_cannot_be_reused_after_a_same_length_move() {
-        let before = Arc::new(vec![[5, 6]]);
-        let after = Arc::new(vec![[20, 6]]);
-        let feed = Feed {
-            render: Default::default(),
-            control: Default::default(),
-            latest: Arc::new(Mutex::new(Some(Sampled {
-                points: Some(before.clone()),
-                colors: vec![[200, 0, 0]],
-            }))),
-        };
-        assert_eq!(feed.read_at(&before), Some(vec![[200, 0, 0]]));
-        assert_eq!(feed.read_at(&after), None);
-    }
-
-    #[test]
-    #[ignore = "requires local audio"]
-    fn audio_stream() {
-        check_stream("AudioSpectrum.html");
-    }
-    #[test]
-    #[ignore = "requires installed marketplace cache"]
-    fn marketplace_streams() {
-        let market = super::super::market::Market::new();
-        for title in ["Perlin Hue", "Audio Bubbles"] {
-            let item = market.rows.iter().find(|r| r.title == title).unwrap();
-            check_stream(item.local.as_deref().unwrap());
-        }
-    }
-    #[test]
-    #[ignore = "requires installed community packs"]
-    fn community_streams() {
-        let market = super::super::market::Market::new();
-        for (repo, title) in [
-            ("Pixelblaze", "KITT"),
-            ("WLED", "Rainbow"),
-            ("LedFx", "Bands"),
-            ("OpenRGB", "Comet"),
-            ("FastLED", "Pacifica"),
-        ] {
-            let row = market
-                .rows
-                .iter()
-                .find(|r| r.variants().any(|v| v.repo == repo && v.title == title))
-                .unwrap();
-            println!("{repo}: {title}");
-            check_stream(row.local.as_deref().unwrap());
-        }
-    }
-    fn check_stream(script: &str) {
-        let start = Instant::now();
-        let feed = Feed::open(2, script).unwrap();
-        for _ in 0..3000 {
-            if let Some(frame) = feed.read() {
-                println!("first frame {script}: {:?}", start.elapsed());
-                assert!(
-                    frame.iter().any(|c| *c != [16, 24, 40]),
-                    "renderer fallback"
-                );
-                return;
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-        panic!("no frame");
-    }
-}
+mod tests;
 
 pub(super) struct ScriptLayout {
     points: Arc<models::Points>,
@@ -170,24 +71,75 @@ impl ScriptLayout {
     }
 }
 
-// One-slot mailbox: never queue stale frames behind a slow device.
-struct Sampled {
-    points: Option<Arc<models::Points>>,
-    colors: models::Preview,
-}
+// Configuration and latest sample share a lock. A render can only publish
+// into the generation it sampled, even if a slider or remap raced the JS.
 pub(super) struct Feed {
     pub(super) render: Arc<Mutex<diagnostics::Meter>>,
-    latest: Arc<Mutex<Option<Sampled>>>,
     control: Arc<Mutex<Control>>,
 }
-#[derive(Default)]
+type Loader = fn(&str) -> Result<String, String>;
+
+#[derive(Clone, Default)]
 struct Control {
     layout: Option<Arc<ScriptLayout>>,
     tap: Option<[u16; 2]>,
-    values: Value,
+    values: Arc<Value>,
     paused: bool,
+    speed: u16,
+    revision: u64,
+    generation: u64,
     error: Option<String>,
+    latest: Option<Arc<models::Preview>>,
 }
+
+impl Control {
+    fn configure(
+        &mut self,
+        values: &Value,
+        layout: Option<&Arc<ScriptLayout>>,
+        paused: bool,
+        speed: u16,
+        revision: u64,
+    ) {
+        self.paused = paused;
+        self.speed = speed;
+        let same_layout = match (&self.layout, layout) {
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new),
+            (None, None) => true,
+            _ => false,
+        };
+        let changed = self.values.as_ref() != values;
+        if changed || !same_layout || self.revision != revision {
+            if changed {
+                self.values = Arc::new(values.clone());
+            }
+            self.revision = revision;
+            self.layout = layout.cloned();
+            // Catalog changes trigger revalidation. A previously verified
+            // frame at the same sites stays usable while the worker checks.
+            if changed || !same_layout {
+                self.latest = None;
+            }
+            self.generation = self.generation.wrapping_add(1);
+        }
+    }
+
+    fn publish(&mut self, generation: u64, result: Result<models::Preview, String>) {
+        if self.generation == generation {
+            match result {
+                Ok(colors) => {
+                    self.latest = Some(Arc::new(colors));
+                    self.error = None;
+                }
+                Err(error) => {
+                    self.error = Some(error);
+                    self.latest = None;
+                }
+            }
+        }
+    }
+}
+
 impl Feed {
     pub fn tap(&self, point: [u16; 2]) {
         self.control.lock().unwrap().tap = Some(point)
@@ -199,27 +151,19 @@ impl Feed {
         layout: Option<Arc<ScriptLayout>>,
     ) -> Option<String> {
         let mut c = self.control.lock().unwrap();
-        c.paused = paused;
-        c.layout = layout;
-        let values = &p.params[&p.script];
-        if &c.values != values {
-            c.values = values.clone();
-        }
+        c.configure(&p.params[&p.script], layout.as_ref(), paused, 100, 0);
         c.error.clone()
     }
     pub fn read(&self) -> Option<models::Preview> {
-        self.latest
-            .lock()
-            .unwrap()
-            .as_ref()
-            .map(|f| f.colors.clone())
+        self.control.lock().unwrap().latest.as_deref().cloned()
     }
-    /// A frame in flight when the editor moved a device can have the right
-    /// length but sample completely different positions. Match its layout.
     pub fn read_at(&self, points: &Arc<models::Points>) -> Option<models::Preview> {
-        let frame = self.latest.lock().unwrap();
-        let frame = frame.as_ref()?;
-        Arc::ptr_eq(frame.points.as_ref()?, points).then(|| frame.colors.clone())
+        let c = self.control.lock().unwrap();
+        if Arc::ptr_eq(&c.layout.as_ref()?.points, points) {
+            c.latest.as_deref().cloned()
+        } else {
+            None
+        }
     }
     pub fn open(mode: usize, script: &str) -> io::Result<Self> {
         Self::configured(mode, script, Value::Null, None)
@@ -230,122 +174,35 @@ impl Feed {
         values: Value,
         layout: Option<Arc<ScriptLayout>>,
     ) -> io::Result<Self> {
-        let latest = Arc::new(Mutex::new(None));
-        let weak = Arc::downgrade(&latest);
-        let control = Arc::new(Mutex::new(Control {
-            values,
-            layout,
-            ..Control::default()
-        }));
-        if mode == 2 {
-            let render = Arc::new(Mutex::new(diagnostics::Meter::default()));
-            let meter = render.clone();
-            let ctl = control.clone();
-            let id = script.to_owned();
-            thread::Builder::new()
-                .name("RGB Canvas".into())
-                .stack_size(4 * 1024 * 1024)
-                .spawn(move || {
-                    let run = || -> Result<(), String> {
-                        let source = store::load(&id)?;
-                        let mut capture = None;
-                        let (mut values, initial) = {
-                            let c = ctl.lock().unwrap();
-                            (c.values.clone(), c.layout.clone())
-                        };
-                        let mut render = native::Renderer::load_at(
-                            &source,
-                            &values,
-                            initial.as_ref().map(|l| &l.output),
-                        )?;
-                        drop(initial);
-                        let mut t = 0.;
-                        let mut last = Instant::now();
-                        let mut retry = last;
-                        while weak.strong_count() > 0 {
-                            let now = Instant::now();
-                            let (tap, paused, changes, layout) = {
-                                let mut c = ctl.lock().unwrap();
-                                (
-                                    c.tap.take(),
-                                    c.paused,
-                                    (values != c.values).then(|| c.values.clone()),
-                                    c.layout.clone(),
-                                )
-                            };
-                            let output = layout.as_ref().map(|l| &l.output);
-                            if changes.is_some() || output.is_some_and(|p| render.needs_reload(p)) {
-                                if let Some(new) = changes {
-                                    values = new;
-                                }
-                                render = native::Renderer::load_at(&source, &values, output)?;
-                            } else if paused
-                                && t > 0.
-                                && !output.is_some_and(|p| render.needs_sites(p))
-                            {
-                                if let (Some(slot), Some(layout)) = (weak.upgrade(), &layout) {
-                                    let colors =
-                                        layout.expand(render.resample(layout.sites(&render)));
-                                    *slot.lock().unwrap() = Some(Sampled {
-                                        colors,
-                                        points: Some(layout.points.clone()),
-                                    });
-                                }
-                                last = now;
-                                thread::sleep(Duration::from_millis(32));
-                                continue;
-                            }
-                            if !paused || t == 0. {
-                                t += now.duration_since(last).as_secs_f64() * 1000.;
-                            }
-                            last = now;
-                            let audio = if render.audio {
-                                if capture.is_none() && now >= retry {
-                                    capture = audio::Capture::open();
-                                    retry = now + Duration::from_secs(3)
-                                }
-                                capture
-                                    .as_ref()
-                                    .map_or_else(audio::silence, audio::Capture::snapshot)
-                            } else {
-                                Value::Null
-                            };
-                            let colors = match &layout {
-                                Some(l) => {
-                                    l.expand(render.tick_at(t, &audio, tap, l.sites(&render))?)
-                                }
-                                None => models::expand(render.tick(t, &audio, tap)?),
-                            };
-                            if let Some(slot) = weak.upgrade() {
-                                *slot.lock().unwrap() = Some(Sampled {
-                                    points: layout.map(|l| l.points.clone()),
-                                    colors,
-                                });
-                                let finished = Instant::now();
-                                meter.lock().unwrap().record(finished, Some(finished - now));
-                            }
-                            thread::sleep(
-                                Duration::from_micros(16667).saturating_sub(now.elapsed()),
-                            );
-                        }
-                        Ok(())
-                    };
-                    if let Err(e) = run() {
-                        ctl.lock().unwrap().error = Some(e);
-                    }
-                })?;
-            return Ok(Self {
-                latest,
-                control,
-                render,
-            });
+        if mode != 2 {
+            return Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?);
         }
-        Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?)
+        Self::script(
+            script,
+            store::load,
+            Control {
+                values: Arc::new(values),
+                layout,
+                speed: 100,
+                ..Control::default()
+            },
+        )
+    }
+    fn script(script: &str, load: Loader, initial: Control) -> io::Result<Self> {
+        let control = Arc::new(Mutex::new(initial));
+        let weak = Arc::downgrade(&control);
+        let render = Arc::new(Mutex::new(diagnostics::Meter::default()));
+        let meter = render.clone();
+        let id = script.to_owned();
+        thread::Builder::new()
+            .name("RGB Canvas".into())
+            .stack_size(4 * 1024 * 1024)
+            .spawn(move || worker::run(&id, load, weak, meter))?;
+        Ok(Self { render, control })
     }
     pub(super) fn listen(socket: std::net::UdpSocket) -> io::Result<Self> {
-        let latest = Arc::new(Mutex::new(None));
-        let weak = Arc::downgrade(&latest);
         let control = Arc::new(Mutex::new(Control::default()));
+        let weak = Arc::downgrade(&control);
         socket.set_read_timeout(Some(Duration::from_millis(5)))?;
         thread::spawn(move || {
             let mut buf = [0; 512];
@@ -356,21 +213,17 @@ impl Feed {
                 if let Ok(n) = result {
                     if let Some(frame) = decode(&buf[..n]) {
                         expires = Instant::now() + Duration::from_secs(buf[1] as u64);
-                        *slot.lock().unwrap() = Some(Sampled {
-                            points: None,
-                            colors: models::expand(frame),
-                        });
+                        slot.lock().unwrap().latest = Some(Arc::new(models::expand(frame)));
                     } else if n >= 2 && buf[..2] == [2, 0] {
                         expires = Instant::now();
                     }
                 }
                 if Instant::now() >= expires {
-                    *slot.lock().unwrap() = None;
+                    slot.lock().unwrap().latest = None;
                 }
             }
         });
         Ok(Self {
-            latest,
             control,
             render: Default::default(),
         })

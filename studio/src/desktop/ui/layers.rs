@@ -4,6 +4,8 @@ use rgb_hub::compositor::*;
 use slint::platform::Key as K;
 
 mod panel;
+mod picker;
+use picker::{Choice, Filter, Picker};
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +21,7 @@ enum View {
 enum Field {
     Name,
     Hex,
+    Search,
 }
 
 #[derive(Default)]
@@ -26,8 +29,10 @@ pub(super) struct Layers {
     pub(super) open: bool,
     pub(super) selected: usize,
     pub(super) selection: std::collections::BTreeSet<(usize, usize)>,
+    pub(super) import_error: Option<String>,
     view: View,
     page: usize,
+    picker: Picker,
     input: Option<Field>,
     name: String,
     hex: String,
@@ -70,6 +75,11 @@ enum Action {
     Remove,
     Page(usize),
     Browse(View),
+    Filter(Filter),
+    Effect(Choice),
+    Import,
+    Settings,
+    ResetSearch,
     Source(Source),
     Mask(Option<String>),
     Input(Field),
@@ -97,6 +107,8 @@ impl Layers {
     }
 
     fn focus(&mut self, index: usize) {
+        self.input = None;
+        self.import_error = None;
         self.view = View::Stack;
         self.selected = index;
         self.page = 0;
@@ -150,16 +162,24 @@ impl Layers {
 }
 
 impl App {
+    pub(super) fn focus_layer(&mut self, index: usize) {
+        self.layers = Layers::default();
+        self.layers.open = true;
+        self.layers.focus(index);
+    }
+
     pub(super) fn draw_layers(&self, c: &Canvas, p: &Profile) {
-        self.layers.controls(self.layout, p, Some(c), None);
+        let frames = self.shared.lock().unwrap().layer_frames.clone();
+        self.layers.controls(self, p, Some(&frames), Some(c), None);
     }
 
     pub(super) fn layers_click(&mut self, x: i32, y: i32, _ctrl: bool) {
         let mut state = self.shared.lock().unwrap();
         let p = &mut state.p;
+        let hit = self.layers.controls(self, p, None, None, Some((x, y)));
         let editor = &mut self.layers;
         let i = editor.index(p);
-        let hit = editor.controls(self.layout, p, None, Some((x, y)));
+        editor.import_error = None;
         if editor.input.take() == Some(Field::Hex) {
             editor.apply_hex(p);
         }
@@ -176,7 +196,7 @@ impl App {
                 editor.focus(index);
             }
             Action::Add | Action::Copy if n < MAX_LAYERS => {
-                let new = if matches!(action, Action::Copy) {
+                let mut new = if matches!(action, Action::Copy) {
                     p.mix.layers[i].clone()
                 } else {
                     Layer {
@@ -184,6 +204,9 @@ impl App {
                         ..Layer::default()
                     }
                 };
+                if let Source::Script { instance, .. } = &mut new.source {
+                    *instance = p.mix.next_instance();
+                }
                 Arc::make_mut(&mut p.mix).layers.insert(i + 1, new);
                 editor.focus(i + 1);
             }
@@ -195,14 +218,48 @@ impl App {
             Action::Page(page) if editor.view == View::Stack => {
                 editor.focus(n - 1 - page * Layers::rows(self.layout))
             }
-            Action::Page(page) => editor.page = page,
+            Action::Page(page) => {
+                editor.page = page;
+                if editor.view == View::Effects {
+                    editor.input = Some(Field::Search);
+                }
+            }
             Action::Browse(view) => {
                 if editor.view == view || view == View::Stack {
                     editor.focus(i);
                 } else {
                     editor.view = view;
                     editor.page = 0;
+                    if view == View::Effects {
+                        editor.picker = Picker::default();
+                        editor.input = Some(Field::Search);
+                    }
                 }
+            }
+            Action::Effect(choice) => {
+                drop(state);
+                self.choose_layer_effect(choice);
+            }
+            Action::Filter(filter) => {
+                editor.picker.filter = filter;
+                editor.page = 0;
+                editor.input = Some(Field::Search);
+            }
+            Action::ResetSearch => {
+                editor.picker.query.clear();
+                editor.picker.update_search();
+                editor.page = 0;
+                editor.input = Some(Field::Search);
+            }
+            Action::Settings => {
+                self.layer_settings = true;
+                if editor.view == View::Effects {
+                    editor.input = Some(Field::Search);
+                }
+            }
+            Action::Import => {
+                self.import_layer = true;
+                editor.input = Some(Field::Search);
             }
             Action::Source(source) => {
                 let l = &mut Arc::make_mut(&mut p.mix).layers[i];
@@ -263,6 +320,9 @@ impl App {
     }
 
     pub(super) fn layers_key(&mut self, ch: char) -> bool {
+        if self.layers.input == Some(Field::Search) {
+            return self.layer_search_key(ch);
+        }
         let editor = &mut self.layers;
         let Some(field) = editor.input else {
             if ch == char::from(K::Escape) && editor.view != View::Stack {
@@ -285,6 +345,7 @@ impl App {
             match field {
                 Field::Hex => editor.hex.pop(),
                 Field::Name => editor.name.pop(),
+                Field::Search => unreachable!(),
             };
         } else if field == Field::Hex {
             if ch.is_ascii_hexdigit() && editor.hex.len() < 6 {

@@ -30,18 +30,34 @@ To reproduce the example on a full-size keyboard:
 
 1. Select an animated effect in **Effects**, then open **Layers**. Keep the current effect at the bottom.
 2. Click **Add**, select **Solid**, then choose white. Click Z in the preview and Ctrl-click Q, S and D (Command-click on Mac). Type **ZQSD** in the zone field, then press Enter or **Create & assign**. A zone can contain just one LED.
-3. Add another layer, choose **Effect → Rainbow**, then set its speed. Select the number pad in the preview and create **Numpad**. For a rectangle or lasso, use **Manage zones**, save the selection in Layout, then return to Lighting and select it from the zone menu.
+3. Add another layer, choose **Effect → Native → Rainbow**, then set its speed. Select the number pad in the preview and create **Numpad**. For a rectangle or lasso, use **Manage zones**, save the selection in Layout, then return to Lighting and select it from the zone menu.
 4. Overlapping zones combine from bottom to top. Use the eye to hide a layer, the arrows to reorder it, or **Duplicate** to reuse its settings. Normal crossfades toward the layer color, Add saturates at 255, and Multiply darkens the lower layers. At 0% opacity a layer contributes nothing. Global brightness applies once after blending, before device gain.
 
-The stack holds up to 16 layers. Each additional effect can run a native animation, show a fixed color or gradient, or reuse the current Base source. Base layers share one script instance. Selecting an opaque full-canvas layer can hide the base entirely. A missing named zone affects **no** LEDs until you reassign it or restore a layout with that zone. Stacks and palettes belong to the profile backup; layout-only files contain the zone selections, not the effects.
+The stack holds up to 16 layers. Use **Base** to follow the current effect, **Solid** for a color, **Gradient** for a spatial ramp, or **Effect** for an independent animation. An opaque full-canvas layer can hide everything below it. A missing named zone affects **no** LEDs until you reassign it or restore a layout with that zone. Stacks and palettes belong to the profile backup; layout-only files contain the zone selections, not the effects.
+
+**Solo effect** plays the selection from **Effects** without deleting your layer stack. If there is no visible Base layer, or an opaque full-canvas layer covers it, selecting an effect switches to Solo automatically. Otherwise the selection changes the Base and keeps your overlays. Choose **Resume layers** or open **Layers** to bring the stack back. Use **+** instead of clicking a card to add a separate layer. The `--play-effect` launch option starts the selected effect when the saved stack would hide it.
 
 **Global fade** runs from 0 (instant) to 5 seconds. Changing effects during a fade starts from the last displayed colors. A new duration applies to the next fade; setting it to zero ends the current fade immediately.
+
+### Using scripts as layers
+
+- **From Effects:** click the **+** below a card’s star to add that effect without changing the base. **Add as layer** copies the current effect.
+- **From Layers:** select a layer and choose **Effect**. Search by name, filter **Installed** or **Native**, then click a result. Install Marketplace effects first. Choosing a source keeps that layer’s zone, opacity and blend mode.
+- **Independent copies:** select **Settings** on a script layer to change its own controls. Duplicate the layer to start with the same settings, then change its speed, colors or zone independently. Each script layer has its own animation state and clock; audio effects share a single input. Speed scales animation time and timers, not external audio or a script’s use of the system clock. By contrast, multiple **Base** layers deliberately reuse the current effect.
+
+![Layer effect picker with installed and native effects](screenshots/layer-picker.png)
+
+![A script layer with independent controls](screenshots/layer-settings.png)
+
+**Local HTML.** Choose **Effect → Import HTML** to test a self-contained Lightscript (.html or .htm, up to 2,000,000 bytes). Import only scripts you trust. Studio runs inline JavaScript in its canvas compatibility runtime, not a browser; external files, network resources and arbitrary browser APIs are not supported. The library stores a local copy. Editing or removing the original does not change it. Import revised content to add a new version.
+
+Profile backups include the script identifier and layer settings, not the script code or original file path. On a new computer, install the matching effect or import the same HTML. A missing or failed script is marked in the stack and contributes no color, leaving other layers visible. Hiding a layer or setting opacity to zero releases its script instance.
 
 ### Palette editor
 
 ![Editing a color ramp and saving it for another effect](screenshots/palette.png)
 
-Open **Palette** on the selected layer. A gradient maps across the canvas from left to right. On Base and native effects, the brightest RGB channel selects a color from the ramp. Applying a palette to a solid layer converts it to a gradient.
+Open **Palette** on the selected layer. A gradient maps across the canvas from left to right. On Base, native and script effects, the brightest RGB channel selects a color from the ramp. Applying a palette to a solid layer converts it to a gradient.
 
 Click the ramp to add a stop, drag a handle to move it, or select a swatch below the ramp to edit its RGB channels or six-digit hex value. Use 2–16 stops at positions from 0 to 100%. The colors extend to the edges. At coincident stops the last stop wins, creating a sharp boundary. **Save** stores an independent copy in the profile library (up to 32 palettes). **Apply** changes the layer; **Cancel** discards the draft, not previously saved library entries.
 

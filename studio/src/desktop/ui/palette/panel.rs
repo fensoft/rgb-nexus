@@ -79,13 +79,16 @@ impl Editor {
         let y = 238 + extra;
         let stops = &self.draft.stops;
         let selected = stops[self.selected];
-        let mapping = matches!(layer.source, Source::Base | Source::Native(_));
+        let mapping = matches!(
+            layer.source,
+            Source::Base | Source::Native(_) | Source::Script { .. }
+        );
         if let Some(c) = c {
             c.rect(212, 76, w + 48, 270 + extra, 24, PANEL);
             c.label(LEFT, 90, w - 214, 21, WHITE, "Dégradé");
             c.rect(right - 202, 92, 202, 28, 16, 0x203b37);
             let mode = match layer.source {
-                Source::Base | Source::Native(_) => "Intensité de l’effet",
+                Source::Base | Source::Native(_) | Source::Script { .. } => "Intensité de l’effet",
                 Source::Solid(_) => "Convertir en dégradé",
                 Source::Gradient => "De gauche à droite",
             };

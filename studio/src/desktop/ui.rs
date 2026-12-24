@@ -36,6 +36,9 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    layer_settings: bool,
+    import_layer: bool,
+    importing: Option<library::ImportJob>,
     layers: layers::Layers,
     palette: palette::Editor,
     stage: stage::Stage,
@@ -74,6 +77,9 @@ impl App {
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            layer_settings: false,
+            import_layer: false,
+            importing: None,
             layers: Default::default(),
             palette: Default::default(),
             stage: Default::default(),
@@ -318,6 +324,9 @@ impl App {
                 self.lighting_rings(c, &p);
             }
             self.draw_layers(c, &p);
+            if self.layer_settings {
+                self.draw_layer_settings(c, &p);
+            }
             if indexed || self.error {
                 let x = l.board_x() + 8;
                 c.rect(x, 83, 228, 26, 10, 0x151b24);
@@ -383,6 +392,25 @@ impl App {
             }
             let mid = 212 + l.width() / 2;
             let nav = l.h - 94;
+            if p.solo || p.mix.layers != [compositor::Layer::default()] {
+                c.button(
+                    212 + l.width() - 172,
+                    nav,
+                    172,
+                    if p.solo {
+                        "Reprendre les calques"
+                    } else {
+                        "Effet seul"
+                    },
+                    p.solo,
+                );
+            }
+            let room = p.mix.layers.len() < compositor::MAX_LAYERS;
+            if room {
+                c.button(212, nav, 172, "Ajouter en calque", false);
+            } else {
+                c.text(212, nav, 172, 34, 13, DIM, "16 / 16", true);
+            }
             c.button(mid - 100, nav, 42, "‹", false);
             c.button(mid + 58, nav, 42, "›", false);
             c.text(
@@ -504,7 +532,7 @@ impl App {
                     c.text(
                         x + 64,
                         y + 21,
-                        cw - 67,
+                        cw - 90,
                         18,
                         12,
                         TINT[group],
@@ -522,6 +550,9 @@ impl App {
                     if self.favorite(&p, i) { "★" } else { "☆" },
                     true,
                 );
+                if room {
+                    c.text(x + cw - 25, y + 21, 24, 20, 16, MINT, "+", true);
+                }
             }
             let x = l.panel();
             c.rect(x - 14, 76, 274, l.h - 134, 16, 0x141920);
@@ -879,6 +910,8 @@ impl App {
                 "WLED   /   DRGB"
             } else if paused {
                 "Bureau   /   Pause"
+            } else if p.scene.enabled && !p.solo && !p.base_visible() {
+                tr("Calques actifs")
             } else if p.mode == 1 {
                 "Couleur fixe"
             } else if p.mode == 2 {
@@ -925,6 +958,7 @@ impl App {
             {
                 if (top..top + 44).contains(&y) {
                     self.palette.active = false;
+                    self.layer_settings = false;
                     self.layers.selection.clear();
                     self.hover = -1;
                     if self.editing_stage() {
@@ -981,7 +1015,22 @@ impl App {
         }
         if self.tab == 4 {
             if let Some(script) = self.market.click(x, y) {
+                self.library_changed();
                 let mut s = self.shared.lock().unwrap();
+                s.removed_scripts.insert(script.clone());
+                let mix = s.p.mix.clone();
+                for layer in &mix.layers {
+                    if let compositor::Source::Script { id, .. } = &layer.source {
+                        if !self
+                            .market
+                            .rows
+                            .iter()
+                            .any(|r| r.variants().any(|v| v.local.as_ref() == Some(id)))
+                        {
+                            s.removed_scripts.insert(id.clone());
+                        }
+                    }
+                }
                 if s.p.script == script {
                     if s.p.mode == 2 {
                         s.p.mode = 0;
@@ -998,7 +1047,14 @@ impl App {
                 return false;
             }
             if (398..658).contains(&x) && (16..58).contains(&y) {
+                self.layer_settings = false;
                 self.layers.open = x >= 528;
+                let mut g = self.shared.lock().unwrap();
+                if self.layers.open {
+                    g.p.solo = false;
+                } else {
+                    g.p.play_effect();
+                }
                 self.hover = -1;
                 if !self.layers.open {
                     self.layers = Default::default();
@@ -1011,16 +1067,51 @@ impl App {
                 return false;
             }
             if self.layers.open {
+                if self.layer_settings {
+                    if x >= l.panel() {
+                        if (85..121).contains(&y) {
+                            self.layer_settings = false;
+                        }
+                        return false;
+                    }
+                    self.layer_settings = false;
+                }
                 if !self.lighting_select(x, y, ctrl) {
                     self.layers_click(x, y, ctrl);
+                    if std::mem::take(&mut self.import_layer) {
+                        self.import_layer_script();
+                    }
+                    if self.layer_settings {
+                        self.field_page = 0;
+                    }
                 }
                 return false;
+            }
+            if (l.h - 94..l.h - 58).contains(&y) && (212..384).contains(&x) {
+                self.add_library_layer(None);
+                return false;
+            }
+            if (l.h - 94..l.h - 58).contains(&y)
+                && (212 + l.width() - 172..212 + l.width()).contains(&x)
+            {
+                let mut g = self.shared.lock().unwrap();
+                if g.p.solo || g.p.mix.layers != [compositor::Layer::default()] {
+                    g.p.solo = !g.p.solo;
+                    self.hover = -1;
+                    return false;
+                }
+            }
+            if let Some((j, true)) = l.card(x, y) {
+                if (y - l.grid()) % 46 >= 22 {
+                    self.add_library_layer(Some(j));
+                    return false;
+                }
             }
             {
                 let mut s = self.shared.lock().unwrap();
                 if !s.p.scene.items.is_empty() && s.game_frame.is_none() && !s.wled_active {
                     if let Some(point) = self.scene_tap(&s.p.scene, x, y) {
-                        if s.p.mode == 2 {
+                        if s.p.mode == 2 || s.plan.as_ref().is_some_and(|p| p.scripts.is_some()) {
                             s.tap = Some(point);
                         }
                         return false;
@@ -1031,7 +1122,7 @@ impl App {
             let by = (y - 76) * 866 / l.board() - 16;
             if (0..840).contains(&bx) && (0..252).contains(&by) {
                 let mut s = self.shared.lock().unwrap();
-                if s.p.mode == 2 {
+                if s.p.mode == 2 || s.plan.as_ref().is_some_and(|p| p.scripts.is_some()) {
                     s.tap = Some(models::pixel(bx, by));
                 }
                 return false;
@@ -1151,6 +1242,7 @@ impl App {
                         254..=403 if p.mode == 1 => {
                             let dy = y - 254;
                             if dx % 62 < 56 && dy % 50 < 44 {
+                                p.play_effect();
                                 p.fixed = COLORS[(dy / 50 * 4 + dx / 62) as usize];
                             }
                             -1
@@ -1230,7 +1322,10 @@ impl App {
             return;
         }
         if self.tab == 0 && self.layers.open {
-            if self.palette.active {
+            if self.layer_settings {
+                let mut g = self.shared.lock().unwrap();
+                self.adjust_field(&mut g.p, x);
+            } else if self.palette.active {
                 self.palette_move(x, y);
             } else {
                 self.layers_move(x, y);

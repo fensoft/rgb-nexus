@@ -86,10 +86,6 @@ impl Panel<'_> {
 
     fn source(&mut self, x: i32, p: &Profile, editor: &Layers, layer: &Layer) {
         let current = &layer.source;
-        let native = match current {
-            Source::Native(id) => id.as_str(),
-            _ => EFFECTS[p.effect].id,
-        };
         let solid = if let Source::Solid(color) = current {
             *color
         } else {
@@ -98,7 +94,6 @@ impl Panel<'_> {
         let options = [
             (0, 48, "Base", Source::Base),
             (52, 46, "Fixe", Source::Solid(solid)),
-            (102, 50, "Effet", Source::Native(native.into())),
             (156, 74, "Dégradé", Source::Gradient),
         ];
         for (dx, w, label, source) in options {
@@ -111,11 +106,35 @@ impl Panel<'_> {
                 true,
             );
         }
+        self.button(
+            (x + 102, 169, 50, 33),
+            "Effet",
+            Action::Browse(View::Effects),
+            editor.view == View::Effects
+                || matches!(current, Source::Native(_) | Source::Script { .. }),
+            true,
+        );
         match current {
             Source::Solid(color) => self.solid(x, *color, editor),
             Source::Native(id) => {
                 self.dropdown(x, 215, &effect_name(id), View::Effects, editor, false);
                 self.slider(x, 292, Slider::Speed, layer.speed.into());
+            }
+            Source::Script { id, .. } => {
+                let row = self.script(layer);
+                let title = row.map_or(id, |r| &r.title);
+                let failed = self.script_error(editor.index(p), layer, row).is_some();
+                self.dropdown(x, 215, title, View::Effects, editor, failed);
+                self.slider(x, 292, Slider::Speed, layer.speed.into());
+                self.button((x, 315, 112, 36), "Réglages", Action::Settings, false, true);
+                self.button(
+                    (x + 118, 315, 112, 36),
+                    "Palette",
+                    Action::Palette,
+                    layer.palette.is_some(),
+                    true,
+                );
+                return;
             }
             Source::Gradient => {
                 if let Some(c) = self.canvas {

@@ -1,10 +1,33 @@
 use super::*;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rustfft::{num_complex::Complex32, FftPlanner};
+use std::sync::{mpsc, Weak};
 const N: usize = 4096;
+
+// CPAL streams stay on their owning thread. Renderers share only the last
+// spectrum and a sender whose final drop stops the capture thread.
+static ACTIVE: Mutex<Weak<Capture>> = Mutex::new(Weak::new());
 pub struct Capture {
-    _stream: cpal::Stream,
+    _restart: mpsc::Sender<()>,
     data: Arc<Mutex<(Instant, Value)>>,
+}
+
+#[test]
+fn shared_capture_lives_only_while_subscribed() {
+    let active = Mutex::new(Weak::new());
+    let (tx, rx) = mpsc::channel();
+    let first = Capture::subscribe(&active, move |_, commands| {
+        tx.send(commands).unwrap();
+    })
+    .unwrap();
+    let second = Capture::subscribe(&active, |_, _| panic!("duplicate stream")).unwrap();
+    let commands = rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    *first.data.lock().unwrap() = (Instant::now(), json!({"level":-7}));
+    assert_eq!(second.snapshot()["level"], -7);
+    drop(first);
+    assert_eq!(commands.try_recv(), Err(mpsc::TryRecvError::Empty));
+    drop(second);
+    assert_eq!(commands.try_recv(), Err(mpsc::TryRecvError::Disconnected));
 }
 pub fn silence() -> Value {
     json!({"level":-100,"freq":vec![0;200],"density":0,"status":"off"})
@@ -58,7 +81,11 @@ pub fn choose(name: &str) -> Result<(), String> {
     let path = keyboards::settings_path().with_file_name("audio-input.txt");
     fs::create_dir_all(path.parent().unwrap())
         .and_then(|_| fs::write(path, name))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if let Some(active) = ACTIVE.lock().unwrap().upgrade() {
+        let _ = active._restart.send(());
+    }
+    Ok(())
 }
 #[cfg(target_os = "macos")]
 fn source() -> Option<(cpal::Device, cpal::SupportedStreamConfig)> {
@@ -85,13 +112,60 @@ fn source() -> Option<(cpal::Device, cpal::SupportedStreamConfig)> {
 }
 
 impl Capture {
-    pub fn open() -> Option<Self> {
+    fn subscribe(
+        active: &Mutex<Weak<Self>>,
+        run: impl FnOnce(Arc<Mutex<(Instant, Value)>>, mpsc::Receiver<()>) + Send + 'static,
+    ) -> Option<Arc<Self>> {
+        let mut current = active.lock().unwrap();
+        if let Some(capture) = current.upgrade() {
+            return Some(capture);
+        }
+        let (restart, commands) = mpsc::channel();
+        let data = Arc::new(Mutex::new((Instant::now(), silence())));
+        let capture = Arc::new(Self {
+            _restart: restart,
+            data: data.clone(),
+        });
+        thread::Builder::new()
+            .name("RGB Audio".into())
+            .spawn(move || run(data, commands))
+            .ok()?;
+        *current = Arc::downgrade(&capture);
+        Some(capture)
+    }
+    pub fn open() -> Option<Arc<Self>> {
+        Self::subscribe(&ACTIVE, |data, commands| loop {
+            let failed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            if let Some(_stream) = Self::start(data.clone(), failed.clone()) {
+                loop {
+                    match commands.recv_timeout(Duration::from_millis(500)) {
+                        Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                        Err(mpsc::RecvTimeoutError::Timeout)
+                            if !failed.load(std::sync::atomic::Ordering::Relaxed) =>
+                        {
+                            continue
+                        }
+                        _ => break,
+                    }
+                }
+                drop(_stream);
+                *data.lock().unwrap() = (Instant::now(), silence());
+            } else if matches!(
+                commands.recv_timeout(Duration::from_secs(3)),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            ) {
+                break;
+            }
+        })
+    }
+    fn start(
+        result: Arc<Mutex<(Instant, Value)>>,
+        failed: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Option<cpal::Stream> {
         let (device, supported) = source()?;
         let cfg = supported.config();
         let rate = cfg.sample_rate.0 as f32;
         let channels = cfg.channels as usize;
-        let data = Arc::new(Mutex::new((Instant::now(), silence())));
-        let result = data.clone();
         let fft = FftPlanner::new().plan_fft_forward(N);
         let mut samples = vec![0f32; N * channels];
         let mut block = vec![Complex32::default(); N];
@@ -115,12 +189,9 @@ impl Capture {
  let density=freq.iter().map(|&v|v as f32).sum::<f32>()/51000.;
  let rms=(samples.iter().map(|x|x*x).sum::<f32>()/samples.len()as f32).sqrt();
  *result.lock().unwrap()=(Instant::now(),json!({"freq":freq,"level":20.*rms.max(1e-5).log10(),"density":density,"status":"live"}));
- }, |_|{},None).ok()?;
+ }, move |_|failed.store(true,std::sync::atomic::Ordering::Relaxed),None).ok()?;
         stream.play().ok()?;
-        Some(Self {
-            _stream: stream,
-            data,
-        })
+        Some(stream)
     }
     pub fn snapshot(&self) -> Value {
         let s = self.data.lock().unwrap();

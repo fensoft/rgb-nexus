@@ -1,4 +1,5 @@
 use super::*;
+pub(super) mod imports;
 
 #[test]
 fn original_profile_is_preserved_once() {
@@ -31,6 +32,7 @@ pub(super) fn preserve_legacy(path: &std::path::Path) -> std::io::Result<()> {
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
+const SCRIPT_LIMIT: usize = 2_000_000;
 static ROWS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     let v: Value =
         serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json")).unwrap();
@@ -55,7 +57,7 @@ fn lookup(id: &str) -> Result<&'static Value, String> {
         .ok_or("Unknown effect".into())
 }
 fn checked(row: &Value, data: Vec<u8>) -> Result<String, String> {
-    if data.len() > 2_000_000 || row["sha256"] != format!("{:x}", Sha256::digest(&data)) {
+    if data.len() > SCRIPT_LIMIT || row["sha256"] != format!("{:x}", Sha256::digest(&data)) {
         return Err("Révision modifiée".into());
     }
     let mut html = String::from_utf8(data).map_err(|e| e.to_string())?;
@@ -85,8 +87,49 @@ fn checked(row: &Value, data: Vec<u8>) -> Result<String, String> {
     }
     Ok(html)
 }
-pub fn load(id: &str) -> Result<String, String> {
+fn read_limited(path: &std::path::Path, limit: usize) -> Result<Vec<u8>, String> {
+    let mut bytes = vec![];
+    fs::File::open(path)
+        .and_then(|f| f.take(limit as u64 + 1).read_to_end(&mut bytes))
+        .map_err(|_| "Import impossible")?;
+    if bytes.len() > limit {
+        return Err("Fichier trop volumineux".into());
+    }
+    Ok(bytes)
+}
+
+pub(super) fn marker(key: &str) -> Option<Value> {
+    let path = market::cache().join(format!("{key}.json"));
+    serde_json::from_slice(&read_limited(&path, 64 * 1024).ok()?).ok()
+}
+
+/// A saved layer can outlive an installation, even for bundled scripts.
+pub fn load_installed(id: &str) -> Result<String, String> {
+    if id.starts_with("user:") {
+        return load(id);
+    }
     let row = lookup(id)?;
+    let key = row["sha256"].as_str().ok_or("Unknown effect")?;
+    let installed = if id.starts_with("market:") {
+        marker(key).is_some_and(|v| v["ok"] == true)
+    } else {
+        !market::cache()
+            .join(format!("{key}.disabled"))
+            .try_exists()
+            .unwrap_or(true)
+    };
+    if !installed {
+        return Err("Effect not installed".into());
+    }
+    load_catalogued(id, row)
+}
+pub fn load(id: &str) -> Result<String, String> {
+    if id.starts_with("user:") {
+        return Ok(imports::read(id)?.html);
+    }
+    load_catalogued(id, lookup(id)?)
+}
+fn load_catalogued(id: &str, row: &Value) -> Result<String, String> {
     let path = if let Some(k) = id.strip_prefix("market:") {
         market::cache().join(format!("{k}.html"))
     } else {
@@ -101,7 +144,7 @@ pub fn load(id: &str) -> Result<String, String> {
             .find(|p| p.is_file())
             .ok_or("Local script missing")?
     };
-    checked(row, fs::read(path).map_err(|e| e.to_string())?)
+    checked(row, read_limited(&path, SCRIPT_LIMIT)?)
 }
 fn get(url: &str) -> Result<Vec<u8>, String> {
     let mut data = vec![];
@@ -110,10 +153,10 @@ fn get(url: &str) -> Result<Vec<u8>, String> {
         .call()
         .map_err(|e| e.to_string())?
         .into_reader()
-        .take(2_000_001)
+        .take(SCRIPT_LIMIT as u64 + 1)
         .read_to_end(&mut data)
         .map_err(|e| e.to_string())?;
-    if data.len() > 2_000_000 {
+    if data.len() > SCRIPT_LIMIT {
         return Err("File too large".into());
     }
     Ok(data)

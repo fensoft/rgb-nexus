@@ -167,7 +167,8 @@ void studio_open_url(const char *text) {
 int studio_choose_backup(bool save, unsigned char kind, char **path) {
     @autoreleasepool {
         NSSavePanel *panel = save ? NSSavePanel.savePanel : NSOpenPanel.openPanel;
-        panel.allowedContentTypes = kind == 4 ? @[UTTypePNG, UTTypeSVG] :
+        panel.allowedContentTypes = kind == 5 ? @[UTTypeHTML] :
+            kind == 4 ? @[UTTypePNG, UTTypeSVG] :
             (kind == 1 ? @[UTTypePNG, UTTypeJPEG] : @[UTTypeJSON]);
         if (save) panel.nameFieldStringValue = kind == 3 ? @"RGB Nexus device.json" :
             (kind == 2 ? @"RGB Nexus layout.json" : @"RGB Nexus.json");

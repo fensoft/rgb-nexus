@@ -78,7 +78,7 @@ fn source_and_slider_edits_are_local_except_for_fade_and_output() {
     let before = app.shared.lock().unwrap().p.clone();
     app.layers_click(744, app.layout.bar() + 18, false);
     app.layers_click(964, 186, false);
-    app.layers_click(940, 232, false);
+    app.layers_click(550, app.layout.bar() + 18, false);
     app.layers_click(300, app.layout.bar() + 72, false);
     app.layers_click(946, 548, false);
     app.layers_click(944, 479, false);
@@ -97,6 +97,136 @@ fn source_and_slider_edits_are_local_except_for_fade_and_output() {
     assert_eq!(p.mix.layers[1].source, Source::Gradient);
     assert!(p.mix.layers[1].palette.is_some());
     assert!(p.mix.valid());
+}
+
+#[test]
+fn picker_cancels_without_changing_the_layer_and_handles_empty_search() {
+    let mut app = editor();
+    let before = app.shared.lock().unwrap().p.mix.clone();
+    app.layers_click(964, 186, false);
+    for ch in "[never-a-wildcard]*".chars() {
+        assert!(app.layers_key(ch));
+    }
+    assert!(app.layers_key(char::from(K::Return)));
+    assert!(app.layers_key(char::from(K::Escape)));
+    assert_eq!(app.shared.lock().unwrap().p.mix, before);
+    app.layers_click(964, 186, false);
+    app.layers_click(550, app.layout.bar() + 18, false);
+    assert!(app.layers_key(char::from(K::PageDown)));
+    assert!(app.layers_key(char::from(K::Return)));
+    assert_eq!(
+        app.shared.lock().unwrap().p.mix.layers[0].source,
+        Source::Native(EFFECTS[15].id.into())
+    );
+}
+
+#[test]
+fn script_selection_and_duplication_keep_independent_parameters_and_speed() {
+    let mut app = editor();
+    let id = "AudioSpectrum.html";
+    app.market.rows[0].local = Some(id.into());
+    app.shared.lock().unwrap().p.params[id] = json!({"gain": 4});
+    app.layers_click(744, app.layout.bar() + 18, false);
+    app.layers_click(964, 186, false);
+    for ch in "audiospectrum.HTML".chars().chain([char::from(K::Return)]) {
+        assert!(app.layers_key(ch));
+    }
+    let first = app.shared.lock().unwrap().p.mix.clone();
+    let Source::Script {
+        id: picked,
+        params,
+        instance,
+    } = &first.layers[1].source
+    else {
+        panic!("expected installed script");
+    };
+    assert_eq!(picked, id);
+    assert_eq!(params, &json!({"gain": 4}));
+    app.layers_click(552, app.layout.bar() + 18, false);
+    app.layers_click(1064, 292, false);
+    {
+        let mut s = app.shared.lock().unwrap();
+        let Source::Script { params, .. } = &mut Arc::make_mut(&mut s.p.mix).layers[2].source
+        else {
+            panic!("expected script copy");
+        };
+        params["gain"] = json!(7);
+    }
+    app.layers_click(940, 232, false);
+    app.layers_click(300, app.layout.bar() + 72, false);
+    app.layers_click(885, 333, false);
+    assert!(app.layer_settings);
+    let s = app.shared.lock().unwrap();
+    assert!(s.p.mix.valid());
+    assert_eq!(s.p.mix.layers[..2], first.layers);
+    assert_eq!(s.p.mix.layers[2].speed, 300);
+    assert_eq!(s.p.params[id]["gain"], 4);
+    assert!(matches!(&s.p.mix.layers[2].source,
+        Source::Script { id: copy, params, instance: other }
+        if copy == id && other != instance && params["gain"] == 7));
+}
+
+#[test]
+fn picker_only_assigns_installed_rows_including_market_and_imports() {
+    let mut app = editor();
+    let key = format!("market:{}", app.market.rows[1].key);
+    app.market.rows.truncate(2);
+    app.market.rows[0].local = None;
+    app.market.rows[1].local = Some(key.clone());
+    app.layers_click(964, 186, false);
+    app.layers_click(300, app.layout.bar() + 72, false);
+    assert!(matches!(&app.shared.lock().unwrap().p.mix.layers[0].source,
+        Source::Script { id, params, .. } if id == &key && params == &json!({})));
+    app.layers_click(964, 186, false);
+    app.layers_click(630, app.layout.bar() + 18, false);
+    assert!(app.import_layer);
+}
+
+#[test]
+fn local_effect_search_survives_settings_and_keeps_layer_controls() {
+    let mut app = editor();
+    app.market.rows.truncate(1);
+    let id = format!("user:{}", "a".repeat(64));
+    app.market.rows[0].title = "Lune [2]".into();
+    app.market.rows[0].search = "lune [2] lightscript local".into();
+    app.market.rows[0].local = Some(id.clone());
+    {
+        let mut s = app.shared.lock().unwrap();
+        let layer = &mut Arc::make_mut(&mut s.p.mix).layers[0];
+        layer.zone = Some("Desk".into());
+        layer.opacity = 37;
+        layer.blend = Blend::Multiply;
+        layer.palette = Some(Palette::default());
+        layer.speed = 125;
+    }
+    app.layers_click(964, 186, false);
+    app.layers_click(456, app.layout.bar() + 18, false);
+    for ch in "LUNE [2]".chars().chain([char::from(K::Return)]) {
+        assert!(app.layers_key(ch));
+    }
+    let first = app.shared.lock().unwrap().p.mix.clone();
+    let layer = &first.layers[0];
+    assert!(matches!(&layer.source, Source::Script { id: picked, .. } if picked == &id));
+    assert_eq!(layer.zone.as_deref(), Some("Desk"));
+    assert_eq!(
+        (layer.opacity, layer.speed, layer.blend),
+        (37, 125, Blend::Multiply)
+    );
+    assert_eq!(layer.palette, Some(Palette::default()));
+    app.layers_click(964, 186, false);
+    for ch in "dual ".chars() {
+        assert!(app.layers_key(ch));
+    }
+    app.layers_click(885, 333, false);
+    assert!(app.layer_settings);
+    app.layer_settings = false;
+    for ch in "scan".chars().chain([char::from(K::Return)]) {
+        assert!(app.layers_key(ch));
+    }
+    assert_eq!(
+        app.shared.lock().unwrap().p.mix.layers[0].source,
+        Source::Native("dual-scan".into())
+    );
 }
 
 #[test]

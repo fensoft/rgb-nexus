@@ -1,4 +1,11 @@
 use super::*;
+use std::sync::mpsc::{self, TryRecvError};
+
+pub(super) struct ImportJob {
+    result: mpsc::Receiver<Result<store::imports::Script, String>>,
+    target: std::sync::Weak<compositor::Mix>,
+    index: usize,
+}
 pub const TAGS: [&str; 5] = [
     "Tous",
     "⚙ Rust",
@@ -8,6 +15,120 @@ pub const TAGS: [&str; 5] = [
 ];
 pub const TINT: [u32; 5] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff];
 impl App {
+    // The small + on an effect card must not first switch the base effect.
+    // Resolve the card against the same filtered page as the one drawn.
+    pub(super) fn add_library_layer(&mut self, card: Option<usize>) {
+        use compositor::{Layer, Source, MAX_LAYERS};
+        let mut state = self.shared.lock().unwrap();
+        let p = &mut state.p;
+        if p.mix.layers.len() >= MAX_LAYERS {
+            return;
+        }
+        let choice = if let Some(j) = card {
+            let Some(&id) = self.ids(p).get(self.page * self.layout.count() + j) else {
+                return;
+            };
+            Some(id)
+        } else {
+            (0..=EFFECTS.len() + self.market.rows.len()).find(|&id| self.selected_id(p, id))
+        };
+        let Some(id) = choice else { return };
+        let source = if let Some(effect) = EFFECTS.get(id) {
+            Source::Native(effect.id.into())
+        } else if id == EFFECTS.len() {
+            Source::Solid([(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8])
+        } else {
+            let script = self.code(id);
+            if script.is_empty() {
+                return;
+            }
+            Source::Script {
+                id: script.to_owned(),
+                params: compositor::script_params(&p.params[script]),
+                instance: p.mix.next_instance(),
+            }
+        };
+        let speed = if id < EFFECTS.len() {
+            p.speed as u16
+        } else {
+            100
+        };
+        let index = p.mix.layers.len();
+        p.solo = false;
+        Arc::make_mut(&mut p.mix).layers.push(Layer {
+            source,
+            speed,
+            ..Layer::default()
+        });
+        drop(state);
+        self.hover = -1;
+        self.layer_settings = false;
+        self.focus_layer(index);
+    }
+
+    pub(super) fn import_layer_script(&mut self) {
+        if self.importing.is_some() {
+            return;
+        }
+        let result = crate::platform::choose_script().and_then(|path| {
+            let Some(file) = path else { return Ok(()) };
+            let (send, result) = mpsc::channel();
+            thread::Builder::new()
+                .name("RGB HTML import".into())
+                .stack_size(4 * 1024 * 1024)
+                .spawn(move || {
+                    let _ = send.send(store::imports::import(&file));
+                })
+                .map_err(|_| "Import impossible".to_string())?;
+            self.importing = Some(ImportJob {
+                result,
+                target: Arc::downgrade(&self.shared.lock().unwrap().p.mix),
+                index: self.layers.selected,
+            });
+            Ok(())
+        });
+        if let Err(message) = result {
+            self.layers.import_error = Some(tr(&message).into());
+        }
+    }
+
+    pub(super) fn poll_import(&mut self) -> bool {
+        let Some(job) = self.importing.as_ref() else {
+            return false;
+        };
+        let result = match job.result.try_recv() {
+            Ok(v) => v,
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => Err("Import impossible".into()),
+        };
+        // Never overwrite a different layer if the user moved on during
+        // validation. A successful import still belongs in the library.
+        let assign = self.tab == 0
+            && self.layers.open
+            && self.layers.selected == job.index
+            && !self.palette.active
+            && !self.layer_settings
+            && job.target.as_ptr() == Arc::as_ptr(&self.shared.lock().unwrap().p.mix);
+        self.importing = None;
+        match result {
+            Ok(script) => {
+                let id = self.market.register_script(script);
+                self.library_changed();
+                if assign {
+                    self.assign_script(id);
+                    self.save();
+                }
+            }
+            Err(message) => self.layers.import_error = Some(tr(&message).into()),
+        }
+        true
+    }
+    pub(super) fn library_changed(&mut self) {
+        self.schema.clear();
+        let mut g = self.shared.lock().unwrap();
+        g.library_revision = g.library_revision.wrapping_add(1);
+    }
+
     pub(super) fn origin(&self, i: usize) -> usize {
         if i <= EFFECTS.len() {
             0
@@ -69,6 +190,7 @@ impl App {
         }
     }
     pub(super) fn choose(&self, p: &mut Profile, i: usize) {
+        p.play_effect();
         if i < EFFECTS.len() {
             p.mode = 0;
             p.effect = i;
@@ -137,7 +259,7 @@ impl App {
                 s.p.keyboard = id;
             }
             Kind::Model => {
-                s.p.auto_model=false;
+                s.p.auto_model = false;
                 if s.p.model != id {
                     self.keys = models::shape(&id, legends(&s.p.keyboard));
                     s.p.switch_model(id);

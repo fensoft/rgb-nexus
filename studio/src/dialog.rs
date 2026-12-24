@@ -9,6 +9,7 @@ pub(super) enum Edit {
     #[cfg(target_os = "macos")]
     Audio(String),
     Parameter {
+        instance: Option<u64>,
         script: String,
         key: String,
         value: String,
@@ -73,14 +74,25 @@ impl Edit {
                 app.shared.lock().unwrap().restart_audio = true;
             }
             Self::Restore(p) => backup::restore(app, (**p).clone())?,
-            Self::Parameter { script, key, value } => {
+            Self::Parameter {
+                script,
+                key,
+                value,
+                instance,
+            } => {
                 let v = if ui.get_color_mode() {
                     let c = ui.get_swatch();
                     format!("#{:02x}{:02x}{:02x}", c.red(), c.green(), c.blue())
                 } else {
                     value.chars().take(256).collect()
                 };
-                app.shared.lock().unwrap().p.params[script][key] = json!(v);
+                set_parameter(
+                    &mut app.shared.lock().unwrap().p,
+                    script,
+                    *instance,
+                    key,
+                    json!(v),
+                );
                 app.save();
             }
             Self::None => {}
@@ -180,13 +192,13 @@ impl Edit {
     pub(super) fn parameter(&mut self, app: &mut App, ui: &Studio, x: i32, y: i32) -> bool {
         let mut state = app.shared.lock().unwrap();
         let p = &mut state.p;
-        if p.mode != 2 {
+        let Some((id, values, instance)) = app.field_target(p) else {
             return false;
-        }
+        };
         let per = app.layout.fields();
         let pages = app.fields.len().div_ceil(per);
         let dx = x - app.layout.panel() - 1;
-        if app.schema != p.script || !(0..245).contains(&dx) {
+        if app.schema != id || !(0..245).contains(&dx) {
             return true;
         }
         let nav = app.layout.field_nav();
@@ -207,7 +219,7 @@ impl Edit {
         let Some(f) = app.fields.get(i) else {
             return true;
         };
-        let val = current(p, f);
+        let val = current(values, f);
         let key = f["property"].as_str().unwrap_or("");
         let label = f["label"].as_str().unwrap_or(key);
         match kind(f).as_str() {
@@ -217,14 +229,16 @@ impl Edit {
                 app.moving(x, y);
             }
             "boolean" => {
-                p.params[&p.script][key] = json!(val != true);
+                let value = json!(val != true);
+                set_parameter(p, &app.schema, instance, key, value);
                 drop(state);
                 app.save();
             }
             ty @ ("color" | "list" | "combobox" | "text" | "textfield") => {
                 let value = val.as_str().unwrap_or("");
                 *self = Self::Parameter {
-                    script: p.script.clone(),
+                    script: id.to_owned(),
+                    instance,
                     key: key.into(),
                     value: value.into(),
                 };

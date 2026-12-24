@@ -313,6 +313,9 @@ pub fn choose_model(save: bool) -> Result<Option<PathBuf>, String> {
 pub fn choose_silhouette() -> Result<Option<PathBuf>, String> {
     choose_file(false, "silhouette")
 }
+pub fn choose_script() -> Result<Option<PathBuf>, String> {
+    choose_file(false, "script")
+}
 fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
     let image = matches!(kind, "image" | "silhouette");
     let layout = kind == "layout";
@@ -327,7 +330,9 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
         });
         buf[..name.len()].copy_from_slice(&name);
     }
-    let filter = wide(if kind == "silhouette" {
+    let filter = wide(if kind == "script" {
+        "Lightscript HTML (*.html;*.htm)\0*.html;*.htm\0"
+    } else if kind == "silhouette" {
         "PNG, SVG (*.png;*.svg)\0*.png;*.svg\0"
     } else if kind == "model" {
         "RGB Nexus device (*.json)\0*.json\0"
@@ -338,7 +343,13 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
     } else {
         "RGB Nexus settings (*.json)\0*.json\0"
     });
-    let ext = wide(if image { "png" } else { "json" });
+    let ext = wide(if kind == "script" {
+        "html"
+    } else if image {
+        "png"
+    } else {
+        "json"
+    });
     unsafe {
         let mut picker: OPENFILENAMEW = zeroed();
         picker.lStructSize = size_of::<OPENFILENAMEW>() as u32;

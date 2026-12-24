@@ -1,0 +1,27 @@
+fr|Natifs|Importer HTML|Aucun effet trouvé|Effet absent|Lightscript incompatible|Ajouter en calque|Réglages du calque|Effet seul|Reprendre les calques|Calques actifs
+en|Native|Import HTML|No effects found|Missing effect|Incompatible Lightscript|Add as layer|Layer settings|Solo effect|Resume layers|Layers active
+de|Nativ|HTML-Import|Keine Effekte gefunden|Effekt fehlt|Inkompatibles Lightscript|Als Ebene hinzufügen|Ebeneneinstellungen|Nur Effekt|Ebenen fortsetzen|Ebenen aktiv
+es|Nativos|Importar HTML|No se encontraron efectos|Falta el efecto|Lightscript incompatible|Añadir como capa|Ajustes de capa|Solo efecto|Reanudar capas|Capas activas
+it|Nativi|Importa HTML|Nessun effetto trovato|Effetto mancante|Lightscript non compatibile|Aggiungi livello|Impostazioni livello|Solo effetto|Riprendi livelli|Livelli attivi
+pt|Nativos|Importar HTML|Nenhum efeito encontrado|Efeito em falta|Lightscript incompatível|Adicionar camada|Definições da camada|Só efeito|Retomar camadas|Camadas ativas
+nl|Eigen|HTML laden|Geen effecten gevonden|Effect ontbreekt|Incompatibel Lightscript|Toevoegen als laag|Laaginstellingen|Alleen effect|Lagen hervatten|Lagen actief
+zh|内置|导入 HTML|未找到效果|效果缺失|Lightscript 不兼容|添加为图层|图层设置|单独播放效果|恢复图层|图层已启用
+zh-Hant|內建|匯入 HTML|找不到效果|缺少效果|Lightscript 不相容|新增為圖層|圖層設定|單獨播放效果|恢復圖層|圖層已啟用
+ja|内蔵|HTML 読み込み|エフェクトが見つかりません|エフェクトなし|非対応の Lightscript|レイヤーに追加|レイヤー設定|エフェクトのみ|レイヤーを再開|レイヤー有効
+ko|내장|HTML 가져오기|효과를 찾을 수 없음|효과 없음|호환되지 않는 Lightscript|레이어로 추가|레이어 설정|효과만 재생|레이어 재개|레이어 활성화
+ru|Встроен.|Импорт HTML|Эффекты не найдены|Эффект отсутствует|Несовместимый Lightscript|Добавить как слой|Настройки слоя|Только эффект|Вернуть слои|Слои активны
+uk|Вбудов.|Імпорт HTML|Ефектів не знайдено|Ефект відсутній|Несумісний Lightscript|Додати як шар|Налаштування шару|Лише ефект|Відновити шари|Шари активні
+ar|مدمجة|استيراد HTML|لم يتم العثور على تأثيرات|التأثير مفقود|Lightscript غير متوافق|إضافة كطبقة|إعدادات الطبقة|التأثير فقط|استئناف الطبقات|الطبقات نشطة
+pl|Natywne|Importuj HTML|Nie znaleziono efektów|Brak efektu|Niezgodny Lightscript|Dodaj jako warstwę|Ustawienia warstwy|Tylko efekt|Wznów warstwy|Warstwy aktywne
+tr|Yerleşik|HTML içe aktar|Efekt bulunamadı|Efekt eksik|Uyumsuz Lightscript|Katman olarak ekle|Katman ayarları|Yalnızca efekt|Katmanlara dön|Katmanlar etkin
+sv|Inbyggda|Läs in HTML|Inga effekter hittades|Effekt saknas|Inkompatibelt Lightscript|Lägg till som lager|Lagerinställningar|Endast effekt|Återuppta lager|Lager aktiva
+da|Lokale|Importér HTML|Ingen effekter fundet|Effekt mangler|Inkompatibelt Lightscript|Tilføj som lag|Lagindstillinger|Kun effekt|Genoptag lag|Lag aktive
+fi|Sisäiset|Tuo HTML|Tehosteita ei löytynyt|Tehoste puuttuu|Yhteensopimaton Lightscript|Lisää tasona|Tason asetukset|Vain tehoste|Jatka tasoja|Tasot aktiivisia
+cs|Nativní|Import HTML|Nebyly nalezeny efekty|Chybí efekt|Nekompatibilní Lightscript|Přidat jako vrstvu|Nastavení vrstvy|Pouze efekt|Obnovit vrstvy|Vrstvy aktivní
+el|Εγγενή|Εισαγωγή HTML|Δεν βρέθηκαν εφέ|Λείπει το εφέ|Μη συμβατό Lightscript|Προσθήκη ως επίπεδο|Ρυθμίσεις επιπέδου|Μόνο εφέ|Συνέχεια επιπέδων|Ενεργά επίπεδα
+ro|Native|Importă HTML|Niciun efect găsit|Efect lipsă|Lightscript incompatibil|Adaugă ca strat|Setări strat|Doar efect|Reia straturile|Straturi active
+hu|Natív|HTML import|Nincs találat|Hiányzó effekt|Nem kompatibilis Lightscript|Hozzáadás rétegként|Rétegbeállítások|Csak effekt|Rétegek folytatása|Aktív rétegek
+hi|अंतर्निहित|HTML आयात|कोई प्रभाव नहीं मिला|प्रभाव उपलब्ध नहीं है|असंगत Lightscript|लेयर के रूप में जोड़ें|लेयर सेटिंग|केवल प्रभाव|लेयर फिर चलाएँ|सक्रिय लेयर
+id|Bawaan|Impor HTML|Efek tidak ditemukan|Efek hilang|Lightscript tidak kompatibel|Tambah sebagai lapisan|Pengaturan lapisan|Hanya efek|Lanjutkan lapisan|Lapisan aktif
+vi|Có sẵn|Nhập HTML|Không tìm thấy hiệu ứng|Thiếu hiệu ứng|Lightscript không tương thích|Thêm làm lớp|Cài đặt lớp|Chỉ hiệu ứng|Tiếp tục các lớp|Lớp đang hoạt động
+he|מובנים|ייבוא HTML|לא נמצאו אפקטים|אפקט חסר|Lightscript לא תואם|הוספה כשכבה|הגדרות שכבה|אפקט בלבד|חזרה לשכבות|שכבות פעילות

@@ -86,6 +86,9 @@ pub fn choose_model(save: bool) -> Result<Option<PathBuf>, String> {
 pub fn choose_silhouette() -> Result<Option<PathBuf>, String> {
     choose_file(false, 4)
 }
+pub fn choose_script() -> Result<Option<PathBuf>, String> {
+    choose_file(false, 5)
+}
 fn choose_file(save: bool, kind: u8) -> Result<Option<PathBuf>, String> {
     let mut path = std::ptr::null_mut();
     unsafe {

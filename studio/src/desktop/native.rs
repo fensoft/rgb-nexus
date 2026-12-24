@@ -246,6 +246,11 @@ impl Renderer {
         Ok(canvas::sample(&self.surface, points))
     }
 }
+pub fn has_script(src: &str) -> bool {
+    SCRIPT
+        .captures_iter(src)
+        .any(|cap| !cap[1].trim().is_empty())
+}
 pub fn probe(src: &str) -> Result<Frame, String> {
     let r = Renderer::load(src, &Value::Null)?;
     let signal =
@@ -269,6 +274,28 @@ pub fn probe(src: &str) -> Result<Frame, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn performance_clock_uses_the_layer_time_not_wall_time() {
+        let renderer = Renderer::load(
+            r#"<canvas></canvas><script>
+        const c = document.querySelector("canvas").getContext("2d");
+        function paint(t) {
+            c.fillStyle='rgb('+Math.round(performance.now())+',0,0)';
+            c.fillRect(0,0,320,200);
+            requestAnimationFrame(paint);
+        }
+        requestAnimationFrame(paint);
+        </script>"#,
+            &Value::Null,
+        )
+        .unwrap();
+        for t in [50, 180, 180] {
+            assert_eq!(
+                renderer.tick(t as f64, &Value::Null, None).unwrap()[0],
+                [t, 0, 0]
+            );
+        }
+    }
     #[test]
     fn finished_dense_script_repaints_new_output_sites_but_not_reorders() {
         let src = r#"<canvas></canvas><script>

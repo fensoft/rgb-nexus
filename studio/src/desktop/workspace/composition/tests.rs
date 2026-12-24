@@ -1,3 +1,83 @@
+#[test]
+fn script_frames_follow_the_physical_mask_and_survive_missing_siblings() {
+    let mut scene = Arc::new(Scene::default());
+    let live = [fixture("aura", 3, 1)];
+    reconcile(&mut scene, &live);
+    let s = Arc::make_mut(&mut scene);
+    s.enabled = true;
+    s.zones.named.insert("ends".into(), [(0, 0), (0, 2)].into());
+    let mut mix = compositor::Mix::default();
+    for zone in [Some("ends".into()), None] {
+        mix.layers.push(Layer {
+            source: Source::Script {
+                id: "AudioSpectrum.html".into(),
+                params: json!({}),
+                instance: mix.next_instance(),
+            },
+            zone,
+            ..Layer::default()
+        });
+    }
+    let mut frame = vec![[10; 3]; 3];
+    let mut points = vec![];
+    let mut tiles = compile(s, &live, &[], &mut points);
+    let plan = Plan::new(&mix, s, &mut tiles, 0, points.len());
+    let scripts = inputs::LayerFrames {
+        colors: vec![None, Some(Arc::new(vec![[5; 3], [6; 3], [7; 3]])), None],
+        errors: vec![None, None, Some("missing".into())],
+    };
+    plan.render_with(&points, &mut frame, 1., &scripts);
+    assert_eq!(
+        tiles[0].frame(&frame, None).unwrap().colors,
+        [[5; 3], [10; 3], [7; 3]]
+    );
+    assert_eq!(tiles[0].samples[1].color(&frame, 100), [10; 3]);
+}
+
+#[test]
+fn solo_restores_base_output_and_hover_without_losing_the_script_layer() {
+    let mut p = Profile::default();
+    let live = [fixture("aura", 3, 1)];
+    reconcile(&mut p.scene, &live);
+    Arc::make_mut(&mut p.scene).enabled = true;
+    Arc::make_mut(&mut p.mix).layers = vec![Layer {
+        source: Source::Script {
+            id: "AudioSpectrum.html".into(),
+            instance: 1,
+            params: json!({}),
+        },
+        ..Default::default()
+    }];
+    let scripts = inputs::LayerFrames {
+        colors: vec![Some(Arc::new(vec![[0, 0, 200]; 3]))],
+        errors: vec![None],
+    };
+    let render = |p: &Profile, hover: bool| {
+        let mut points = vec![];
+        let mut tiles = compile(&p.scene, &live, &[], &mut points);
+        let plan = Plan::new(p.playback_mix(), &p.scene, &mut tiles, 0, points.len());
+        let mut frame = vec![[220, 30, 0]; 3];
+        plan.render_preview(
+            &points,
+            &mut frame,
+            1.,
+            &scripts,
+            hover && !p.base_visible(),
+        );
+        (
+            plan.needs_base,
+            plan.scripts.is_some(),
+            tiles[0].frame(&frame, None).unwrap().colors,
+        )
+    };
+    assert_eq!(render(&p, false), (false, true, vec![[0, 0, 200]; 3]));
+    assert_eq!(render(&p, true).2, vec![[220, 30, 0]; 3]);
+    p.play_effect();
+    assert_eq!(render(&p, false), (true, false, vec![[220, 30, 0]; 3]));
+    p.solo = false;
+    assert_eq!(render(&p, false), (false, true, vec![[0, 0, 200]; 3]));
+}
+
 use super::*;
 use compositor::{Blend, Layer, Source};
 

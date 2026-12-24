@@ -16,6 +16,8 @@ pub(in crate::desktop) struct Plan {
     pub(in crate::desktop) ends: [usize; 3],
     skip: usize,
     pub(in crate::desktop) animated: bool,
+    pub(in crate::desktop) scripts: Option<Mix>,
+    pub(in crate::desktop) needs_base: bool,
 }
 
 impl Plan {
@@ -27,10 +29,43 @@ impl Plan {
         count: usize,
     ) -> Self {
         let program = (mix.layers != [Layer::default()]).then(|| Program::new(mix));
-        let animated = mix
-            .layers
-            .iter()
-            .any(|l| l.visible && l.opacity > 0 && matches!(l.source, Source::Native(_)));
+        let mut scripts = None;
+        if (scene.enabled || !tiles.is_empty())
+            && mix
+                .layers
+                .iter()
+                .any(|l| matches!(l.source, Source::Script { .. }))
+        {
+            let mut workers = mix.clone();
+            // Leave indices intact for blending, but do not spin up a VM for
+            // a zone that currently has no addressable points.
+            for layer in &mut workers.layers {
+                if let Some(zone) = &layer.zone {
+                    layer.visible &= scene.zones.named.get(zone).is_some_and(|members| {
+                        members
+                            .iter()
+                            .any(|&(i, k)| tiles.get(i).is_some_and(|t| k < t.samples.len()))
+                    });
+                }
+            }
+            if workers
+                .layers
+                .iter()
+                .any(|l| l.visible && l.opacity > 0 && matches!(l.source, Source::Script { .. }))
+            {
+                scripts = Some(workers);
+            }
+        }
+        let needs_base = !scene.enabled
+            || mix
+                .layers
+                .iter()
+                .any(|l| l.visible && l.opacity > 0 && matches!(l.source, Source::Base));
+        let animated = scripts.is_some()
+            || mix
+                .layers
+                .iter()
+                .any(|l| l.visible && l.opacity > 0 && matches!(l.source, Source::Native(_)));
         let mut masks = program
             .as_ref()
             .map_or_else(Vec::new, |p| vec![p.mask(&scene.zones, None); count]);
@@ -62,6 +97,8 @@ impl Plan {
             }
         }
         Self {
+            scripts,
+            needs_base,
             ends: [legacy, canvas_end, count],
             program,
             masks,
@@ -78,6 +115,27 @@ impl Plan {
         frame: &mut models::Preview,
         clock: f32,
     ) {
+        self.render_with(points, frame, clock, &inputs::LayerFrames::default());
+    }
+
+    pub(in crate::desktop) fn render_with(
+        &self,
+        points: &models::Points,
+        frame: &mut models::Preview,
+        clock: f32,
+        scripts: &inputs::LayerFrames,
+    ) {
+        self.render_preview(points, frame, clock, scripts, false);
+    }
+
+    pub(in crate::desktop) fn render_preview(
+        &self,
+        points: &models::Points,
+        frame: &mut models::Preview,
+        clock: f32,
+        scripts: &inputs::LayerFrames,
+        base_only: bool,
+    ) {
         if points.len() != frame.len() {
             return;
         }
@@ -88,6 +146,9 @@ impl Plan {
         for (range, rgb) in &self.paint {
             frame[range.clone()].fill(*rgb);
         }
+        if base_only {
+            return;
+        }
         if let Some(program) = &self.program {
             for (index, color) in frame.iter_mut().enumerate().skip(self.skip) {
                 let k = if index < points.len() {
@@ -95,7 +156,10 @@ impl Plan {
                 } else {
                     self.aliases[index - points.len()]
                 };
-                *color = program.pixel(self.masks[index], *color, clock, k, points[k]);
+                *color =
+                    program.pixel_with(self.masks[index], *color, clock, k, points[k], |slot| {
+                        scripts.colors.get(slot)?.as_ref()?.get(k).copied()
+                    });
             }
         }
     }
@@ -155,9 +219,9 @@ impl Playback {
                     2 => old.script != p.script,
                     _ => old.effect != p.effect,
                 };
-            if !Arc::ptr_eq(&old.mix, &p.mix) {
-                layers_changed |= old.mix.layers != p.mix.layers;
-                old.mix = p.mix.clone();
+            if !Arc::ptr_eq(&old.mix, p.playback_mix()) {
+                layers_changed |= old.mix.layers != p.playback_mix().layers;
+                old.mix = p.playback_mix().clone();
             }
             if !Arc::ptr_eq(&old.scene, &p.scene) {
                 layers_changed |= old.scene.zones != p.scene.zones;
@@ -174,7 +238,7 @@ impl Playback {
             }
         } else {
             self.previous = Some(Settings {
-                mix: p.mix.clone(),
+                mix: p.playback_mix().clone(),
                 scene: p.scene.clone(),
                 mode: p.mode,
                 fixed: p.fixed,

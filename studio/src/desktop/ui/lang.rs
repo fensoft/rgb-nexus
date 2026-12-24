@@ -1,19 +1,20 @@
 use std::{cell::RefCell, collections::HashMap, sync::OnceLock};
 type Pack = HashMap<&'static str, &'static str>;
-fn tools() -> [[&'static str; 4]; 2] {
+fn tools() -> [&'static [&'static str]; 3] {
     [
-        [
+        &[
             include_str!("../../../../assets/locales/layout-tools.txt"),
             include_str!("../../../../assets/locales/layout-west.txt"),
             include_str!("../../../../assets/locales/layout-east.txt"),
             include_str!("../../../../assets/locales/layout-world.txt"),
         ],
-        [
+        &[
             include_str!("../../../../assets/locales/compositor.txt"),
             include_str!("../../../../assets/locales/compositor-west.txt"),
             include_str!("../../../../assets/locales/compositor-east.txt"),
             include_str!("../../../../assets/locales/compositor-world.txt"),
         ],
+        &[include_str!("../../../../assets/locales/script-layers.txt")],
     ]
 }
 fn packs() -> &'static HashMap<&'static str, Pack> {
@@ -145,7 +146,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("Lightscripts en attente   ·   effet de secours","Waiting for Lightscripts   ·   fallback"),("WLED en attente   ·   effet de secours","Waiting for WLED   ·   fallback")
  ]);
  for group in tools() {
- let mut rows = group.into_iter().flat_map(str::lines);
+ let mut rows = group.iter().copied().flat_map(str::lines);
  let keys: Vec<_> = rows.next().unwrap().split('|').skip(1).collect();
  for row in rows {
      let mut fields = row.split('|');
@@ -193,7 +194,7 @@ pub fn tr(s: &str) -> &str {
 #[test]
 fn layout_strings_cover_every_locale() {
     for group in tools() {
-        let mut rows = group.into_iter().flat_map(str::lines);
+        let mut rows = group.iter().copied().flat_map(str::lines);
         let keys: Vec<_> = rows.next().unwrap().split('|').skip(1).collect();
         let mut languages = std::collections::HashSet::new();
         for row in rows {

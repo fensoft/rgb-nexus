@@ -30,6 +30,13 @@ pub enum Source {
     Base,
     Solid([u8; 3]),
     Native(String),
+    /// Only a local library identifier and this layer's controls travel with
+    /// a profile. No path, URL, source code or shared script runtime.
+    Script {
+        id: String,
+        params: serde_json::Value,
+        instance: u64,
+    },
     Gradient,
 }
 
@@ -95,7 +102,19 @@ impl Default for Palette {
 }
 
 impl Mix {
+    pub fn next_instance(&self) -> u64 {
+        (1..)
+            .find(|n| {
+                !self
+                    .layers
+                    .iter()
+                    .any(|l| matches!(&l.source, Source::Script{instance,..} if instance==n))
+            })
+            .unwrap()
+    }
+
     pub fn valid(&self) -> bool {
+        let mut instances = std::collections::BTreeSet::new();
         (1..=MAX_LAYERS).contains(&self.layers.len())
             && self.fade_ms <= 5000
             && self.palettes.len() <= MAX_PALETTES
@@ -107,10 +126,55 @@ impl Mix {
                     && l.palette.as_ref().is_none_or(Palette::valid)
                     && match &l.source {
                         Source::Native(id) => EFFECTS.iter().any(|e| e.id == id),
+                        Source::Script {
+                            id,
+                            params,
+                            instance,
+                        } => {
+                            *instance != 0
+                                && instances.insert(*instance)
+                                && script_id(id)
+                                && valid_params(params)
+                        }
                         _ => true,
                     }
             })
     }
+}
+
+pub fn valid_params(params: &serde_json::Value) -> bool {
+    params.as_object().is_some_and(|values| {
+        values.len() <= 512
+            && values.iter().all(|(k, v)| {
+                valid_name(k, 256)
+                    && !matches!(k.as_str(), "constructor" | "prototype" | "__proto__")
+                    && (v.is_boolean()
+                        || v.is_number()
+                        || v.as_str().is_some_and(|s| s.len() <= 4096))
+            })
+    })
+}
+
+pub fn script_params(params: &serde_json::Value) -> serde_json::Value {
+    if valid_params(params) {
+        params.clone()
+    } else {
+        serde_json::json!({})
+    }
+}
+
+fn script_id(id: &str) -> bool {
+    if let Some(key) = id
+        .strip_prefix("market:")
+        .or_else(|| id.strip_prefix("user:"))
+    {
+        return key.len() == 64
+            && key
+                .bytes()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase());
+    }
+    // The Studio store additionally requires a catalog entry and matching digest.
+    valid_name(id, 256) && id.ends_with(".html") && !id.contains(['/', '\\', ':'])
 }
 
 fn valid_name(name: &str, max: usize) -> bool {
@@ -191,6 +255,7 @@ enum Input {
     Base,
     Solid([u8; 3]),
     Native(usize, u16),
+    Script(usize),
     Gradient,
 }
 
@@ -200,11 +265,13 @@ impl Program {
             mix.layers
                 .iter()
                 .take(MAX_LAYERS)
-                .filter(|l| l.visible && l.opacity > 0)
-                .filter_map(|l| {
+                .enumerate()
+                .filter(|(_, l)| l.visible && l.opacity > 0)
+                .filter_map(|(slot, l)| {
                     let source = match &l.source {
                         Source::Base => Input::Base,
                         Source::Solid(color) => Input::Solid(*color),
+                        Source::Script { .. } => Input::Script(slot),
                         Source::Native(id) => {
                             Input::Native(EFFECTS.iter().position(|e| e.id == id)?, l.speed)
                         }
@@ -249,7 +316,19 @@ impl Program {
         base: [u8; 3],
         clock: f32,
         index: usize,
+        point: [u16; 2],
+    ) -> [u8; 3] {
+        self.pixel_with(mask, base, clock, index, point, |_| None)
+    }
+
+    pub fn pixel_with(
+        &self,
+        mask: u16,
+        base: [u8; 3],
+        clock: f32,
+        index: usize,
         [x, y]: [u16; 2],
+        script: impl Fn(usize) -> Option<[u8; 3]>,
     ) -> [u8; 3] {
         let mut dst = [0; 3];
         for (i, pass) in self.0.iter().enumerate() {
@@ -265,6 +344,10 @@ impl Program {
             };
             let src = match pass.source {
                 Input::Base => map(base),
+                Input::Script(slot) => match script(slot) {
+                    Some(rgb) => map(rgb),
+                    None => continue, // Unavailable is transparent, not black.
+                },
                 Input::Solid(rgb) => rgb,
                 Input::Gradient => pass.colors[x.min(319) as usize],
                 Input::Native(id, speed) => map(EFFECTS[id].at(

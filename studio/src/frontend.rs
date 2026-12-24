@@ -332,7 +332,10 @@ impl Session {
         let app = &mut self.app;
         if app.picker.is_none() {
             match app.tab {
-                0 if !app.layers.open && y >= 212 && x >= app.layout.panel() => {
+                0 if (!app.layers.open || app.layer_settings)
+                    && y >= 212
+                    && x >= app.layout.panel() =>
+                {
                     if self.edit.parameter(app, ui, x, y) {
                         return;
                     }
@@ -395,6 +398,12 @@ impl Session {
             .position(|&i| app.selected_id(&s.p, i))
             .map_or(0, |i| (i + 1) % ids.len());
         app.choose(&mut s.p, ids[next]);
+        if s.p.solo {
+            app.layers = Default::default();
+            app.palette = Default::default();
+            app.layer_settings = false;
+            app.hover = -1;
+        }
         app.page = next / app.layout.count();
         s.paused = false;
         drop(s);
@@ -407,7 +416,12 @@ impl Session {
         for ch in text.chars() {
             if app.tab == 0 && app.layers.open && app.picker.is_none() {
                 let before = app.shared.lock().unwrap().p.clone();
-                let handled = if app.palette.active {
+                let handled = if app.layer_settings {
+                    if ch == char::from(K::Escape) {
+                        app.layer_settings = false;
+                    }
+                    true
+                } else if app.palette.active {
                     app.palette_key(ch)
                 } else {
                     app.layers_key(ch)
@@ -544,7 +558,10 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
                 s.draw(&ui);
                 return;
             }
-            if s.app.tab == 0 && s.app.layers.open {
+            if s.app.tab == 0
+                && s.app.layers.open
+                && !(s.app.layer_settings && x >= s.app.layout.panel())
+            {
                 return;
             }
             if dy == 0.
@@ -559,7 +576,7 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             if app.picker.is_none()
                 && app.tab == 0
                 && x >= app.layout.panel()
-                && app.shared.lock().unwrap().p.mode == 2
+                && (app.layer_settings || app.shared.lock().unwrap().p.mode == 2)
             {
                 let pages = app.fields.len().div_ceil(app.layout.fields()).max(1);
                 app.field_page = (app.field_page as i32 + step).clamp(0, pages as i32 - 1) as usize;
@@ -706,7 +723,7 @@ fn layer_demo(app: &mut App) {
         }
         if pad {
             app.click(964, 186, false);
-            app.click(940, 232, false);
+            app.click(550, bar + 18, false);
             app.click(300, bar + 72, false);
         } else {
             app.click(851, 222, false);
@@ -755,7 +772,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..28 {
+    for tab in 0..31 {
         if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
@@ -787,11 +804,68 @@ fn self_test() -> Result<(), slint::PlatformError> {
             let mut s = session.borrow_mut();
             if tab == 26 {
                 layer_demo(&mut s.app);
-            } else {
+            } else if tab == 27 {
                 s.app.click(940, 332, false);
                 assert!(s.app.palette.active);
                 s.app.click(1023, 627, false);
                 s.app.click(989, 208, false);
+            } else if tab == 28 {
+                s.app.click(550, 662, false);
+                // Do not expose the user's installed scripts in screenshots.
+                s.app.market.rows.truncate(1);
+                let row = &mut s.app.market.rows[0];
+                row.title = "Audio Spectrum".into();
+                row.local = Some("AudioSpectrum.html".into());
+                row.audio = true;
+                row.preview =
+                    Some(native::probe(&store::load("AudioSpectrum.html").unwrap()).unwrap());
+                s.app.click(964, 186, false);
+            } else if tab == 29 {
+                let app = &mut s.app;
+                for ch in "AudioSpectrum.html"
+                    .chars()
+                    .chain([char::from(slint::platform::Key::Return)])
+                {
+                    assert!(app.layers_key(ch));
+                }
+                let mut g = app.shared.lock().unwrap();
+                let p = g.p.clone();
+                let compositor::Source::Script { id, params, .. } = &p.mix.layers[2].source else {
+                    panic!("Script not assigned")
+                };
+                assert_eq!(id, "AudioSpectrum.html");
+                assert_eq!(p.mix.layers[2].zone.as_deref(), Some("Numpad"));
+                let mut sites = models::centers(&app.keys, &p);
+                let legacy = sites.len();
+                let mut tiles =
+                    workspace::compile(&p.scene, &g.surfaces, &g.rig.boards, &mut sites);
+                let plan = Plan::new(&p.mix, &p.scene, &mut tiles, legacy, sites.len());
+                let html = store::load(id).unwrap();
+                let renderer = native::Renderer::load_at(&html, params, Some(&sites)).unwrap();
+                let signal = json!({"freq":vec![200;200],"level":-12,"density":0.55});
+                let colors = renderer.tick_at(500., &signal, None, &sites).unwrap();
+                let mut frame = g.frame.clone();
+                g.layer_frames.colors = vec![None, None, Some(Arc::new(colors.clone()))];
+                plan.render_with(&sites, &mut frame, 1., &g.layer_frames);
+                let packet = tiles[0].frame(&frame, None).unwrap();
+                assert_eq!(packet.colors[87..], colors[legacy + 87..]);
+                assert_eq!(frame[legacy..legacy + 87], g.frame[legacy..legacy + 87]);
+                g.frame = frame;
+                g.tiles = Arc::new(tiles);
+                g.plan = Some(Arc::new(plan));
+                drop(g);
+                app.fields = native::metadata(&html, &Value::Null).0;
+                app.schema = id.clone();
+            } else {
+                s.app.click(885, 333, false);
+                assert!(s.app.layer_settings);
+                s.press(&ui, 990, 365, false);
+                assert_eq!(s.app.drag, 12);
+                s.app.drag = -1;
+                let g = s.app.shared.lock().unwrap();
+                let (_, values, _) = s.app.field_target(&g.p).unwrap();
+                assert!(values["sensitivity"].is_number());
+                assert!(g.p.params["AudioSpectrum.html"].is_null());
             }
             s.draw(&ui);
         } else if tab >= 17 {
@@ -1107,7 +1181,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
-    session.borrow_mut().app.click(550, 662, false);
+    session.borrow_mut().app.click(891, 104, false);
+    assert!(!session.borrow().app.layer_settings);
     // Exercise both rows of tools at minimum size, then the single-row
     // toolbar and scaled pointer coordinates on a high-resolution display.
     for (width, height) in [(770, 504), (3840, 2160), (W, H)] {
@@ -1268,8 +1343,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 }
             }
             let pending = s.app.market.pending.is_some();
+            let imported = s.app.poll_import();
             if pending {
-                s.app.market.poll();
+                if s.app.market.poll().is_some() {
+                    s.app.library_changed();
+                }
             }
             if !visible {
                 if s.model.row_count() > 0 {
@@ -1281,6 +1359,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 return;
             }
             if stage_changed
+                || imported
                 || s.model.row_count() == 0
                 || preview_changed
                 || command != 0

@@ -212,7 +212,7 @@ impl App {
         view: View,
         editor: bool,
     ) {
-        let (live, tiles, boards, external, mut backdrop, points, plan) = {
+        let (live, tiles, boards, external, mut backdrop, points, plan, scripts) = {
             let g = self.shared.lock().unwrap();
             (
                 g.surfaces.clone(),
@@ -222,6 +222,7 @@ impl App {
                 g.backdrop.clone(),
                 g.preview_points.clone(),
                 g.plan.clone(),
+                g.layer_frames.clone(),
             )
         };
         // Hover uses the already compiled points. It never calls a driver or
@@ -250,7 +251,13 @@ impl App {
                 })
                 .collect::<Vec<_>>();
             if let Some(plan) = plan {
-                plan.render(&points, &mut preview, t);
+                plan.render_preview(
+                    &points,
+                    &mut preview,
+                    t,
+                    &scripts,
+                    p.solo || !p.base_visible(),
+                );
             }
             brightness(&mut preview, p.level);
             if backdrop.len() == workspace::BACKDROP_LEN && points.len() >= workspace::BACKDROP_LEN

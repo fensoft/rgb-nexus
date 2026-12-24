@@ -137,6 +137,7 @@ pub use ui::run;
 use workspace::composition::{brightness, Plan, Playback};
 #[derive(Clone, PartialEq)]
 pub struct Profile {
+    solo: bool,
     mix: Arc<compositor::Mix>,
     scene: Arc<scene::Scene>,
     pub effect: usize,
@@ -161,6 +162,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            solo: false,
             mix: Default::default(),
             scene: Default::default(),
             effect: 20,
@@ -185,8 +187,50 @@ impl Default for Profile {
     }
 }
 impl Profile {
+    /// The library chooses the Base source; an independent layer is not a
+    /// Base. Walk top-down so an opaque global replacement cuts off lower
+    /// layers, but a mask or additive overlay leaves the base available.
+    fn base_visible(&self) -> bool {
+        use compositor::{Blend, Source};
+        for layer in self
+            .mix
+            .layers
+            .iter()
+            .rev()
+            .filter(|l| l.visible && l.opacity > 0)
+        {
+            if matches!(layer.source, Source::Base) {
+                if layer.zone.as_ref().is_none_or(|name| {
+                    self.scene.zones.named.get(name).is_some_and(|members| {
+                        members.iter().any(|&(i, k)| {
+                            self.scene.items.get(i).is_some_and(|item| k < item.count)
+                        })
+                    })
+                }) {
+                    return true;
+                }
+            } else if layer.zone.is_none() && layer.opacity == 100 && layer.blend == Blend::Normal {
+                return false;
+            }
+        }
+        false
+    }
+
+    fn playback_mix(&self) -> &Arc<compositor::Mix> {
+        static BASE: std::sync::OnceLock<Arc<compositor::Mix>> = std::sync::OnceLock::new();
+        if self.solo {
+            BASE.get_or_init(Default::default)
+        } else {
+            &self.mix
+        }
+    }
+
+    fn play_effect(&mut self) {
+        self.solo |= !self.base_visible();
+    }
+
     pub fn encode(&self) -> String {
-        json!({"version":2,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"version":2,"solo":self.solo,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
@@ -200,6 +244,7 @@ impl Profile {
                 .filter(|m| m.valid())
             {
                 p.mix = Arc::new(mix);
+                p.solo = v["solo"] == true;
             }
             if let Ok(scene) = serde_json::from_value::<scene::Scene>(v["scene"].clone()) {
                 if workspace::valid_scene(&scene) {
@@ -356,6 +401,9 @@ struct LedTest {
 }
 
 struct State {
+    layer_frames: inputs::LayerFrames,
+    library_revision: u64,
+    removed_scripts: std::collections::BTreeSet<String>,
     plan: Option<Arc<Plan>>,
     fading: bool,
     surfaces: Arc<Vec<scene::Surface>>,
@@ -546,6 +594,9 @@ pub(crate) fn status() -> Option<Value> {
 }
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
+        layer_frames: Default::default(),
+        library_revision: 0,
+        removed_scripts: Default::default(),
         plan: None,
         fading: false,
         surfaces: Default::default(),
@@ -589,7 +640,10 @@ fn initial(p: Profile) -> Shared {
 }
 
 fn start() -> Shared {
-    let p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
+    let mut p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
+    if std::env::args_os().any(|a| a == "--play-effect") {
+        p.play_effect();
+    }
     #[cfg(target_os = "macos")]
     {
         rgb_hub::mac_output::configure(&p.outputs);
@@ -653,6 +707,7 @@ fn start_engine(
         let mut offsets = Vec::new();
         let mut points = Arc::new(Vec::new());
         let mut script_layout: Option<Arc<inputs::ScriptLayout>> = None;
+        let mut layer_feeds = inputs::LayerFeeds::default();
         let mut routes = Vec::new();
         let mut surfaces = Arc::new(Vec::new());
         let mut scene = Arc::new(scene::Scene::default());
@@ -679,11 +734,14 @@ fn start_engine(
                 show_scene,
                 identify,
                 blocked,
+                revision,
+                removed,
             ) = {
                 let mut g = s.lock().unwrap();
                 #[cfg(target_os = "macos")]
                 if std::mem::take(&mut g.restart_audio) {
                     feed = None;
+                    g.library_revision = g.library_revision.wrapping_add(1);
                 }
                 let probe = g
                     .rig
@@ -701,6 +759,8 @@ fn start_engine(
                     g.preview_scene && g.visible,
                     g.identify.is_some() || g.led_test.is_some(),
                     g.suspended || g.game_frame.is_some(),
+                    g.library_revision,
+                    std::mem::take(&mut g.removed_scripts),
                 )
             };
             let now = Instant::now();
@@ -714,7 +774,6 @@ fn start_engine(
                 feed = None;
                 frozen = None;
                 mode = p.mode;
-                script_layout = None;
             }
             if out.is_none() {
                 out = open();
@@ -738,14 +797,16 @@ fn start_engine(
                 || !Arc::ptr_eq(&surfaces, &live_surfaces)
                 || !Arc::ptr_eq(&scene, &p.scene)
                 || preview != show_scene
-                || mix.as_ref().is_none_or(|m| !Arc::ptr_eq(m, &p.mix))
+                || mix
+                    .as_ref()
+                    .is_none_or(|m| !Arc::ptr_eq(m, p.playback_mix()))
                 || (mode == 2 && script_layout.is_none())
             {
                 model.clone_from(&p.model);
                 scene = p.scene.clone();
                 surfaces = live_surfaces;
                 preview = show_scene;
-                mix = Some(p.mix.clone());
+                mix = Some(p.playback_mix().clone());
                 offsets.clone_from(&p.offsets);
                 boards = next_boards;
                 let mut next_points = models::centers(&models::shape(&model, layout()), &p);
@@ -759,7 +820,12 @@ fn start_engine(
                 if preview && scene.background {
                     workspace::append_backdrop(&mut next_points);
                 }
-                if mode == 2 {
+                if mode == 2
+                    || p.playback_mix()
+                        .layers
+                        .iter()
+                        .any(|l| matches!(l.source, compositor::Source::Script { .. }))
+                {
                     let output =
                         workspace::output_sites(&next_points, legacy, &next_tiles, scene.enabled);
                     if *points != next_points
@@ -769,11 +835,14 @@ fn start_engine(
                         script_layout =
                             Some(Arc::new(inputs::ScriptLayout::new(points.clone(), output)));
                     }
-                } else if *points != next_points {
-                    points = Arc::new(next_points);
+                } else {
+                    script_layout = None;
+                    if *points != next_points {
+                        points = Arc::new(next_points);
+                    }
                 }
                 plan = Some(Arc::new(Plan::new(
-                    &p.mix,
+                    p.playback_mix(),
                     &scene,
                     &mut next_tiles,
                     legacy,
@@ -782,7 +851,26 @@ fn start_engine(
                 tiles = Arc::new(next_tiles);
             }
             let program = plan.as_ref().expect("first render compiles the scene");
-            if mode >= 2 && feed.is_none() {
+            if !removed.is_empty() {
+                layer_feeds.invalidate(&removed);
+            }
+            let layer_frames =
+                if let (Some(workers), Some(layout)) = (&program.scripts, &script_layout) {
+                    layer_feeds.update(
+                        workers,
+                        paused || blocked || live.is_some(),
+                        layout,
+                        tap,
+                        revision,
+                    )
+                } else {
+                    layer_feeds = Default::default();
+                    inputs::LayerFrames::default()
+                };
+            if !program.needs_base {
+                feed = None;
+                frozen = None;
+            } else if mode >= 2 && feed.is_none() {
                 feed = inputs::Feed::configured(
                     mode,
                     &script,
@@ -847,7 +935,7 @@ fn start_engine(
             };
             let coherent = !wled && f.len() == points.len();
             if coherent {
-                program.render(&points, &mut f, layer_clock);
+                program.render_with(&points, &mut f, layer_clock, &layer_frames);
             }
             playback.apply(
                 &p,
@@ -924,7 +1012,10 @@ fn start_engine(
                     && scene.background
                     && !wled
                     && g.game_frame.is_none()
-                    && (mode != 2 || frozen.is_some())
+                    && (mode != 2
+                        || frozen.is_some()
+                        || program.scripts.is_some()
+                        || !program.needs_base)
                     && coherent
                 {
                     g.backdrop.extend_from_slice(
@@ -932,6 +1023,7 @@ fn start_engine(
                     );
                 }
                 g.plan = plan.clone();
+                g.layer_frames = layer_frames;
                 g.fading = playback.active();
                 g.frame = f;
                 g.tiles = tiles.clone();

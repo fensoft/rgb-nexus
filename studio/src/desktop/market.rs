@@ -1,4 +1,4 @@
-use super::Value;
+use super::{store::imports, Value};
 use std::{
     fs,
     path::PathBuf,
@@ -35,7 +35,7 @@ pub struct Listing {
     pub key: String,
     pub reason: String,
     pub preview: Option<crate::desktop::Frame>,
-    search: String,
+    pub(super) search: String,
 }
 pub struct Market {
     pub rows: Vec<Listing>,
@@ -68,6 +68,28 @@ enum DownloadEvent {
 }
 pub const PAGE: usize = 7;
 impl Listing {
+    fn imported(script: imports::Script) -> Self {
+        let source = 1; // Lightscript
+        let audio = script.html.contains("engine.audio") || script.html.contains("engine?.audio");
+        Self {
+            aliases: vec![],
+            origins: vec![source],
+            source,
+            unsupported: false,
+            search: format!("{} lightscript local", script.title.to_lowercase()),
+            title: script.title,
+            repo: "Lightscript".into(),
+            url: String::new(),
+            audio,
+            local: Some(script.id.clone()),
+            bundled: None,
+            license: "Local".into(),
+            key: script.id,
+            reason: String::new(),
+            preview: Some(script.preview),
+        }
+    }
+
     pub fn downloadable(&self) -> bool {
         self.local.is_none() && self.missing_api().is_none()
     }
@@ -78,8 +100,10 @@ impl Listing {
         self.variants().find(|r| r.source == source).unwrap_or(self)
     }
     pub fn owns(&self, id: &str) -> bool {
-        id.strip_prefix("market:")
-            .is_some_and(|k| self.variants().any(|r| r.key == k))
+        !self.key.starts_with("user:")
+            && id
+                .strip_prefix("market:")
+                .is_some_and(|k| self.variants().any(|r| r.key == k))
             || self.local.as_deref() == Some(id)
     }
     fn priority(&self, p: &super::Profile) -> (bool, bool, bool, bool) {
@@ -162,10 +186,7 @@ impl Listing {
         if !dir.join(format!("{}.html", self.key)).is_file() {
             return;
         }
-        let Ok(raw) = fs::read(dir.join(format!("{}.json", self.key))) else {
-            return;
-        };
-        let Ok(v) = serde_json::from_slice::<Value>(&raw) else {
+        let Some(v) = super::store::marker(&self.key) else {
             return;
         };
         if v["ok"] == true {
@@ -187,11 +208,36 @@ impl Listing {
     }
 }
 impl Market {
+    #[cfg(test)]
+    pub fn import_script(&mut self, path: &std::path::Path) -> Result<String, String> {
+        Ok(self.register_script(imports::import(path)?))
+    }
+    pub fn register_script(&mut self, script: imports::Script) -> String {
+        let id = script.id.clone();
+        let listing = Listing::imported(script);
+        if let Some(row) = self.rows.iter_mut().find(|r| r.key == id) {
+            *row = listing;
+        } else {
+            self.rows.push(listing);
+        }
+        id
+    }
+
     pub fn uninstall(&mut self, name: String) -> Option<String> {
-        let row = self
+        let index = self
             .rows
-            .iter_mut()
-            .find(|r| r.local.as_ref() == Some(&name))?;
+            .iter()
+            .position(|r| r.local.as_ref() == Some(&name))?;
+        if name.starts_with("user:") {
+            if imports::remove(&name).is_err() {
+                self.rows[index].reason = "Désinstallation impossible".into();
+                return None;
+            }
+            self.rows.remove(index);
+            self.turn(0);
+            return Some(name);
+        }
+        let row = &mut self.rows[index];
         // Remove installed copies first, keeping the active representative until last.
         for alias in &mut row.aliases {
             if alias.local.is_some() {
@@ -391,6 +437,7 @@ impl Market {
             }
             rows.push(row);
         }
+        rows.extend(imports::installed().map(Listing::imported));
         Self {
             rows,
             page: 0,
@@ -458,6 +505,121 @@ impl Market {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn local_lightscript_import() {
+        // Isolate both native file lookups and the market cache from other tests.
+        let Some(root) = std::env::var_os("NEXUS_TEST_LOCAL_SCRIPT") else {
+            let root = std::env::temp_dir().join(format!("nexus-import-{}", std::process::id()));
+            fs::create_dir(&root).unwrap();
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .env("HOME", &root)
+                .env("LOCALAPPDATA", &root)
+                .env("NEXUS_TEST_LOCAL_SCRIPT", &root)
+                .arg("local_lightscript_import")
+                .arg("--nocapture")
+                .status()
+                .unwrap();
+            fs::remove_dir_all(&root).unwrap();
+            assert!(status.success());
+            return;
+        };
+        use super::super::store;
+        let root = PathBuf::from(root);
+        assert!(root.is_absolute() && cache().starts_with(&root));
+        let path = root.join("incoming.HTML");
+        let html = r##"<title>Sea Foam</title><canvas></canvas><script>const ctx=document.querySelector("canvas").getContext("2d");requestAnimationFrame(()=>{ctx.fillStyle=engine.audio.freq[0]?"#00ff88":"#000000";ctx.fillRect(0,0,320,200)});</script>"##;
+        let mut m = Market::new();
+        let initial = m.rows.len();
+        fs::write(&path, html).unwrap();
+        let id = m.import_script(&path).unwrap();
+        assert_eq!(
+            id,
+            "user:d39656898b9cf0ab18f0d099b04829449ceeff6a6bfed20d6ddada62942f51f6"
+        );
+        assert_eq!(m.import_script(&path).unwrap(), id);
+        assert_eq!(m.rows.len(), initial + 1);
+        fs::write(&path, "original changed").unwrap();
+        let mut m = Market::new();
+        m.query = "sea foam".into();
+        m.filter = 3;
+        let row = m.matches().into_iter().find(|r| r.owns(&id)).unwrap();
+        assert_eq!(row.title, "Sea Foam");
+        assert!(row.audio && row.url.is_empty() && !row.downloadable());
+        assert_eq!(row.preview, Some([[0, 255, 136]; 87]));
+        assert_eq!(store::load_installed(&id).unwrap(), html);
+        assert!(store::load(&format!("user:{}", id[5..].to_uppercase())).is_err());
+        assert!(store::load(&format!("market:{}", &id[5..])).is_err());
+        let copy = cache().join("imports").join(format!("{}.json", &id[5..]));
+        let mut data: Value = serde_json::from_slice(&fs::read(&copy).unwrap()).unwrap();
+        data["html"] = "modified".into();
+        fs::write(&copy, data.to_string()).unwrap();
+        assert!(store::load(&id).is_err());
+        assert!(store::load_installed(&id).is_err());
+        fs::write(&copy, "[]").unwrap();
+        assert_eq!(Market::new().rows.len(), initial);
+        assert_eq!(m.uninstall(id.clone()), Some(id.clone()));
+        assert!(!copy.exists());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original changed");
+        assert_eq!(Market::new().rows.len(), initial);
+        for bad in [
+            "user:../incoming",
+            "user:",
+            "user:../incoming.HTML",
+            "user:é",
+        ] {
+            assert!(store::load_installed(bad).is_err());
+            assert!(m.uninstall(bad.into()).is_none());
+        }
+        for bad in [
+            "<html>no script</html>",
+            "<script>throw 123</script>",
+            "<script>while(true){}</script>",
+        ] {
+            fs::write(&path, bad).unwrap();
+            assert!(m.import_script(&path).is_err());
+        }
+        fs::write(
+            &path,
+            "<canvas></canvas><script>setTimeout(()=>{},2000)</script>",
+        )
+        .unwrap();
+        let dark = m.import_script(&path).unwrap();
+        assert_eq!(m.uninstall(dark.clone()), Some(dark));
+        let mut oversized = html.as_bytes().to_vec();
+        oversized.resize(2_000_001, b' ');
+        fs::write(&path, oversized).unwrap();
+        assert!(m.import_script(&path).is_err());
+        let plain = root.join("plain.htm");
+        fs::write(&plain, html.replace("<title>Sea Foam</title>", "")).unwrap();
+        let plain_id = m.import_script(&plain).unwrap();
+        assert_eq!(
+            m.rows.iter().find(|r| r.owns(&plain_id)).unwrap().title,
+            "plain"
+        );
+        assert_eq!(m.uninstall(plain_id.clone()), Some(plain_id));
+        assert_eq!(m.rows.len(), initial);
+        assert_eq!(Market::new().rows.len(), initial);
+
+        let bundled = "AudioSpectrum.html";
+        let row = m.rows.iter().find(|r| r.owns(bundled)).unwrap();
+        assert!(store::load_installed(bundled).is_ok());
+        fs::write(cache().join(format!("{}.disabled", row.key)), b"").unwrap();
+        assert!(store::load_installed(bundled).is_err());
+        let key = m
+            .rows
+            .iter()
+            .flat_map(Listing::variants)
+            .find(|r| r.repo == "WLED" && r.title == "Gravimeter")
+            .unwrap()
+            .key
+            .clone();
+        store::install(&key).unwrap();
+        let market_id = format!("market:{key}");
+        assert!(store::load_installed(&market_id).is_ok());
+        fs::write(cache().join(format!("{key}.json")), br#"{"ok":false}"#).unwrap();
+        assert!(store::load_installed(&market_id).is_err());
+    }
+
+    #[test]
     #[ignore = "requires network and marketplace cache"]
     fn install_from_market() {
         let mut m = Market::new();
@@ -513,10 +675,9 @@ mod tests {
         let mut m = Market::new();
         let total = m.rows.len();
         assert!(total > 100);
-        assert!(m
-            .rows
-            .iter()
-            .all(|r| r.url.starts_with("https://") || r.bundled.is_some()));
+        assert!(m.rows.iter().all(|r| r.url.starts_with("https://")
+            || r.bundled.is_some()
+            || r.key.starts_with("user:")));
         m.filter = 1;
         let audio = m.matches().len();
         assert!(audio > 0);

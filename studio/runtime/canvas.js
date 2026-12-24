@@ -1,10 +1,10 @@
 // Private QuickJS compatibility environment. No network, filesystem or module loader.
 (()=>{
-const G=globalThis, start=Date.now(), listeners={}, raf=new Map(), timers=new Map()
+const G=globalThis, listeners={}, raf=new Map(), timers=new Map()
 let serial=0,now=0
 G.tapEffects=true;G.h=0;G.s=1;G.v=0
 G.Image=class{set src(data){if(typeof data==="string"&&data.startsWith("data:image/png;base64,")){this.idn=n++;__image(this.idn,data.slice(22));this.onload?.()}}}
-G.window=G;G.self=G;G.performance={now:()=>Date.now()-start};G.innerWidth=320;G.innerHeight=200;G.devicePixelRatio=1
+G.window=G;G.self=G;G.performance={now:()=>now};G.innerWidth=320;G.innerHeight=200;G.devicePixelRatio=1
 G.console={clear(){},log(){},warn(){},info(){},error(){},debug(){},time(){},timeEnd(){}}
 G.requestAnimationFrame=f=>{raf.set(++serial,f);return serial}
 G.cancelAnimationFrame=i=>raf.delete(i)

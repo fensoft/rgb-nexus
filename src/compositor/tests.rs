@@ -1,3 +1,54 @@
+#[test]
+fn script_layers_use_stack_slots_not_filtered_pass_indices() {
+    let mut mix = Mix::default();
+    mix.layers.push(Layer {
+        visible: false,
+        ..Layer::default()
+    });
+    for zone in [None, Some("keys".to_string())] {
+        mix.layers.push(Layer {
+            source: Source::Script {
+                id: "AudioSpectrum.html".into(),
+                params: serde_json::json!({"gain":5}),
+                instance: mix.next_instance(),
+            },
+            zone,
+            blend: Blend::Add,
+            ..Layer::default()
+        });
+    }
+    assert!(mix.valid());
+    let restored: Mix = serde_json::from_slice(&serde_json::to_vec(&mix).unwrap()).unwrap();
+    assert_eq!(restored, mix);
+    let mut zones = Zones::default();
+    zones.named.insert("keys".into(), [(0, 1)].into());
+    let p = Program::new(&mix);
+    let at = |led, missing: bool| {
+        p.pixel_with(
+            p.mask(&zones, Some((0, led))),
+            [1, 2, 3],
+            0.,
+            0,
+            [0, 0],
+            |slot| match slot {
+                2 if !missing => Some([10, 0, 0]),
+                3 => Some([0, 20, 0]),
+                _ => None,
+            },
+        )
+    };
+    assert_eq!(at(1, false), [11, 22, 3]);
+    assert_eq!(at(1, true), [1, 22, 3]);
+    assert_eq!(at(0, false), [11, 2, 3]);
+    mix.layers[2] = mix.layers[3].clone();
+    assert!(!mix.valid());
+    mix.layers.remove(3);
+    if let Source::Script { id, .. } = &mut mix.layers[2].source {
+        *id = "../bad.html".into();
+    }
+    assert!(!mix.valid());
+}
+
 use super::*;
 
 fn solid(color: [u8; 3]) -> Layer {

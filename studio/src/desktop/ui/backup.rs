@@ -135,12 +135,17 @@ pub(super) fn prepare_import(
         }
         p.script.clear();
     }
+    if p.mix.layers.iter().any(|layer|matches!(&layer.source,compositor::Source::Script{id,..} if !market.rows.iter().any(|r|r.variants().any(|v|v.local.as_ref()==Some(id))))) {
+        msg.push_str("\nSome layer scripts are not installed. They will remain transparent until installed or imported.");
+    }
     Ok((p, msg))
 }
 pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
     workspace::reconcile(&mut p.scene, &app.shared.lock().unwrap().surfaces);
     app.stage = Default::default();
     app.layers = Default::default();
+    app.layer_settings = false;
+    app.import_layer = false;
     app.palette = Default::default();
     p.save().map_err(|e| e.to_string())?;
     use_language(&p.language);

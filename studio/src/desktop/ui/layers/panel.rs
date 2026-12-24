@@ -1,6 +1,7 @@
 //! One geometry pass for drawing and hit testing, including paged pickers.
 use super::*;
 
+mod effects;
 mod inspector;
 
 type Rect = (i32, i32, i32, i32);
@@ -10,7 +11,10 @@ const ACTIVE: u32 = 0x1b3c35;
 const WARNING: u32 = 0xffaa83;
 
 struct Panel<'a> {
+    importing: bool,
     canvas: Option<&'a Canvas>,
+    market: &'a market::Market,
+    frames: Option<&'a inputs::LayerFrames>,
     point: Option<(i32, i32)>,
     hit: Option<Action>,
 }
@@ -119,13 +123,10 @@ impl Panel<'_> {
         let n = p.mix.layers.len();
         let i = editor.index(p);
         if editor.view != View::Stack {
-            if let Some(c) = self.canvas {
-                let title = if editor.view == View::Effects {
-                    "Effets natifs"
-                } else {
-                    "Zone"
-                };
-                c.label(215, y + 2, l.width() - 120, 19, WHITE, title);
+            if editor.view == View::Effects {
+                self.effect_header(l, editor);
+            } else if let Some(c) = self.canvas {
+                c.label(215, y + 2, l.width() - 120, 19, WHITE, "Zone");
             }
             self.button(
                 (right - 96, y, 96, 36),
@@ -208,16 +209,25 @@ impl Panel<'_> {
         );
         c.text(x + 3, y, 39, h, 20, ink, if live { "◉" } else { "◌" }, true);
         let thumb = (x + 50, y + 11, 54, 22);
+        let script = self.script(layer);
         let title = match &layer.source {
             Source::Base => tr("Effet actuel").to_owned(),
             Source::Solid(_) => tr("Couleur fixe").to_owned(),
             Source::Gradient => tr("Dégradé").to_owned(),
             Source::Native(id) => effect_name(id),
+            Source::Script { id, .. } => script.map_or(id, |r| &r.title).clone(),
         };
         match (&layer.source, active_palette(layer)) {
             (Source::Solid(color), _) => c.rect(x + 50, y + 11, 54, 22, 9, tone(*color, 1.)),
             (_, Some(palette)) => ribbon(c, thumb, palette),
-
+            (Source::Script { .. }, _) => {
+                let live = self
+                    .frames
+                    .and_then(|f| f.colors.get(i))
+                    .and_then(Option::as_deref)
+                    .and_then(|frame| frame.first_chunk::<87>());
+                effects::script_sample(c, thumb, script, live);
+            }
             (Source::Native(id), _) => {
                 if let Some(index) = EFFECTS.iter().position(|e| e.id == id) {
                     sample(c, thumb, index);
@@ -227,20 +237,34 @@ impl Panel<'_> {
             (Source::Base, _) if p.mode == 1 => c.rect(x + 50, y + 11, 54, 22, 9, p.fixed),
             _ => c.text(x + 50, y, 54, h, 20, ink, "◈", true),
         }
-        let split = (w - 280) / 2;
-        c.text(x + 118, y, split - 5, h, 15, ink, &title, false);
         let (zone, missing) = mask(p, layer);
         let meta = if live { DIM } else { MUTED };
+        let error = self.script_error(i, layer, script);
+        let split = (w - 280) / 2;
+        let line_h = if error.is_some() { h / 2 } else { h };
+        c.text(x + 118, y, split - 5, line_h, 15, ink, &title, false);
         c.text(
             x + 118 + split,
             y,
             split - 6,
-            h,
+            line_h,
             13,
             if missing { WARNING } else { meta },
             &format!("{}  {zone}", if missing { "!" } else { "·" }),
             false,
         );
+        if let Some(error) = error {
+            c.text(
+                x + 118,
+                y + line_h,
+                w - 280,
+                line_h,
+                12,
+                WARNING,
+                error,
+                false,
+            );
+        }
         c.text(
             x + w - 158,
             y,
@@ -267,13 +291,29 @@ impl Panel<'_> {
         let layers = &p.mix.layers;
         let i = editor.index(p);
         let layer = &layers[i];
+        let market = self.market;
+        let choices = editor.picker.choices(market);
         let (len, columns) = match editor.view {
             View::Stack => (layers.len(), 1),
-            View::Effects => (EFFECTS.len(), (l.width() / 190) as usize),
+            View::Effects => (choices.clone().count(), l.cols() as usize),
             View::Zones => (1 + p.scene.zones.named.len(), (l.width() / 260) as usize),
         };
         let per_page = Layers::rows(l) * columns;
-        let pages = len.div_ceil(per_page);
+        let pages = len.div_ceil(per_page).max(1);
+        if len == 0 {
+            if let Some(c) = self.canvas {
+                c.text(
+                    212,
+                    l.bar() + 50,
+                    l.width(),
+                    44,
+                    15,
+                    DIM,
+                    "Aucun effet trouvé",
+                    true,
+                );
+            }
+        }
         // The inspector must never act on an unseen layer after a resize.
         let page = if editor.view == View::Stack {
             (len - 1 - i) / per_page
@@ -281,6 +321,7 @@ impl Panel<'_> {
             editor.page.min(pages - 1)
         };
         let start = page * per_page;
+        let mut choices = choices.skip(start);
         let pitch = (l.width() + 6) / columns as i32;
         for pos in start..len.min(start + per_page) {
             let x = 212 + ((pos - start) % columns) as i32 * pitch;
@@ -292,22 +333,8 @@ impl Panel<'_> {
                     self.layer(p, rect, index, index == i);
                 }
                 View::Effects => {
-                    let id = EFFECTS[pos].id;
-                    let active = matches!(&layer.source, Source::Native(current) if current == id);
-                    self.target(rect, Action::Source(Source::Native(id.into())));
-                    if let Some(c) = self.canvas {
-                        c.rect(x, y, pitch - 6, 44, 12, if active { ACTIVE } else { PANEL });
-                        sample(c, (x + 9, y + 11, 45, 22), pos);
-                        c.text(
-                            x + 64,
-                            y,
-                            pitch - 75,
-                            44,
-                            14,
-                            if active { MINT } else { WHITE },
-                            &effect_name(id),
-                            false,
-                        );
+                    if let Some(choice) = choices.next() {
+                        self.effect_card(rect, choice, &layer.source);
                     }
                 }
                 View::Zones => {
@@ -368,7 +395,11 @@ impl Panel<'_> {
         let entry = (x + 12, y + 38, l.width() - 242, 35);
         if let Some(c) = self.canvas {
             c.rect(x, y, l.width(), 84, 17, PANEL);
-            let hint = if let Some(problem) = issue {
+            let hint = if self.importing {
+                tr("Vérification et test hors ligne en cours…").to_owned()
+            } else if let Some(error) = &editor.import_error {
+                tr(error).to_owned()
+            } else if let Some(problem) = issue {
                 format!("{count} LED   ·   {}", tr(problem))
             } else if count > 0 {
                 format!(
@@ -384,7 +415,7 @@ impl Panel<'_> {
                 l.width() - 168,
                 30,
                 13,
-                if issue.is_some() {
+                if issue.is_some() || editor.import_error.is_some() {
                     WARNING
                 } else if count > 0 {
                     MINT
@@ -452,12 +483,17 @@ impl Panel<'_> {
 impl Layers {
     pub(super) fn controls(
         &self,
-        layout: Layout,
+        app: &App,
         p: &Profile,
+        frames: Option<&inputs::LayerFrames>,
         canvas: Option<&Canvas>,
         point: Option<(i32, i32)>,
     ) -> Option<Action> {
+        let layout = app.layout;
         let mut panel = Panel {
+            importing: app.importing.is_some(),
+            market: &app.market,
+            frames,
             canvas,
             point,
             hit: None,
@@ -465,7 +501,9 @@ impl Layers {
         panel.header(layout, p, self);
         panel.list(layout, p, self);
         panel.footer(layout, p, self);
-        panel.inspector(layout, p, self);
+        if !app.layer_settings {
+            panel.inspector(layout, p, self);
+        }
         panel.hit
     }
 }
