@@ -39,6 +39,53 @@ The stack holds up to 16 layers. Use **Base** to follow the current effect, **So
 
 **Global fade** runs from 0 (instant) to 5 seconds. Changing effects during a fade starts from the last displayed colors. A new duration applies to the next fade; setting it to zero ends the current fade immediately.
 
+### Interactive lighting
+
+Open **Lighting → Layers → Add → Effect**. The first four cards are **Typing**, **Ripple**, **Heatmap** and **Ambilight**. Add a layer above Base to keep the current background. To change only part of the setup, choose a saved zone in the inspector. Use **Canvas output** to send the mix to connected devices; **Preview only** keeps the original hardware route.
+
+![Interactive sources in the effect picker](screenshots/interactive-effects.png)
+
+**Typing** is between **Lighting** and **Layout** in the sidebar. It opens the selected keyboard effect and sends a test pulse. If no keyboard effect is selected, it reuses an existing keyboard layer or adds an additive Typing layer above the current stack. Clicking again does not create duplicates.
+
+**Keyboard activity** and **Screen capture** are separate, session-wide switches. Both start off. Selecting an effect, opening its settings, or loading a profile does not grant access. Use **Enable** and **Disable** inside the source settings. The sidebar only indicates access; it does not switch it off. Pause suspends live sampling; a game takeover, incoming WLED signal or sleep also takes priority. Hiding or removing the last applicable layer stops its reader.
+
+#### Keyboard reactions
+
+Choose a card to try it, or click a position in the preview to trigger a pulse there. Neither action enables keyboard access. Speed controls propagation and decay. Use **Palette** to remap the colors. Keyboard layers start with additive blending; switching reactions retains the layer's blend, zone, opacity and speed.
+
+The **Typing** shortcut opens the family containing your selected effect. Use the six tabs or the left and right arrow keys to browse all 65 keyboard reactions. Browsing does not change the layer until you pick a card.
+
+| Family | Reactions |
+|---|---|
+| Classic | Typing, Ripple, Heatmap, Echo rings, Cross beam, Comet, Rainfall, Nova, Frost bloom, Embers, Prism, Diamond wave, Orbit, Row sweep, Lightning |
+| Waves | Halo, Sonar, Tidal wave, Shockwave, Hourglass, Spiral, Whirlpool, Portal, Radar pulse, Vortex |
+| Shapes | Square, Hexagon, Triangle, Starburst, Pinwheel, Petals, Snowflake, Heart, Butterfly, Infinity |
+| Trails | Twin jets, Boomerang, Corkscrew, Zigzag, Laser, Railgun, Slingshot, Ricochet, Zipper, Pendulum |
+| Nature | Fireflies, Volcano, Fountain, Waterfall, Snowfall, Aurora, Blossom, Solar flare, Wind gust, Meteors |
+| Digital | Pixels, Checkerboard, Barcode, Glitch, Digital rain, Binary, Circuit, Equalizer, Scanline, Synthwave |
+
+![Ripple preview with simulated input and keyboard access off](screenshots/reactive.png)
+
+![Nature reactions with simulated key presses](screenshots/typing-nature.png)
+
+When enabled, activity from other applications also drives lighting, including when Studio is minimized. The reader samples current switch positions, not characters, and converts new presses to canvas points. Up to 64 pending positions are held in memory for at most 250 ms before rendering. No text or typing history is saved or sent to script code. Very short taps between samples can be missed. Windows reports both Enter switches as one; Studio lights the main Enter, or the keypad Enter on a standalone pad. On macOS, allow Input Monitoring if prompted.
+
+#### New native effects
+
+Open **Lighting → Effects → New effects** to browse the 30 newest animations without filtering through installed scripts. Hover for a preview, click to use one as the current effect, or click **+** to add it as a layer. The **Rust** filter includes all 102 native effects.
+
+![New native animations in the effects browser](screenshots/new-effects.png)
+
+#### Ambilight
+
+Select **Main display** to follow the primary monitor or use the arrows to pin a specific display. **Refresh** updates the list. Adjust **Left**, **Top**, **Width** and **Height** as percentages of the screen. **Full area** maps each LED to a point inside that rectangle. **Edges** projects each point to the nearest side. Choose 1–60 FPS and adjust smoothing: 0% follows changes immediately, while higher values soften them. The Ambilight preset in Layout only arranges devices; this layer supplies the colors.
+
+![Ambilight region, edges, frame rate and smoothing controls](screenshots/ambilight.png)
+
+Screen sampling is local. The runtime keeps only the latest reduced 160 × 100 image per display/rate, then maps it to LED colors. It does not save images or pass them to scripts. A pinned monitor that disappears does not silently switch to another monitor. Missing displays or denied access leave that layer transparent. On macOS, grant Screen Recording access when prompted; stopping sharing requires enabling capture again.
+
+Implementation references: Windows [switch state](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getasynckeystate) and [scaled screen copy](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt); macOS [switch state](https://developer.apple.com/documentation/coregraphics/cgeventsource/keystate%28_%3Akey%3A%29), [ScreenCaptureKit from 12.3](https://developer.apple.com/videos/play/wwdc2023/10136/) and [user cancellation](https://developer.apple.com/documentation/screencapturekit/scstreamerror/userstopped). Studio uses a Core Graphics fallback on macOS 12.0–12.2.
+
 ### Using scripts as layers
 
 - **From Effects:** click the **+** below a card’s star to add that effect without changing the base. **Add as layer** copies the current effect.
