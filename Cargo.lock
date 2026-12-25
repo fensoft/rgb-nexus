@@ -2451,11 +2451,13 @@ dependencies = [
  "rgb-hub",
  "rquickjs",
  "rustfft",
+ "serde",
  "serde_json",
  "sha2",
  "slint",
  "tiny-skia",
  "ureq",
+ "windows 0.61.3",
  "windows-sys 0.59.0",
 ]
 

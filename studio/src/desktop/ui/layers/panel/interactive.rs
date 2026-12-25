@@ -91,14 +91,21 @@ impl Panel<'_> {
             if let Some(error) = self.layer_error(i, layer, None) {
                 c.text(x + 192, y + 49, w - 204, 31, 13, WARNING, error, false);
             } else if matches!(kind, Interactive::Keyboard(_)) {
+                let ready = layer.visible && layer.opacity > 0;
                 c.text(
                     x + 192,
                     y + 49,
                     w - 204,
                     31,
                     13,
-                    MINT,
-                    "Clique sur l’aperçu pour tester.",
+                    if ready { MINT } else { WARNING },
+                    if !layer.visible {
+                        "Activer le calque"
+                    } else if layer.opacity == 0 {
+                        "0 %"
+                    } else {
+                        "Clique sur l’aperçu pour tester."
+                    },
                     false,
                 );
             }
@@ -198,7 +205,7 @@ impl Panel<'_> {
                 }
             }
             let (_, bottom, _, height) = reaction_card(l, range.len() - 1);
-            if bottom + height + 10 <= l.h - 104 {
+            if p.is_manual() && bottom + height + 10 <= l.h - 104 {
                 self.footer(l, p, editor);
             }
         }

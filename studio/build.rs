@@ -9,6 +9,7 @@ fn main() {
             .flag("-fobjc-arc")
             .compile("studio_mac");
         println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=Carbon");
         for framework in ["CoreGraphics", "ColorSync", "CoreMedia", "CoreVideo"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }

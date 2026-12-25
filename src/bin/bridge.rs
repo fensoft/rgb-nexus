@@ -9,6 +9,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[path = "hub/idle.rs"]
+mod idle;
 #[cfg(target_os = "macos")]
 #[path = "hub/mac.rs"]
 pub(crate) mod mac;
@@ -24,6 +26,7 @@ mod pipes;
 #[path = "hub/rest.rs"]
 mod rest;
 type Grid = [[u8; 3]; 132];
+type NativeColors = (Option<Vec<[u8; 3]>>, Option<(usize, [u8; 3])>);
 const BLACK: Grid = [[0; 3]; 132];
 #[derive(Default)]
 struct State {
@@ -48,6 +51,8 @@ struct State {
     gauges: Value,
     resumes: u64,
     suspended: bool,
+    stopping: bool,
+    idle: idle::Idle,
 }
 impl State {
     fn submit(&mut self, mut batch: Batch) {
@@ -84,27 +89,20 @@ impl State {
         }
     }
 
-    fn canvas_colors(
-        &self,
-        key: diagnostics::Key,
-    ) -> (Option<Vec<[u8; 3]>>, Option<(usize, bool)>) {
+    fn canvas_colors(&self, key: diagnostics::Key) -> NativeColors {
         self.surfaces.get(&key).map_or((None, None), |t| {
             self.native_colors(t.device, Instant::now())
         })
     }
-    fn native_colors(
-        &self,
-        device: u64,
-        now: Instant,
-    ) -> (Option<Vec<[u8; 3]>>, Option<(usize, bool)>) {
+    fn native_colors(&self, device: u64, now: Instant) -> NativeColors {
         if self.suspended || !self.winner().is_some_and(|w| w.0 == "native") {
             return (None, None);
         }
-        let colors = self
-            .native
-            .iter()
-            .find(|f| f.device == device)
-            .map(|f| f.colors.clone());
+        let colors = self.native.iter().find(|f| f.device == device).map(|f| {
+            let mut pixels = f.colors.clone();
+            self.attenuate(&mut pixels);
+            pixels
+        });
         let probe = self
             .probe
             .filter(|p| {
@@ -113,10 +111,10 @@ impl State {
                     && now.saturating_duration_since(p.2) < Duration::from_secs(6)
             })
             .map(|p| {
-                (
-                    p.1,
-                    (now.saturating_duration_since(p.2).as_millis() / 350) % 2 == 0,
-                )
+                let on = (now.saturating_duration_since(p.2).as_millis() / 350) % 2 == 0;
+                let mut pixel = if on { [255; 3] } else { [0; 3] };
+                self.attenuate(std::slice::from_mut(&mut pixel));
+                (p.1, pixel)
             });
         (colors, probe)
     }
@@ -152,7 +150,11 @@ impl State {
         if self.suspended {
             return None;
         }
-        let grid = self.winner()?.1;
+        let Some(mut grid) = self.winner().map(|w| w.1) else {
+            // Hold black rather than releasing to firmware if the game exits while off.
+            return (self.idle_percent() == 0).then_some((BLACK, None));
+        };
+        self.attenuate(&mut grid);
         let stamp = self.diagnostics.observe(key, self.revision, self.received?);
         Some((grid, stamp))
     }
@@ -181,6 +183,7 @@ impl State {
             "surfaces":self.surfaces.values().collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.snapshot(Instant::now()),
             "studioFrames": self.studio_frames,
+            "idlePercent": self.idle_percent(), "idleSeconds": self.idle.seconds,
             "active": a,
             "gameRGB": w.filter(|_| a != Some("desktop")).map(|v| v.1.as_flattened()),
             "gameName": a.and_then(|k| self.names.get(k)).map(String::as_str).unwrap_or(""),
@@ -196,6 +199,16 @@ impl State {
     }
 }
 static HUB: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
+static POWER: std::sync::Condvar = std::sync::Condvar::new();
+fn wait_frame(ms: u64, generation: u64) {
+    drop(
+        POWER
+            .wait_timeout_while(state(), Duration::from_millis(ms), |s| {
+                !s.suspended && s.resumes == generation
+            })
+            .unwrap(),
+    );
+}
 fn state() -> std::sync::MutexGuard<'static, State> {
     HUB.lock().unwrap()
 }
@@ -226,6 +239,7 @@ unsafe extern "system" fn power(
         }
         _ => {}
     }
+    POWER.notify_all();
     0
 }
 #[cfg(windows)]
@@ -252,6 +266,17 @@ fn main() {
     thread::spawn(move || rest::serve(server));
     outputs::run()
 }
+#[test]
+fn idle_defaults_and_sleep_override_the_game_level() {
+    let mut hub = State::default();
+    hub.set("sdk", Some([[200; 3]; 132]));
+    assert_eq!(hub.status()["idlePercent"], 100);
+    assert_eq!(hub.status()["idleSeconds"], 0);
+    hub.suspended = true;
+    assert_eq!(hub.status()["idlePercent"], 0);
+    assert!(hub.read_frame(("wled", 0)).is_none());
+}
+
 #[test]
 fn v2_gates_each_instance_and_expires_calibration() {
     let mut hub = State::default();
@@ -284,7 +309,7 @@ fn v2_gates_each_instance_and_expires_calibration() {
     };
     hub.submit(batch.clone());
     let now = Instant::now();
-    assert_eq!(hub.native_colors(41, now).1, Some((1, true)));
+    assert_eq!(hub.native_colors(41, now).1, Some((1, [255; 3])));
     assert_eq!(hub.native_colors(42, now).1, None);
     assert_eq!(hub.native_colors(41, now + Duration::from_secs(2)).1, None);
     hub.set("sdk", Some(BLACK));

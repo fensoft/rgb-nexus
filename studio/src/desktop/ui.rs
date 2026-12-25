@@ -10,8 +10,12 @@ mod frontend;
 pub(crate) mod lang;
 mod layers;
 mod layout_art;
+mod modes;
 mod palette;
+mod routines;
+mod sidebar;
 mod stage;
+mod switching;
 mod telemetry;
 pub use frontend::run;
 use frontend::{about_logo, Canvas};
@@ -36,6 +40,8 @@ fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     (v(r) << 16) | (v(g) << 8) | v(b)
 }
 struct App {
+    routines: routines::Editor,
+    automation: automation::Automation,
     keyboard_enabled: bool,
     screen_enabled: bool,
     screen_list: Vec<(String, String)>,
@@ -106,13 +112,18 @@ impl App {
     }
 
     fn new() -> Self {
-        Self::with_state(start())
+        let mut app = Self::with_state(start());
+        app.automation = automation::Automation::load();
+        app.tick_automation();
+        app
     }
     fn with_state(shared: Shared) -> Self {
         let p = shared.lock().unwrap().p.clone();
         use_language(&p.language);
         let page = 0;
         let mut app = Self {
+            routines: Default::default(),
+            automation: Default::default(),
             keyboard_enabled: false,
             screen_enabled: false,
             screen_list: vec![(String::new(), tr("Écran principal").into())],
@@ -153,11 +164,13 @@ impl App {
             error: false,
             hover: -1,
         };
+        app.layers.open = p.is_manual();
         app.sync_page();
         app
     }
     fn save(&mut self) {
         let p = self.shared.lock().unwrap().p.clone();
+        let p = self.automation.for_disk(p);
         self.error = p.save().is_err();
         #[cfg(target_os = "macos")]
         rgb_hub::mac_output::configure(&p.outputs);
@@ -197,6 +210,9 @@ impl App {
             {
                 workspace::keyboard_preview(&mut display, &s.tiles, &s.rig.boards, self.cal.target);
             }
+            if s.idle_percent < 100 {
+                brightness(&mut display, s.idle_percent.into());
+            }
             (
                 s.p.clone(),
                 display,
@@ -216,32 +232,7 @@ impl App {
             self.draw_stage(c, &p, &f);
             return;
         }
-        c.rect(0, 0, 190, l.h, 0, 0x15191f);
-        for i in 0..3 {
-            c.rect(24 + i * 8, 28 - i * 3, 5, 18 + i * 3, 5, MINT);
-        }
-        c.label(55, 17, 132, 21, WHITE, "RGB Nexus");
-        let tabs = [
-            "Éclairage",
-            "Disposition",
-            "Entrées / Jeux",
-            "Réglages",
-            "Marketplace",
-            "Sortie",
-        ];
-        for (i, name) in tabs.iter().enumerate() {
-            let y = l.tab_tops()[i];
-            let on = self.tab == i && !self.typing_active(&p);
-            if on {
-                c.rect(10, y, 170, 44, 14, 0x203b37);
-                c.rect(10, y + 8, 4, 28, 5, MINT);
-            }
-            let col = if on { MINT } else { DIM };
-            c.label(25, y + 5, 28, 19, col, ["☼", "⌨", "◈", "⚙", "▦", "▣"][i]);
-            c.label(56, y + 5, 120, 17, col, name);
-        }
-        self.draw_typing_shortcut(c, &p);
-        c.text(220, 9, 400, 52, 29, WHITE, tabs[self.tab], false);
+        self.draw_sidebar(c, &p);
         if self.tab == 4 {
             self.market.draw(c, &p);
         }
@@ -268,23 +259,10 @@ impl App {
                 self.draw_palette(c, &p);
                 return;
             }
-            c.rect(398, 16, 260, 42, 15, 0x0b0f14);
-            for (i, label) in ["Effets", "Calques"].iter().enumerate() {
-                let active = self.layers.open == (i == 1);
-                let x = 402 + i as i32 * 127;
-                if active {
-                    c.rect(x, 20, 125, 34, 11, 0x203b37);
-                }
-                c.text(
-                    x,
-                    20,
-                    125,
-                    34,
-                    15,
-                    if active { MINT } else { DIM },
-                    label,
-                    true,
-                );
+            if self.layers.open && !self.typing_active(&p) {
+                self.draw_mode_switch(c, &p);
+            } else if p.is_manual() && !self.layers.open {
+                c.button(455, 19, 200, "Retour aux calques", false);
             }
             c.button(
                 l.panel() - 145,
@@ -361,10 +339,14 @@ impl App {
             }
         }
         if self.tab == 0 && self.layers.open {
-            if !indexed {
+            if !indexed && p.is_manual() {
                 self.lighting_rings(c, &p);
             }
-            self.draw_layers(c, &p);
+            if p.is_manual() || self.typing_active(&p) {
+                self.draw_layers(c, &p);
+            } else {
+                self.draw_auto_layers(c, &p);
+            }
             if self.layer_settings {
                 self.draw_layer_settings(c, &p);
             }
@@ -446,23 +428,10 @@ impl App {
             }
             let mid = 212 + l.width() / 2;
             let nav = l.h - 94;
-            if p.solo || p.mix.layers != [compositor::Layer::default()] {
-                c.button(
-                    212 + l.width() - 172,
-                    nav,
-                    172,
-                    if p.solo {
-                        "Reprendre les calques"
-                    } else {
-                        "Effet seul"
-                    },
-                    p.solo,
-                );
-            }
-            let room = p.mix.layers.len() < compositor::MAX_LAYERS;
+            let room = p.is_manual() && p.mix.layers.len() < compositor::MAX_LAYERS;
             if room {
                 c.button(212, nav, 172, "Ajouter en calque", false);
-            } else {
+            } else if p.is_manual() {
                 c.text(212, nav, 172, 34, 13, DIM, "16 / 16", true);
             }
             c.button(mid - 100, nav, 42, "‹", false);
@@ -596,7 +565,7 @@ impl App {
                 }
                 c.text(
                     x + cw - 25,
-                    y + 1,
+                    y + if room { 1 } else { 9 },
                     24,
                     23,
                     17,
@@ -919,7 +888,11 @@ impl App {
                 ),
             );
         }
+        if self.tab == 6 {
+            self.draw_routines(c, &p);
+        }
         if self.tab == 3 {
+            c.button(588, 19, 226, "Automatisation", false);
             c.label(216, 98, 750, 21, WHITE, "Langue");
             c.button(
                 216,
@@ -946,7 +919,7 @@ impl App {
             );
             c.label(338, 455, 450, 16, DIM, "Created by Fensoft");
             c.button(820, 437, 228, "github.com/fensoft", true);
-            c.label(216,531,850,16,DIM,if cfg!(target_os="macos") { "Closing the window keeps lighting active. Use the menu bar to reopen Studio." } else { "Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir." });
+            c.label(216,531,850,16,DIM,if !self.automation.config.close_to_tray {"Fermer la fenêtre quitte RGB Nexus."} else if cfg!(target_os="macos") { "Closing the window keeps lighting active. Use the menu bar to reopen Studio." } else { "Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir." });
             c.button(217, 581, 200, "Quitter RGB Nexus", false);
         }
         c.rect(190, l.h - 53, l.w - 190, 1, 0, 0x2a303a);
@@ -996,7 +969,20 @@ impl App {
             825,
             15,
             MINT,
-            &format!("●    {source}    {}", game),
+            &format!(
+                "●    {}    {}    {}",
+                tr(source),
+                game,
+                if self.tab != 6
+                    && (self.automation.current.is_some()
+                        || self.automation.manual
+                        || self.automation.idle_percent < 100)
+                {
+                    &self.automation.status
+                } else {
+                    ""
+                }
+            ),
         );
         c.label(l.w - 119, l.h - 43, 104, 14, DIM, "RGB NEXUS");
     }
@@ -1006,31 +992,20 @@ impl App {
             return false;
         }
         if x < 190 {
-            if (10..180).contains(&x) && (layers::TYPING_Y..layers::TYPING_Y + 44).contains(&y) {
-                self.open_typing();
-                return false;
-            }
-            for (i, top) in self.layout.tab_tops().into_iter().enumerate() {
-                if (top..top + 44).contains(&y) {
-                    self.palette.active = false;
-                    self.layer_settings = false;
-                    self.layers.selection.clear();
-                    self.hover = -1;
-                    if self.editing_stage() {
-                        self.leave_stage();
-                    }
-                    self.end_calibration();
-                    self.picker = None;
-                    self.tab = i;
-                    if i == 0 {
-                        self.sync_page();
-                    }
-                }
-            }
+            self.sidebar_click(x, y);
+            return false;
+        }
+        if self.tab == 6 {
+            self.routines_click(x, y);
             return false;
         }
         if self.picker.is_some() {
             self.picker_click(x, y);
+            return false;
+        }
+        if self.tab == 3 && (588..814).contains(&x) && (19..55).contains(&y) {
+            self.tab = 6;
+            self.automation.refresh_login();
             return false;
         }
         if self.tab == 1 && !self.cal.editing {
@@ -1101,27 +1076,25 @@ impl App {
                 self.palette_click(x, y);
                 return false;
             }
-            if (398..658).contains(&x) && (16..58).contains(&y) {
-                self.layer_settings = false;
-                self.layers.open = x >= 528;
-                let mut g = self.shared.lock().unwrap();
-                if self.layers.open {
-                    g.p.solo = false;
-                } else {
-                    g.p.play_effect();
-                }
-                self.hover = -1;
-                if !self.layers.open {
-                    self.layers.close();
-                }
-                return false;
-            }
             if (19..55).contains(&y) && (l.panel() - 145..l.panel() - 29).contains(&x) {
                 let mut s = self.shared.lock().unwrap();
                 s.paused = !s.paused;
                 return false;
             }
+            let (manual, typing) = {
+                let state = self.shared.lock().unwrap();
+                (state.p.is_manual(), self.typing_active(&state.p))
+            };
             if self.layers.open {
+                if !typing {
+                    if self.mode_switch_click(x, y) {
+                        return false;
+                    }
+                    if !manual {
+                        self.auto_layers_click(x, y);
+                        return false;
+                    }
+                }
                 if self.layer_settings {
                     if x >= l.panel() {
                         if (85..121).contains(&y) {
@@ -1142,22 +1115,17 @@ impl App {
                 }
                 return false;
             }
-            if (l.h - 94..l.h - 58).contains(&y) && (212..384).contains(&x) {
+            if manual && (455..655).contains(&x) && (19..55).contains(&y) {
+                self.layers.show_stack();
+                self.hover = -1;
+                return false;
+            }
+            if manual && (l.h - 94..l.h - 58).contains(&y) && (212..384).contains(&x) {
                 self.add_library_layer(None);
                 return false;
             }
-            if (l.h - 94..l.h - 58).contains(&y)
-                && (212 + l.width() - 172..212 + l.width()).contains(&x)
-            {
-                let mut g = self.shared.lock().unwrap();
-                if g.p.solo || g.p.mix.layers != [compositor::Layer::default()] {
-                    g.p.solo = !g.p.solo;
-                    self.hover = -1;
-                    return false;
-                }
-            }
             if let Some((j, true)) = l.card(x, y) {
-                if (y - l.grid()) % 46 >= 22 {
+                if manual && (y - l.grid()) % 46 >= 22 {
                     self.add_library_layer(Some(j));
                     return false;
                 }
@@ -1304,7 +1272,6 @@ impl App {
                         254..=403 if p.mode == 1 => {
                             let dy = y - 254;
                             if dx % 62 < 56 && dy % 50 < 44 {
-                                p.play_effect();
                                 p.fixed = COLORS[(dy / 50 * 4 + dx / 62) as usize];
                             }
                             -1

@@ -1,6 +1,9 @@
 //! AppKit must be called on the Slint event thread. Only power changes bypass
 //! the event queue so the output workers see sleep before the process freezes.
 use crate::desktop::ui::lang::tr;
+#[path = "platform_shortcuts.rs"]
+mod shortcuts;
+pub use shortcuts::set_shortcut;
 use std::cell::Cell;
 use std::ffi::{c_char, CStr, CString, OsStr};
 use std::os::unix::ffi::OsStrExt;
@@ -11,6 +14,11 @@ extern "C" {
     fn CGRequestListenEventAccess() -> bool;
     fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
     fn studio_install(tray: bool, power: extern "C" fn(bool)) -> bool;
+    fn studio_foreground_app() -> *mut c_char;
+    fn studio_local_minute() -> u16;
+    fn studio_shortcut(id: i32, modifiers: u8, key: u8) -> bool;
+    fn studio_login_state() -> i32;
+    fn studio_set_login(enabled: bool, hidden: bool) -> bool;
     fn studio_set_title(action: i32, title: *const c_char);
     fn studio_poll() -> i32;
     fn studio_hide();
@@ -19,6 +27,46 @@ extern "C" {
     fn studio_open_url(url: *const c_char);
     fn studio_choose_backup(save: bool, kind: u8, path: *mut *mut c_char) -> i32;
     fn studio_free_path(path: *mut c_char);
+}
+
+pub fn foreground_app() -> Option<String> {
+    unsafe {
+        let id = studio_foreground_app();
+        if id.is_null() {
+            return None;
+        }
+        let app = CStr::from_ptr(id).to_str().ok().map(str::to_owned);
+        studio_free_path(id);
+        app
+    }
+}
+
+pub fn local_minute() -> u16 {
+    unsafe { studio_local_minute() }
+}
+
+fn native_shortcut(id: i32, modifiers: u8, key: u8) -> bool {
+    unsafe { studio_shortcut(id, modifiers, key) }
+}
+
+pub fn login_state() -> Result<(bool, bool), String> {
+    match unsafe { studio_login_state() } {
+        0 => Ok((false, false)),
+        1 => Ok((true, false)),
+        2 => Ok((true, true)),
+        _ => Err(tr("Impossible de lire le démarrage à la connexion").into()),
+    }
+}
+
+pub fn set_login(enabled: bool, hidden: bool) -> Result<(), String> {
+    if login_state()?.1 {
+        return Err(tr("Démarrage géré par une autre installation").into());
+    }
+    if unsafe { studio_set_login(enabled, hidden) } {
+        Ok(())
+    } else {
+        Err(tr("Impossible de modifier le démarrage à la connexion").into())
+    }
 }
 
 pub fn request_keyboard_access() -> bool {
@@ -57,7 +105,7 @@ pub fn install() -> bool {
 }
 
 thread_local! {
-    static TITLES: Cell<[&'static str; 4]> = const { Cell::new([""; 4]) };
+    static TITLES: Cell<[&'static str; 6]> = const { Cell::new([""; 6]) };
 }
 
 fn update_menu(paused: bool) {
@@ -66,6 +114,8 @@ fn update_menu(paused: bool) {
         tr(if paused { "Reprendre" } else { "Pause" }),
         tr("Effet suivant"),
         tr("Quitter"),
+        tr("Profil suivant"),
+        tr("Retour en automatique"),
     ];
     let previous = TITLES.replace(titles);
     for (index, label) in titles.into_iter().enumerate() {
@@ -78,7 +128,12 @@ fn update_menu(paused: bool) {
 
 pub fn poll(paused: bool) -> i32 {
     update_menu(paused);
-    unsafe { studio_poll() }
+    let event = unsafe { studio_poll() };
+    if event >= 100 {
+        shortcuts::action(event - 100)
+    } else {
+        event
+    }
 }
 
 pub fn hide() {
@@ -90,7 +145,8 @@ pub fn focus() {
 }
 
 pub fn cleanup() {
-    TITLES.set([""; 4]);
+    shortcuts::cleanup();
+    TITLES.set([""; 6]);
     unsafe { studio_cleanup() }
 }
 

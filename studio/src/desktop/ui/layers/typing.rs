@@ -1,8 +1,6 @@
 //! Direct navigation to a keyboard layer. This never grants input access.
 use super::*;
 
-pub(in super::super) const TYPING_Y: i32 = 144;
-
 pub(super) const GROUPS: [(&str, std::ops::Range<usize>); 6] = [
     ("Classiques", 0..15),
     ("Ondes", 15..25),
@@ -63,16 +61,6 @@ fn test_point(p: &Profile, layer: &Layer, tiles: &[workspace::Tile]) -> Option<[
 
 impl App {
     pub(in super::super) fn open_typing(&mut self) {
-        if self.editing_stage() {
-            self.leave_stage();
-        }
-        self.end_calibration();
-        self.picker = None;
-        self.palette.active = false;
-        self.layer_settings = false;
-        self.hover = -1;
-        self.tab = 0;
-
         let shared = self.shared.clone();
         let mut g = shared.lock().unwrap();
         let index = match target(&g.p.mix.layers, self.layers.selected) {
@@ -128,6 +116,7 @@ impl App {
 
     pub(in super::super) fn typing_active(&self, p: &Profile) -> bool {
         self.tab == 0
+            && !p.is_manual()
             && self.layers.open
             && self.layers.view == View::Interactive
             && !self.palette.active
@@ -137,16 +126,9 @@ impl App {
             )
     }
 
-    pub(in super::super) fn draw_typing_shortcut(&self, c: &Canvas, p: &Profile) {
-        let y = TYPING_Y;
+    pub(in super::super) fn draw_typing_shortcut(&self, c: &Canvas, p: &Profile, y: i32, ink: u32) {
         let kind = target(&p.mix.layers, self.layers.selected)
             .and_then(|i| Interactive::from_source(&p.mix.layers[i].source));
-        let active = self.typing_active(p);
-        let ink = if active { MINT } else { DIM };
-        if active {
-            c.rect(10, y, 170, 44, 14, 0x203b37);
-            c.rect(10, y + 8, 4, 28, 5, MINT);
-        }
         // Three keycaps and the raised center key mirror the keyboard controls.
         for (dx, dy) in [(0, 0), (7, 0), (14, 0), (7, -8)] {
             c.rect(
@@ -167,11 +149,6 @@ impl App {
         }
         if self.keyboard_enabled {
             c.rect(162, y + 19, 7, 7, 7, MINT);
-        }
-        if self.screen_enabled {
-            let top = self.layout.h - 115;
-            c.rect(24, top + 14, 6, 6, 6, MINT);
-            c.text(37, top, 145, 34, 13, DIM, "Capture d’écran", false);
         }
     }
 }

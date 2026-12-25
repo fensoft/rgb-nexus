@@ -932,8 +932,8 @@ fn stream(
             if !canvas {
                 lighting::map_native(key.0, t, colors);
             }
-            if let Some((i, on)) = probe {
-                colors[i] = if on { [255; 3] } else { [0; 3] };
+            if let Some((i, color)) = probe {
+                colors[i] = color;
             }
         }
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
@@ -975,10 +975,7 @@ fn stream(
             }
         }
         let interval = device.interval.max(lighting::interval(device.kind.id()));
-        #[cfg(target_os = "macos")]
-        mac::wait_frame(interval, generation);
-        #[cfg(not(target_os = "macos"))]
-        wait(interval);
+        wait_frame(interval, generation);
     }
     if last.is_some() {
         device.release()
@@ -1122,6 +1119,7 @@ fn input_handles() -> Option<Vec<usize>> {
 }
 
 pub fn run() {
+    let mut idle = idle::Settings::default();
     #[cfg(windows)]
     let mut snapshot: Option<(Vec<usize>, Arc<HidApi>, Instant)> = None;
     #[cfg(not(target_os = "macos"))]
@@ -1133,6 +1131,7 @@ pub fn run() {
     #[cfg(not(target_os = "macos"))]
     let mut stamp = None;
     loop {
+        idle.poll();
         #[cfg(target_os = "macos")]
         {
             let next = mac::CONFIG.lock().unwrap().clone();

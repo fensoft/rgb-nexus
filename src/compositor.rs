@@ -345,7 +345,7 @@ pub fn script_params(params: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-fn script_id(id: &str) -> bool {
+pub fn script_id(id: &str) -> bool {
     if let Some(key) = id
         .strip_prefix("market:")
         .or_else(|| id.strip_prefix("user:"))

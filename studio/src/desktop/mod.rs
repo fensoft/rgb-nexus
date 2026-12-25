@@ -9,9 +9,11 @@ use std::{
     time::{Duration, Instant},
 };
 mod audio;
+mod automation;
 mod bindings;
 mod canvas;
 mod capture;
+mod composition_modes;
 mod inputs;
 mod interaction;
 mod native;
@@ -139,6 +141,7 @@ pub use ui::run;
 use workspace::composition::{brightness, Plan, Playback};
 #[derive(Clone, PartialEq)]
 pub struct Profile {
+    composition: composition_modes::Modes,
     solo: bool,
     mix: Arc<compositor::Mix>,
     scene: Arc<scene::Scene>,
@@ -164,6 +167,7 @@ pub struct Profile {
 impl Default for Profile {
     fn default() -> Self {
         Self {
+            composition: Default::default(),
             solo: false,
             mix: Default::default(),
             scene: Default::default(),
@@ -232,7 +236,7 @@ impl Profile {
     }
 
     pub fn encode(&self) -> String {
-        json!({"version":2,"solo":self.solo,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"version":2,"composition":self.composition,"solo":self.solo,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
@@ -299,6 +303,13 @@ impl Profile {
             p.positions = Arc::new(v["positions"].clone());
         }
         p.restore_positions(&v["keys"]);
+        if v["version"] == 2 {
+            p.restore_composition(
+                serde_json::from_value::<composition_modes::Modes>(v["composition"].clone())
+                    .ok()
+                    .filter(|modes| modes.valid(&p.mix)),
+            );
+        }
         p
     }
     fn switch_model(&mut self, id: String) {
@@ -429,6 +440,7 @@ struct State {
     output_errors: Value,
     bridge_online: bool,
     suspended: bool,
+    idle_percent: u8,
     devices: Value,
     render: diagnostics::Meter,
     script_render: Option<Arc<Mutex<diagnostics::Meter>>>,
@@ -455,6 +467,7 @@ impl State {
             && self.native_channel
             && self.rig.v2
             && !self.suspended
+            && self.idle_percent != 0
             && self.rig.probe.is_none()
             && (self.active == "rust" || (cfg!(target_os = "macos") && self.active == "desktop"))
     }
@@ -552,6 +565,11 @@ impl State {
         self.rig.status(&mut v);
         self.bridge_online = v.is_object();
         self.suspended = v["suspended"] == true;
+        self.idle_percent = if self.suspended {
+            0
+        } else {
+            v["idlePercent"].as_u64().unwrap_or(100).min(100) as u8
+        };
         self.devices = v
             .get_mut("diagnostics")
             .map(Value::take)
@@ -624,6 +642,7 @@ fn initial(p: Profile) -> Shared {
         output_errors: Value::Null,
         bridge_online: false,
         suspended: false,
+        idle_percent: 100,
         devices: Value::Null,
         render: Default::default(),
         script_render: None,
@@ -648,7 +667,7 @@ fn initial(p: Profile) -> Shared {
 fn start() -> Shared {
     let mut p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
     if std::env::args_os().any(|a| a == "--play-effect") {
-        p.play_effect();
+        p.launch_effect();
     }
     #[cfg(target_os = "macos")]
     {
@@ -768,6 +787,7 @@ fn start_engine(
                     g.preview_scene && g.visible,
                     g.identify.is_some() || g.led_test.is_some(),
                     g.suspended
+                        || g.idle_percent == 0
                         || g.game_frame.is_some()
                         || !matches!(g.active.as_str(), "rust" | "desktop" | ""),
                     g.library_revision,

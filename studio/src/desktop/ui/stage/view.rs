@@ -212,7 +212,7 @@ impl App {
         view: View,
         editor: bool,
     ) {
-        let (live, tiles, boards, external, mut backdrop, points, plan, scripts) = {
+        let (live, tiles, boards, external, mut backdrop, points, plan, scripts, idle) = {
             let g = self.shared.lock().unwrap();
             (
                 g.surfaces.clone(),
@@ -223,6 +223,7 @@ impl App {
                 g.preview_points.clone(),
                 g.plan.clone(),
                 g.layer_frames.clone(),
+                g.idle_percent,
             )
         };
         // Hover uses the already compiled points. It never calls a driver or
@@ -259,7 +260,7 @@ impl App {
                     p.solo || !p.base_visible(),
                 );
             }
-            brightness(&mut preview, p.level);
+            brightness(&mut preview, p.level * i32::from(idle) / 100);
             if backdrop.len() == workspace::BACKDROP_LEN && points.len() >= workspace::BACKDROP_LEN
             {
                 backdrop.copy_from_slice(
@@ -268,6 +269,9 @@ impl App {
             }
             preview.as_slice()
         } else {
+            if idle < 100 {
+                brightness(&mut backdrop, idle.into());
+            }
             f
         };
         let (x, y, w, h) = view.clip;

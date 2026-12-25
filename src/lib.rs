@@ -13,6 +13,7 @@ pub mod mac_output {
     pub use crate::mac_bridge::mac::{configure, send, send_batch, start, status, stop, suspend};
 }
 pub mod plugins;
+pub mod power;
 pub mod scene;
 pub use effects::*;
 pub type Frame = [[u8; 3]; 87];

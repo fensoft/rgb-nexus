@@ -31,20 +31,10 @@ pub fn send_batch(batch: Batch) -> bool {
     !hub.suspended
 }
 
-static POWER: std::sync::Condvar = std::sync::Condvar::new();
-pub(super) fn wait_frame(ms: u64, generation: u64) {
-    drop(
-        POWER
-            .wait_timeout_while(state(), Duration::from_millis(ms), |s| {
-                !s.suspended && s.resumes == generation
-            })
-            .unwrap(),
-    );
-}
-
 pub fn stop() {
     {
         let mut s = state();
+        s.stopping = true;
         s.suspended = true;
         s.set("desktop", None);
         s.set("native", None);

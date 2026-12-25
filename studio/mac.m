@@ -1,5 +1,6 @@
 // Cocoa integration only. Slint/winit owns the application delegate and event loop.
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -62,13 +63,14 @@ typedef void (*PowerCallback)(bool);
     if (!_item.button.image) _item.button.title = @"RGB";
     _item.button.toolTip = @"RGB Nexus";
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"RGB Nexus"];
-    for (NSInteger i = 0; i < 4; ++i) {
-        if (i == 1 || i == 3) [menu addItem:NSMenuItem.separatorItem];
+    for (NSNumber *command in @[@1, @2, @3, @5, @6, @4]) {
+        NSInteger action = command.integerValue;
+        if (action == 2 || action == 4) [menu addItem:NSMenuItem.separatorItem];
         NSMenuItem *item = [menu addItemWithTitle:@""
                                           action:@selector(selected:)
-                                   keyEquivalent:i == 3 ? @"q" : @""];
+                                   keyEquivalent:action == 4 ? @"q" : @""];
         item.target = self;
-        item.tag = i + 1;
+        item.tag = action;
     }
     _item.menu = menu;
 }
@@ -76,6 +78,131 @@ typedef void (*PowerCallback)(bool);
 
 static StudioMenu *menu;
 static int lockFile = -1;
+
+char *studio_foreground_app(void) {
+    @autoreleasepool {
+        NSRunningApplication *app = NSWorkspace.sharedWorkspace.frontmostApplication;
+        if (app.processIdentifier == getpid()) return NULL;
+        NSString *identifier = app.bundleIdentifier;
+        return identifier.length ? strdup(identifier.UTF8String) : NULL;
+    }
+}
+
+uint16_t studio_local_minute(void) {
+    @autoreleasepool {
+        NSDateComponents *time = [NSCalendar.currentCalendar
+            components:NSCalendarUnitHour | NSCalendarUnitMinute fromDate:NSDate.date];
+        return (uint16_t)(time.hour * 60 + time.minute);
+    }
+}
+
+// Register only the configured chords; a hotkey does not need Input Monitoring.
+static EventHandlerRef shortcutHandler;
+static EventHotKeyRef shortcuts[16];
+static OSStatus shortcutPressed(EventHandlerCallRef next, EventRef event, void *context) {
+    EventHotKeyID hotkey;
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+                          sizeof(hotkey), NULL, &hotkey) != noErr ||
+        hotkey.signature != 'RgbN') return eventNotHandledErr;
+    [menu enqueue:100 + (int)hotkey.id];
+    return noErr;
+}
+
+// Resolve letters in the selected keyboard layout, not just US QWERTY.
+static int keyCodeForShortcut(uint8_t key) {
+    static const int functions[] = {kVK_F1,kVK_F2,kVK_F3,kVK_F4,kVK_F5,kVK_F6,
+                                    kVK_F7,kVK_F8,kVK_F9,kVK_F10,kVK_F11,kVK_F12};
+    static const int digits[] = {kVK_ANSI_0,kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,
+                                 kVK_ANSI_5,kVK_ANSI_6,kVK_ANSI_7,kVK_ANSI_8,kVK_ANSI_9};
+    if (key >= 112 && key <= 123) return functions[key - 112];
+    if (key >= '0' && key <= '9') return digits[key - '0'];
+    if (key < 'A' || key > 'Z') return -1;
+    TISInputSourceRef source = TISCopyCurrentKeyboardLayoutInputSource();
+    if (!source) return -1;
+    CFDataRef data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData);
+    int result = -1;
+    if (data) {
+        const UCKeyboardLayout *layout = (const UCKeyboardLayout *)CFDataGetBytePtr(data);
+        for (UInt16 code = 0; code < 128; ++code) {
+            UInt32 dead = 0;
+            UniChar text[4];
+            UniCharCount length = 0;
+            if (UCKeyTranslate(layout, code, kUCKeyActionDisplay, 0, LMGetKbdType(),
+                               kUCKeyTranslateNoDeadKeysMask, &dead, 4, &length, text) == noErr &&
+                length == 1 && (text[0] == key || text[0] == key + ('a' - 'A'))) {
+                result = code;
+                break;
+            }
+        }
+    }
+    CFRelease(source);
+    return result;
+}
+
+bool studio_shortcut(int token, uint8_t modifiers, uint8_t key) {
+    if (!menu || token < 1 || token > 16) return false;
+    EventHotKeyRef *ref = &shortcuts[token - 1];
+    if (!key) {
+        if (*ref && UnregisterEventHotKey(*ref) != noErr) return false;
+        *ref = NULL;
+        return true;
+    }
+    int code = keyCodeForShortcut(key);
+    if (code < 0 || *ref) return false;
+    if (!shortcutHandler) {
+        EventTypeSpec pressed = {kEventClassKeyboard, kEventHotKeyPressed};
+        if (InstallApplicationEventHandler(shortcutPressed, 1, &pressed, NULL, &shortcutHandler)
+            != noErr) return false;
+    }
+    UInt32 flags = (modifiers & 1 ? controlKey : 0) | (modifiers & 2 ? optionKey : 0) |
+                   (modifiers & 4 ? shiftKey : 0) | (modifiers & 8 ? cmdKey : 0);
+    EventHotKeyID hotkey = {'RgbN', (UInt32)token};
+    EventHotKeyRef registered = NULL;
+    if (RegisterEventHotKey(code, flags, hotkey, GetApplicationEventTarget(), 0,
+                            &registered) != noErr) return false;
+    *ref = registered;
+    return true;
+}
+
+// A user LaunchAgent works on macOS 12 as well as newer versions. Write the
+// arguments as an array, never a shell command. No bootstrap: next login only.
+static NSString *const agentLabel = @"info.fensoft.rgbhub.studio.login";
+static NSURL *loginAgentURL(void) {
+    NSURL *library = [NSFileManager.defaultManager URLsForDirectory:NSLibraryDirectory
+                                                          inDomains:NSUserDomainMask].firstObject;
+    return [[library URLByAppendingPathComponent:@"LaunchAgents" isDirectory:YES]
+            URLByAppendingPathComponent:[agentLabel stringByAppendingPathExtension:@"plist"]];
+}
+
+int studio_login_state(void) {
+    @autoreleasepool {
+        NSURL *url = loginAgentURL();
+        if (!url) return -1;
+        NSError *error = nil;
+        NSDictionary *agent = [NSDictionary dictionaryWithContentsOfURL:url error:&error];
+        if (!agent) return [error.domain isEqual:NSCocoaErrorDomain] &&
+                            error.code == NSFileReadNoSuchFileError ? 0 : -1;
+        NSString *exe = NSBundle.mainBundle.executablePath;
+        if (!exe || ![agent[@"Label"] isEqual:agentLabel]) return 2;
+        NSArray *args = agent[@"ProgramArguments"];
+        return [args isEqual:@[exe]] || [args isEqual:@[exe, @"--tray"]] ? 1 : 2;
+    }
+}
+
+bool studio_set_login(bool enabled, bool hidden) {
+    @autoreleasepool {
+        NSURL *url = loginAgentURL();
+        NSFileManager *fm = NSFileManager.defaultManager;
+        if (!url) return false;
+        if (!enabled) return ![fm fileExistsAtPath:url.path] || [fm removeItemAtURL:url error:NULL];
+        NSString *exe = NSBundle.mainBundle.executablePath;
+        if (!exe || ![fm createDirectoryAtURL:url.URLByDeletingLastPathComponent
+                    withIntermediateDirectories:YES attributes:nil error:NULL]) return false;
+        NSDictionary *agent = @{@"Label":agentLabel, @"RunAtLoad":@YES,
+                                @"ProgramArguments":hidden ? @[exe, @"--tray"] : @[exe]};
+        return [agent writeToURL:url error:NULL];
+    }
+}
 
 bool studio_install(bool tray, PowerCallback power) {
     @autoreleasepool {
@@ -144,6 +271,9 @@ void studio_focus(void) {
 void studio_cleanup(void) {
     @autoreleasepool {
         if (!menu) return;
+        for (int token = 1; token <= 16; ++token) studio_shortcut(token, 0, 0);
+        if (shortcutHandler) RemoveEventHandler(shortcutHandler);
+        shortcutHandler = NULL;
         [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kCoreEventClass
                                                                         andEventID:kAEReopenApplication];
         [NSNotificationCenter.defaultCenter removeObserver:menu];

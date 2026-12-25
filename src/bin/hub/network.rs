@@ -169,7 +169,8 @@ fn http(url: &str, data: Value) -> Result<()> {
     }
     Ok(())
 }
-type Sender = Box<dyn FnMut(&Grid, u8, Option<&[Color]>) -> Result<()>>;
+// Some bulbs normalize RGB to a hue and use a separate brightness channel.
+type Sender = Box<dyn FnMut(&Grid, u8, Option<&[Color]>, u8) -> Result<()>>;
 fn open(id: &str, cfg: &Value) -> Result<Sender> {
     if id == "adalight" {
         let path = required(cfg, "port")?;
@@ -188,7 +189,7 @@ fn open(id: &str, cfg: &Value) -> Result<Sender> {
             .timeout(Duration::from_millis(500))
             .open()?;
         let c = cfg.clone();
-        return Ok(Box::new(move |g, _, native| {
+        return Ok(Box::new(move |g, _, native, _| {
             let data = native.map_or_else(|| ada(&pixels(g, &c, 4096)), ada);
             Ok(port.write_all(&data)?)
         }));
@@ -223,11 +224,35 @@ fn open(id: &str, cfg: &Value) -> Result<Sender> {
             return Err("HA authentication rejected".into());
         }
         let mut n = 0u64;
-        return Ok(Box::new(move |g, _, _| {
+        // The socket can be replaced while the lamp still remembers a low
+        // brightness. Only restore the same endpoint, never a new destination.
+        static RESTORE: Mutex<Option<(String, String)>> = Mutex::new(None);
+        let target = (url, entity);
+        return Ok(Box::new(move |g, _, _, percent| {
             n += 1;
-            ws.send(Message::Text(json!({"id":n,"type":"call_service","domain":"light","service":"turn_on","service_data":{"entity_id":entity,"rgb_color":zone(g,0,1)}}).to_string().into()))?;
+            let mut data = json!({"entity_id":target.1});
+            let restore = {
+                let mut pending = RESTORE.lock().unwrap();
+                if percent < 100 && pending.as_ref() != Some(&target) {
+                    *pending = Some(target.clone());
+                }
+                pending.as_ref() == Some(&target)
+            };
+            let service = if percent == 0 {
+                "turn_off"
+            } else {
+                data["rgb_color"] = json!(zone(g, 0, 1));
+                if restore {
+                    data["brightness_pct"] = json!(percent);
+                }
+                "turn_on"
+            };
+            ws.send(Message::Text(json!({"id":n,"type":"call_service","domain":"light","service":service,"service_data":data}).to_string().into()))?;
             if reply(&mut ws)?["success"] != true {
                 return Err("HA light call failed".into());
+            }
+            if percent == 100 && restore {
+                *RESTORE.lock().unwrap() = None;
             }
             Ok(())
         }));
@@ -235,13 +260,13 @@ fn open(id: &str, cfg: &Value) -> Result<Sender> {
     let ip: IpAddr = host.parse()?;
     if id == "yeelight" {
         let mut socket = io::BufReader::new(tcp((ip, 55443).into())?);
-        return Ok(Box::new(move |g, seq, _| {
+        return Ok(Box::new(move |g, seq, _, percent| {
             let [r, g, b] = zone(g, 0, 1);
             let rgb = u32::from_be_bytes([0, r, g, b]);
             let cmd = if rgb == 0 {
                 json!({"id":seq,"method":"set_power","params":["off","sudden",0]})
             } else {
-                json!({"id":seq,"method":"set_scene","params":["color",rgb,100]})
+                json!({"id":seq,"method":"set_scene","params":["color",rgb,percent]})
             };
             write!(socket.get_mut(), "{}\r\n", cmd)?;
             for _ in 0..10 {
@@ -264,7 +289,7 @@ fn open(id: &str, cfg: &Value) -> Result<Sender> {
             required(cfg, "token")?,
             cfg["light"].as_u64().unwrap_or(1)
         );
-        return Ok(Box::new(move |g, _, _| {
+        return Ok(Box::new(move |g, _, _, _| {
             let [h, s, v] = hsv(zone(g, 0, 1));
             http(
                 &url,
@@ -285,16 +310,50 @@ fn open(id: &str, cfg: &Value) -> Result<Sender> {
     let socket = UdpSocket::bind("0.0.0.0:0")?;
     let cfg = cfg.clone();
     let kind = id.to_owned();
-    Ok(Box::new(move |g, seq, native| {
+    Ok(Box::new(move |g, seq, native, _| {
         for (port, b) in output_packets(&kind, &cfg, g, seq, native)? {
             socket.send_to(&b, (ip, port))?;
         }
         Ok(())
     }))
 }
-pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result<()> {
+struct RemoteFrame {
+    frame: Option<(Grid, Option<Instant>)>,
+    native: Option<Vec<Color>>,
+    percent: u8,
+    sleep: bool,
+}
+
+// Unlike a normal stop, sleep gets one last black frame on an already active
+// transport. Never open a connection for it or queue it across a resume.
+fn snapshot(hub: &mut State, id: &'static str, generation: u64, quit: bool) -> Option<RemoteFrame> {
+    if hub.stopping || hub.resumes != generation {
+        return None;
+    }
+    if hub.suspended {
+        return hub.outputs.contains_key(id).then_some(RemoteFrame {
+            frame: Some((BLACK, None)),
+            native: None,
+            percent: 0,
+            sleep: true,
+        });
+    }
+    (!quit).then(|| RemoteFrame {
+        frame: hub.read_frame((id, 0)),
+        native: hub.canvas_colors((id, 0)).0,
+        percent: hub.idle_percent(),
+        sleep: false,
+    })
+}
+
+pub(super) fn stream(
+    id: &'static str,
+    cfg: &Value,
+    quit: &AtomicBool,
+    generation: u64,
+) -> Result<()> {
     if id == "mqtt" {
-        return mqtt::stream(cfg, quit);
+        return mqtt::stream(cfg, quit, generation);
     }
     let mut send = open(id, cfg)?;
     register((id, 0), None, 1, None);
@@ -312,25 +371,33 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
         "govee" => 250,
         _ => 10,
     };
-    while !quit.load(Ordering::Relaxed) {
+    loop {
         let delay = interval(id).max(limit);
-        let (sample, native) = {
-            let mut s = state();
-            (s.read_frame((id, 0)), s.canvas_colors((id, 0)).0)
+        let Some(RemoteFrame {
+            frame,
+            native,
+            percent,
+            sleep,
+        }) = snapshot(&mut state(), id, generation, quit.load(Ordering::Relaxed))
+        else {
+            break;
         };
-        if let Some((g, stamp)) = sample {
+        if let Some((g, stamp)) = frame {
+            if sleep {
+                return send(&g, seq, None, percent);
+            }
             let frame = native
                 .as_ref()
                 .map_or_else(|| mapped(id, &g), |v| [v[0]; 132]);
             if matches!(id, "ha" | "hue" | "govee" | "lifx" | "yeelight") {
-                let c = zone(&frame, 0, 1);
+                let c = (zone(&frame, 0, 1), percent);
                 if previous == Some(c) {
-                    wait(delay.max(16));
+                    wait_frame(delay.max(16), generation);
                     continue;
                 }
                 previous = Some(c);
             }
-            send(&frame, seq, native.as_deref())?;
+            send(&frame, seq, native.as_deref(), percent)?;
             let now = Instant::now();
             seq = seq.wrapping_add(1).max(1);
             let mut s = state();
@@ -339,7 +406,7 @@ pub(super) fn stream(id: &'static str, cfg: &Value, quit: &AtomicBool) -> Result
             s.errors.remove(id);
             s.written((id, 0), stamp, now);
         }
-        wait(delay.max(16))
+        wait_frame(delay.max(16), generation)
     }
     Ok(())
 }
@@ -355,6 +422,31 @@ fn wire() {
     assert_eq!(&ada(&[[1, 2, 3]]), b"Ada\0\0U\x01\x02\x03");
     assert_eq!(packets("nano", &c, &g, 1).unwrap()[0].1.len(), 10);
     assert_eq!(lifx([255, 0, 0], 1).len(), 49);
+}
+
+#[test]
+fn sleep_only_blacks_active_workers_of_the_current_generation() {
+    let mut hub = State::default();
+    hub.set("sdk", Some([[128; 3]; 132]));
+    hub.outputs.insert("ha", 1);
+    hub.outputs.insert("mqtt", 1);
+    hub.suspended = true;
+    assert!(snapshot(&mut hub, "wled", 0, false).is_none());
+    for id in ["ha", "mqtt"] {
+        let last = snapshot(&mut hub, id, 0, true).unwrap();
+        assert!(last.sleep);
+        assert_eq!(last.percent, 0);
+        assert_eq!(last.frame.unwrap().0, BLACK);
+        assert!(last.native.is_none());
+    }
+    hub.suspended = false;
+    hub.resumes += 1;
+    hub.set("sdk", Some([[200; 3]; 132]));
+    assert!(snapshot(&mut hub, "ha", 0, false).is_none());
+    assert!(snapshot(&mut hub, "mqtt", 1, true).is_none());
+    let fresh = snapshot(&mut hub, "ha", 1, false).unwrap();
+    assert!(!fresh.sleep);
+    assert_eq!(fresh.frame.unwrap().0[0], [200; 3]);
 }
 
 #[test]
@@ -376,19 +468,59 @@ fn websocket_loopback() {
             assert_eq!(v[key], expected);
             if key == "service" {
                 assert_eq!(v["service_data"]["rgb_color"], json!([8, 12, 16]));
+                assert!(v["service_data"].get("brightness_pct").is_none());
             }
         }
         ws.send(Message::Text(
             r#"{"type":"result","id":1,"success":true}"#.into(),
         ))
         .unwrap();
+        for (id, service, brightness) in [(2, "turn_on", Some(25)), (3, "turn_off", None)] {
+            let v: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+            assert_eq!(v["service"], service);
+            assert_eq!(v["service_data"]["brightness_pct"], json!(brightness));
+            if service == "turn_off" {
+                assert!(v["service_data"].get("rgb_color").is_none());
+            }
+            ws.send(Message::Text(
+                json!({"type":"result","id":id,"success":true})
+                    .to_string()
+                    .into(),
+            ))
+            .unwrap();
+        }
+        // Simulate reconnecting after the computer wakes. The bulb retains
+        // its dimmed brightness even though the previous socket is gone.
+        let (socket, _) = server.accept().unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut ws = tungstenite::accept(socket).unwrap();
+        ws.send(Message::Text(r#"{"type":"auth_required"}"#.into()))
+            .unwrap();
+        ws.read().unwrap();
+        ws.send(Message::Text(r#"{"type":"auth_ok"}"#.into()))
+            .unwrap();
+        let v: Value = serde_json::from_str(ws.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(v["service"], "turn_on");
+        assert_eq!(v["service_data"]["brightness_pct"], 100);
+        ws.send(Message::Text(
+            r#"{"type":"result","id":1,"success":true}"#.into(),
+        ))
+        .unwrap();
     });
-    let mut send = open(
-        "ha",
-        &json!({"host":"127.0.0.1","port":port,"entity":"light.test","token":"test"}),
-    )
-    .unwrap();
-    send(&[[8, 12, 16]; 132], 1, None).unwrap();
+    let cfg = json!({"host":"127.0.0.1","port":port,"entity":"light.test","token":"test"});
+    let mut send = open("ha", &cfg).unwrap();
+    send(&[[8, 12, 16]; 132], 1, None, 100).unwrap();
+    send(&[[2, 3, 4]; 132], 2, None, 25).unwrap();
+    let mut hub = State::default();
+    hub.suspended = true;
+    hub.outputs.insert("ha", 1);
+    let off = snapshot(&mut hub, "ha", 0, true).unwrap();
+    send(&off.frame.unwrap().0, 3, off.native.as_deref(), off.percent).unwrap();
+    drop(send);
+    let mut send = open("ha", &cfg).unwrap();
+    send(&[[8, 12, 16]; 132], 1, None, 100).unwrap();
     task.join().unwrap();
 }
 #[test]
@@ -398,11 +530,11 @@ fn udp_loopback() {
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
     let mut send = open("wled", &json!({"host":"127.0.0.1","leds":2})).unwrap();
-    send(&[[1, 2, 3]; 132], 1, None).unwrap();
+    send(&[[1, 2, 3]; 132], 1, None, 100).unwrap();
     let mut b = [0; 32];
     assert_eq!(socket.recv(&mut b).unwrap(), 16);
     assert_eq!(&b[10..16], &[1, 2, 3, 1, 2, 3]);
-    send(&BLACK, 2, Some(&[[8, 0, 9], [0, 2, 4]])).unwrap();
+    send(&BLACK, 2, Some(&[[8, 0, 9], [0, 2, 4]]), 100).unwrap();
     assert_eq!(socket.recv(&mut b).unwrap(), 16);
     assert_eq!(&b[10..16], &[8, 0, 9, 0, 2, 4]);
 }

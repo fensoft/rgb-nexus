@@ -6,6 +6,35 @@ pub(super) struct ImportJob {
     target: std::sync::Weak<compositor::Mix>,
     index: usize,
 }
+#[test]
+fn import_started_before_returning_to_auto_cannot_replace_the_auto_base() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.set_composition_manual(true);
+    let job = ImportJob {
+        result: mpsc::channel().1,
+        target: Arc::downgrade(&app.shared.lock().unwrap().p.mix),
+        index: 0,
+    };
+    assert!(app.import_target_matches(&job));
+    app.set_composition_manual(false);
+    assert!(!app.import_target_matches(&job));
+}
+
+#[test]
+fn switching_composition_does_not_restore_an_uninstalled_base() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.set_composition_manual(true);
+    {
+        let mut state = app.shared.lock().unwrap();
+        state.p.mode = 2;
+        state.p.script = "Removed.html".into();
+    }
+    app.set_composition_manual(false);
+    app.set_composition_manual(true);
+    let state = app.shared.lock().unwrap();
+    assert_eq!(state.p.mode, 0);
+    assert!(state.p.script.is_empty());
+}
 pub const TAGS: [&str; 5] = [
     "Tous",
     "⚙ Rust",
@@ -21,7 +50,7 @@ impl App {
         use compositor::{Layer, Source, MAX_LAYERS};
         let mut state = self.shared.lock().unwrap();
         let p = &mut state.p;
-        if p.mix.layers.len() >= MAX_LAYERS {
+        if !p.is_manual() || p.mix.layers.len() >= MAX_LAYERS {
             return;
         }
         let choice = if let Some(j) = card {
@@ -92,6 +121,18 @@ impl App {
         }
     }
 
+    fn import_target_matches(&self, job: &ImportJob) -> bool {
+        let state = self.shared.lock().unwrap();
+        // The first manual copy can share its Arc with Auto until the first edit.
+        state.p.is_manual()
+            && self.tab == 0
+            && self.layers.open
+            && self.layers.selected == job.index
+            && !self.palette.active
+            && !self.layer_settings
+            && job.target.as_ptr() == Arc::as_ptr(&state.p.mix)
+    }
+
     pub(super) fn poll_import(&mut self) -> bool {
         let Some(job) = self.importing.as_ref() else {
             return false;
@@ -103,12 +144,7 @@ impl App {
         };
         // Never overwrite a different layer if the user moved on during
         // validation. A successful import still belongs in the library.
-        let assign = self.tab == 0
-            && self.layers.open
-            && self.layers.selected == job.index
-            && !self.palette.active
-            && !self.layer_settings
-            && job.target.as_ptr() == Arc::as_ptr(&self.shared.lock().unwrap().p.mix);
+        let assign = self.import_target_matches(job);
         self.importing = None;
         match result {
             Ok(script) => {
@@ -194,7 +230,9 @@ impl App {
         }
     }
     pub(super) fn choose(&self, p: &mut Profile, i: usize) {
-        p.play_effect();
+        if !p.is_manual() {
+            p.play_effect();
+        }
         if i < EFFECTS.len() {
             p.mode = 0;
             p.effect = i;

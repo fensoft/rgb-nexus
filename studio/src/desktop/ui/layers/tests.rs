@@ -10,6 +10,49 @@ fn editor() -> App {
 }
 
 #[test]
+fn composition_sidebar_manual_hides_shortcuts_and_never_escapes_into_effects() {
+    let mut app = editor();
+    app.click(73, 166, false);
+    app.click(590, 37, false);
+    assert!(app.shared.lock().unwrap().p.is_manual());
+    assert_eq!(app.layout.tab_tops(true)[sidebar::LAYERS], 90);
+    app.click(73, 112, false);
+    assert!(app.layers.open);
+    app.click(73, 166, false);
+    assert_eq!(app.tab, 1);
+    app.click(73, 220, false);
+    assert_eq!(app.tab, 6);
+    app.click(73, 112, false);
+    app.click(470, 37, false);
+    assert!(!app.shared.lock().unwrap().p.is_manual());
+    assert!(app.layers.open);
+}
+
+#[test]
+fn auto_typing_controls_survive_switching_without_touching_base_or_access() {
+    let mut app = editor();
+    app.click(73, 220, false);
+    app.click(900, 371, false);
+    app.drag = -1;
+    app.click(1000, 301, false);
+    app.drag = -1;
+    app.click(910, 210, false);
+    let auto = app.shared.lock().unwrap().p.mix.clone();
+    assert_eq!(auto.layers[0], Layer::default());
+    assert!(!auto.layers[1].visible);
+    assert!(auto.layers[1].speed > 100 && auto.layers[1].opacity < 50);
+    app.click(73, 166, false);
+    app.click(590, 37, false);
+    assert_eq!(app.shared.lock().unwrap().p.mix, auto);
+    app.click(744, app.layout.bar() + 18, false);
+    assert_eq!(app.shared.lock().unwrap().p.mix.layers.len(), 3);
+    app.click(470, 37, false);
+    app.click(73, 220, false);
+    assert_eq!(app.shared.lock().unwrap().p.mix, auto);
+    assert!(!app.keyboard_enabled && !app.screen_enabled);
+}
+
+#[test]
 fn sidebar_order_and_hit_targets_match_at_minimum_and_large_sizes() {
     let mut app = editor();
     for (w, h) in [(1100, 720), (1600, 900)] {
@@ -17,25 +60,73 @@ fn sidebar_order_and_hit_targets_match_at_minimum_and_large_sizes() {
         for (y, tab) in [
             (112, 0),
             (166, 0),
-            (220, 1),
-            (274, 2),
-            (328, 5),
-            (382, 4),
+            (220, 0),
+            (274, 1),
+            (328, 6),
+            (370, 6), // separator: stay on Automation
+            (412, 2),
+            (466, 5),
+            (h - 155, 5), // flexible gap: stay on Output
+            (h - 104, 4),
             (h - 50, 3),
         ] {
             app.click(73, y, false);
             assert_eq!(app.tab, tab, "y={y}");
-            if y == 166 {
-                assert!(app.layers.view == View::Interactive);
+            match y {
+                112 => assert!(!app.layers.open),
+                166 => assert!(app.layers.open && app.layers.view == View::Stack),
+                220 => assert!(app.typing_active(&app.shared.lock().unwrap().p)),
+                _ => {}
             }
         }
     }
 }
 
 #[test]
+fn lighting_returns_to_effects_from_typing_even_after_a_detour() {
+    let mut app = editor();
+    for detour in [false, true] {
+        app.click(73, 220, false);
+        assert!(app.typing_active(&app.shared.lock().unwrap().p));
+        if detour {
+            app.click(73, 274, false);
+        }
+        app.click(73, 112, false);
+        assert_eq!(app.tab, 0);
+        assert!(!app.layers.open);
+        assert_eq!(app.layers.selected, 1);
+        assert_eq!(app.shared.lock().unwrap().p.mix.layers.len(), 2);
+        assert!(!app.keyboard_enabled);
+    }
+}
+
+#[test]
+fn sidebar_keeps_the_same_layer_and_the_title_is_not_a_hidden_switcher() {
+    let mut app = editor();
+    for (w, h) in [(1100, 720), (1600, 900)] {
+        app.layout = Layout { w, h };
+        app.click(73, 220, false);
+        assert!(app.typing_active(&app.shared.lock().unwrap().p));
+        let mix = app.shared.lock().unwrap().p.mix.clone();
+        app.click(73, 166, false);
+        assert!(app.layers.open && app.layers.view == View::Stack);
+        assert_eq!(app.layers.selected, 1);
+        app.click(73, 112, false);
+        for x in [285, 435, 580] {
+            app.click(x, 35, false);
+        }
+        assert!(!app.layers.open);
+        app.click(73, 220, false);
+        assert_eq!(app.shared.lock().unwrap().p.mix, mix);
+        assert!(!app.keyboard_enabled && !app.screen_enabled);
+        assert!(!app.shared.lock().unwrap().paused);
+    }
+}
+
+#[test]
 fn all_keyboard_presets_have_distinct_targets_and_require_no_access() {
     let mut app = editor();
-    app.click(73, 166, false);
+    app.click(73, 220, false);
     for (w, h) in [(1100, 720), (1219, 720), (1450, 720), (1600, 900)] {
         app.layout = Layout { w, h };
         let mut visited = std::collections::BTreeSet::new();
@@ -65,22 +156,29 @@ fn all_keyboard_presets_have_distinct_targets_and_require_no_access() {
 #[test]
 fn keyboard_family_navigation_never_edits_the_selected_effect() {
     let mut app = editor();
-    app.click(73, 166, false);
+    app.click(73, 220, false);
     let original = app.shared.lock().unwrap().p.mix.clone();
     assert!(app.layers_key(char::from(K::LeftArrow)));
     assert_eq!(app.layers.reaction_group, Some(5));
     assert!(app.layers_key(char::from(K::RightArrow)));
     assert_eq!(app.layers.reaction_group, Some(0));
     assert_eq!(original, app.shared.lock().unwrap().p.mix);
+    // The automatic editor offers only the reaction families, never the
+    // arbitrary layer source picker.
     app.click(964, 186, false);
-    for c in "fireflies".chars().chain([char::from(K::Return)]) {
-        assert!(app.layers_key(c));
-    }
+    assert!(app.layers.view == View::Interactive);
+    app.click(212 + 4 * 97 + 46, app.layout.bar() + 138, false);
+    let n = Reaction::ALL[GROUPS[4].1.clone()]
+        .iter()
+        .position(|k| *k == Reaction::Fireflies)
+        .unwrap();
+    let (x, y, _, _) = panel::reaction_card(app.layout, n);
+    app.click(x + 10, y + 10, false);
     assert_eq!(
         app.shared.lock().unwrap().p.mix.layers[1].source,
         Source::Reactive(Reaction::Fireflies)
     );
-    app.click(73, 166, false);
+    app.click(73, 220, false);
     assert_eq!(app.layers.reaction_group, None);
     assert_eq!(reaction_group(Reaction::Fireflies), 4);
     assert!(!app.keyboard_enabled);
@@ -89,7 +187,7 @@ fn keyboard_family_navigation_never_edits_the_selected_effect() {
 #[test]
 fn new_effects_filter_exposes_the_new_catalog_without_changing_the_base() {
     let mut app = editor();
-    app.click(452, 32, false);
+    app.click(73, 112, false);
     app.click(686, app.layout.bar() + 17, false);
     let p = app.shared.lock().unwrap().p.clone();
     assert_eq!(app.ids(&p), NEW_EFFECTS.collect::<Vec<_>>());
@@ -104,7 +202,7 @@ fn typing_shortcut_creates_one_additive_layer_and_opens_its_settings() {
     let mut app = editor();
     app.tab = 3;
     for _ in 0..2 {
-        app.click(73, 166, false);
+        app.click(73, 220, false);
         assert_eq!(app.tab, 0);
         assert!(app.layers.open && app.layers.view == View::Interactive);
         assert_eq!(app.layers.selected, 1);
@@ -141,8 +239,8 @@ fn typing_shortcut_reopens_the_chosen_reaction_and_preserves_its_mask() {
     }
     app.focus_layer(1);
     let before = app.shared.lock().unwrap().p.clone();
-    app.click(456, 32, false); // browse Effects, then return to the selected layer
-    app.click(73, 166, false);
+    app.click(73, 112, false); // browse Effects, then return to the selected layer
+    app.click(73, 220, false);
     assert_eq!(app.layers.selected, 1);
     assert!(app.layers.view == View::Interactive);
     let mut g = app.shared.lock().unwrap();
@@ -154,6 +252,12 @@ fn typing_shortcut_reopens_the_chosen_reaction_and_preserves_its_mask() {
         &mut models::centers(&app.keys, &before),
     );
     assert_eq!(g.pulses.take(Instant::now()), [tiles[0].samples[42].center]);
+    drop(g);
+    app.click(742, app.layout.bar() + 18, false);
+    let mut g = app.shared.lock().unwrap();
+    assert_eq!(g.pulses.take(Instant::now()), [tiles[0].samples[42].center]);
+    assert!(app.typing_active(&g.p));
+    assert!(!app.keyboard_enabled && g.p == before);
 }
 
 #[test]
@@ -170,7 +274,7 @@ fn typing_shortcut_never_overwrites_a_full_stack_or_disables_session_access() {
     let before = app.shared.lock().unwrap().p.clone();
     app.click(155, app.layout.h - 160, false);
     app.click(155, app.layout.h - 116, false);
-    app.click(73, 166, false);
+    app.click(73, 220, false);
     assert!(app.screen_enabled && app.keyboard_enabled);
     assert!(app.shared.lock().unwrap().p == before);
     assert!(app.layers.import_error.is_some());
@@ -354,6 +458,7 @@ fn picker_only_assigns_installed_rows_including_market_and_imports() {
 #[test]
 fn keyboard_effects_are_additive_and_only_an_explicit_click_grants_session_access() {
     let mut app = editor();
+    app.set_composition_manual(true);
     let y = app.layout.bar();
     for (x, kind) in [
         (300, Reaction::Typing),

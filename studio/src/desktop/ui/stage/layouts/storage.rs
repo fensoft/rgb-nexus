@@ -219,6 +219,7 @@ pub(in super::super) fn check_path(path: &Path) -> Result<()> {
             Profile::path().with_extension("pre-scene.json"),
             keyboards::settings_path(),
             Profile::path().with_file_name("calibration.json"),
+            crate::desktop::automation::path(),
         ]
         .iter()
         .any(|p| normalized(p) == target)

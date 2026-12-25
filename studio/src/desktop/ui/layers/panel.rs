@@ -1,7 +1,7 @@
 //! One geometry pass for drawing and hit testing, including paged pickers.
 use super::*;
 
-mod effects;
+pub(in super::super) mod effects;
 mod inspector;
 mod interactive;
 #[cfg(test)]
@@ -22,7 +22,7 @@ struct Panel<'a> {
     hit: Option<Action>,
 }
 
-fn effect_name(id: &str) -> String {
+pub(in super::super) fn effect_name(id: &str) -> String {
     let mut name = id.replace('-', " ");
     if let Some(first) = name.get_mut(..1) {
         first.make_ascii_uppercase();
@@ -61,7 +61,7 @@ fn ribbon(c: &Canvas, (x, y, w, h): Rect, palette: &Palette) {
     c.bitmap(x, y, w, h, w, 1, &pixels);
 }
 
-fn sample(c: &Canvas, (x, y, w, h): Rect, effect: usize) {
+pub(in super::super) fn sample(c: &Canvas, (x, y, w, h): Rect, effect: usize) {
     let pixels: [u32; 60] = std::array::from_fn(|i| {
         tone(
             EFFECTS[effect].at(1.25, i, (i % 15) as f32 / 14., (i / 15) as f32 / 3.),
@@ -133,13 +133,26 @@ impl Panel<'_> {
                     c.label(215, y + 2, l.width() - 120, 19, WHITE, "Zone");
                 }
             }
-            self.button(
-                (right - 96, y, 96, 36),
-                "← Calques",
-                Action::Browse(View::Stack),
-                false,
-                true,
-            );
+            if editor.view == View::Interactive
+                && matches!(p.mix.layers[i].source, Source::Reactive(_))
+            {
+                let layer = &p.mix.layers[i];
+                self.button(
+                    (right - 96, y, 96, 36),
+                    "Tester",
+                    Action::TestReaction,
+                    false,
+                    layer.visible && layer.opacity > 0,
+                );
+            } else {
+                self.button(
+                    (right - 96, y, 96, 36),
+                    "← Calques",
+                    Action::Browse(View::Stack),
+                    false,
+                    true,
+                );
+            }
             return;
         }
         if let Some(c) = self.canvas {

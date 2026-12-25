@@ -3,12 +3,14 @@ use super::*;
 use rgb_hub::compositor::*;
 use slint::platform::Key as K;
 
-mod panel;
+pub(super) mod panel;
 mod typing;
-pub(super) use typing::TYPING_Y;
 use typing::{reaction_group, GROUPS};
 mod picker;
 use picker::{Choice, Filter, Interactive, Picker};
+pub(super) fn reaction_name(kind: Reaction) -> &'static str {
+    Interactive::Keyboard(kind).name()
+}
 #[cfg(test)]
 mod tests;
 
@@ -54,6 +56,7 @@ struct Track {
 #[derive(Clone, Copy)]
 enum Slider {
     Speed,
+    Intensity,
     Opacity,
     Fade,
     Region(usize),
@@ -65,7 +68,7 @@ impl Slider {
     fn range(self) -> (i32, i32) {
         match self {
             Self::Speed => (10, 300),
-            Self::Opacity | Self::Smoothing => (0, 100),
+            Self::Opacity | Self::Intensity | Self::Smoothing => (0, 100),
             Self::Fade => (0, 5000),
             Self::Region(0 | 1) => (0, 99),
             Self::Region(_) => (1, 100),
@@ -81,7 +84,7 @@ impl Track {
         let value = min + ((max - min) * dx + self.width / 2) / self.width;
         match self.key {
             Slider::Speed => mix.layers[index].speed = value as u16,
-            Slider::Opacity => mix.layers[index].opacity = value as u8,
+            Slider::Opacity | Slider::Intensity => mix.layers[index].opacity = value as u8,
             Slider::Fade => mix.fade_ms = value as u32,
             key => {
                 let Source::Screen(screen) = &mut mix.layers[index].source else {
@@ -105,6 +108,8 @@ impl Track {
 }
 
 enum Action {
+    EditBase,
+    TestReaction,
     ReactionGroup(usize),
     Select(usize),
     Show(usize),
@@ -141,6 +146,11 @@ fn rgb(color: u32) -> [u8; 3] {
 }
 
 impl Layers {
+    pub(super) fn show_stack(&mut self) {
+        self.open = true;
+        self.focus(self.selected);
+    }
+
     pub(super) fn close(&mut self) {
         // Keep the selected layer when browsing the Effects library.
         *self = Self {
@@ -239,6 +249,16 @@ impl App {
         let Some(action) = hit else { return };
         let n = p.mix.layers.len();
         match action {
+            Action::EditBase => {
+                drop(state);
+                self.layers.close();
+                self.hover = -1;
+                self.sync_page();
+            }
+            Action::TestReaction => {
+                drop(state);
+                self.test_reaction();
+            }
             Action::ReactionGroup(group) => editor.reaction_group = Some(group),
             Action::Select(index) => editor.focus(index),
             Action::Show(index) => {

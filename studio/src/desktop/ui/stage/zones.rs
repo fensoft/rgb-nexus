@@ -823,6 +823,9 @@ impl App {
                 .unwrap_or_else(|| view.tap(x, y));
             s.pulses.push(Instant::now(), point);
         }
+        if !p.is_manual() {
+            return true;
+        }
         let selection = &mut self.layers.selection;
         if !ctrl {
             selection.clear();

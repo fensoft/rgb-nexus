@@ -1,7 +1,13 @@
 //! Native Windows integration. Winit owns the message loop; this hidden
 //! top-level window receives tray, Explorer restart, and single-instance events.
 use crate::desktop::ui::lang::tr;
+#[path = "windows_login.rs"]
+mod login;
+#[path = "platform_shortcuts.rs"]
+mod shortcuts;
+pub use login::{login_state, set_login};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+pub use shortcuts::set_shortcut;
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
@@ -24,6 +30,78 @@ use windows_sys::Win32::{
 const TRAY_MESSAGE: u32 = WM_APP + 2;
 const SHOW_MESSAGE: u32 = WM_APP + 3;
 const CONTROL_TITLE: &str = "RGB Nexus Studio (tray)";
+
+fn native_modifiers(modifiers: u8) -> u32 {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+    [MOD_CONTROL, MOD_ALT, MOD_SHIFT, MOD_WIN]
+        .into_iter()
+        .enumerate()
+        .fold(MOD_NOREPEAT, |flags, (bit, flag)| {
+            if modifiers & (1 << bit) != 0 {
+                flags | flag
+            } else {
+                flags
+            }
+        })
+}
+
+fn native_shortcut(id: i32, modifiers: u8, key: u8) -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey};
+    let hwnd = TRAY.get();
+    if hwnd.is_null() {
+        return false;
+    }
+    unsafe {
+        if key == 0 {
+            UnregisterHotKey(hwnd, id) != 0
+        } else {
+            RegisterHotKey(hwnd, id, native_modifiers(modifiers), key.into()) != 0
+        }
+    }
+}
+
+fn app_name(path: &str) -> Option<String> {
+    std::path::Path::new(path)
+        .file_name()?
+        .to_str()
+        .map(str::to_owned)
+}
+
+pub fn foreground_app() -> Option<String> {
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let mut pid = 0;
+        if GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) == 0
+            || pid == std::process::id()
+        {
+            return None;
+        }
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return None;
+        }
+        let mut path = vec![0u16; 32768];
+        let mut count = path.len() as u32;
+        let ok =
+            QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &mut count);
+        CloseHandle(process);
+        if ok == 0 {
+            return None;
+        }
+        app_name(&String::from_utf16_lossy(&path[..count as usize]))
+    }
+}
+
+pub fn local_minute() -> u16 {
+    unsafe {
+        let mut clock: SYSTEMTIME = zeroed();
+        windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut clock);
+        clock.wHour * 60 + clock.wMinute
+    }
+}
 
 pub fn request_keyboard_access() -> bool {
     true
@@ -116,6 +194,8 @@ unsafe fn menu(hwnd: HWND) -> i32 {
         (1, "Ouvrir RGB Nexus"),
         (2, if PAUSED.get() { "Reprendre" } else { "Pause" }),
         (3, "Effet suivant"),
+        (5, "Profil suivant"),
+        (6, "Retour en automatique"),
         (4, "Quitter"),
     ] {
         AppendMenuW(menu, MF_STRING, id, wide(tr(label)).as_ptr());
@@ -142,6 +222,7 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
         TRAY_MESSAGE if l as u32 == WM_LBUTTONUP => 1,
         TRAY_MESSAGE if l as u32 == WM_RBUTTONUP => menu(hwnd),
         SHOW_MESSAGE => 1,
+        WM_HOTKEY if (1..=16).contains(&w) => 100 + w as i32,
         WM_CLOSE => 4,
         m if (m == WM_TIMER && w == 1) || (m != 0 && TASKBAR_CREATED.with(|id| *id == m)) => {
             register_tray(hwnd);
@@ -177,15 +258,37 @@ unsafe fn controller(class: &[u16]) -> HWND {
     )
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Launch {
+    Start,
+    RevealExisting,
+    Exit,
+}
+
+fn launch(owns_mutex: bool, tray_exists: bool, hidden: bool) -> Launch {
+    if owns_mutex && !tray_exists {
+        Launch::Start
+    } else if hidden {
+        Launch::Exit
+    } else {
+        Launch::RevealExisting
+    }
+}
+
 pub fn install() -> bool {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let class = wide("RgbNexusStudioTray");
         let mutex = CreateMutexW(null(), 0, wide("Local\\RgbNexusStudio").as_ptr());
-        let duplicate = !mutex.is_null() && GetLastError() == ERROR_ALREADY_EXISTS;
+        let owns_mutex = !mutex.is_null() && GetLastError() != ERROR_ALREADY_EXISTS;
         let mut existing = FindWindowW(null(), wide(CONTROL_TITLE).as_ptr());
-        if duplicate || !existing.is_null() {
-            if !std::env::args_os().any(|arg| arg == "--tray") {
+        let action = launch(
+            owns_mutex,
+            !existing.is_null(),
+            std::env::args_os().any(|arg| arg == "--tray"),
+        );
+        if action != Launch::Start {
+            if action == Launch::RevealExisting {
                 // A concurrent first launch may not have registered its class yet.
                 for _ in 0..20 {
                     if !existing.is_null() {
@@ -237,7 +340,12 @@ pub fn install() -> bool {
 
 pub fn poll(paused: bool) -> i32 {
     PAUSED.set(paused);
-    EVENTS.with_borrow_mut(|events| events.pop_front().unwrap_or_default())
+    let event = EVENTS.with_borrow_mut(|events| events.pop_front().unwrap_or_default());
+    if event >= 100 {
+        shortcuts::action(event - 100)
+    } else {
+        event
+    }
 }
 
 pub fn focus(window: &slint::Window) {
@@ -264,6 +372,7 @@ pub fn focus(window: &slint::Window) {
 }
 
 pub fn cleanup() {
+    shortcuts::cleanup();
     unsafe {
         let hwnd = TRAY.replace(null_mut());
         if !hwnd.is_null() {
@@ -423,6 +532,33 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_logins_cannot_spawn_two_controllers_or_reveal_a_hidden_window() {
+        assert_eq!(launch(true, false, true), Launch::Start);
+        // The second login can race the first controller's window creation.
+        assert_eq!(launch(false, false, true), Launch::Exit);
+        assert_eq!(launch(false, true, true), Launch::Exit);
+        assert_eq!(launch(false, true, false), Launch::RevealExisting);
+        assert_eq!(launch(true, true, false), Launch::RevealExisting);
+        assert_eq!(launch(true, false, false), Launch::Start);
+    }
+
+    #[test]
+    fn shortcut_modifiers_translate_control_and_alt_without_repeats() {
+        assert_eq!(native_modifiers(1), 0x4002);
+        assert_eq!(native_modifiers(2), 0x4001);
+        assert_eq!(native_modifiers(12), 0x400c);
+    }
+
+    #[test]
+    fn app_identity_does_not_expose_directories() {
+        assert_eq!(
+            app_name(r"C:\Users\Me\Apps\Game.EXE"),
+            Some("Game.EXE".into())
+        );
+        assert_eq!(app_name(""), None);
+    }
 
     #[test]
     fn tray_and_relaunch_requests_reach_slint_in_order() {

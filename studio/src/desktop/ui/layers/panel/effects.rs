@@ -1,7 +1,7 @@
 use super::*;
 use market::Listing;
 
-pub(super) fn script_sample(
+pub(in super::super::super) fn script_sample(
     c: &Canvas,
     (x, y, w, h): Rect,
     row: Option<&Listing>,

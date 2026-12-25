@@ -308,14 +308,24 @@ pub(super) fn refresh(enabled_ids: &Value) {
         let stop = Arc::new(AtomicBool::new(false));
         let quit = stop.clone();
         let settings = cfg.clone();
+        let generation = state().resumes;
         let task = thread::spawn(move || {
             while !quit.load(Ordering::Relaxed) {
-                let result = network::stream(id, &settings, &quit);
+                {
+                    let s = state();
+                    if s.suspended || s.resumes != generation {
+                        break;
+                    }
+                }
+                let result = network::stream(id, &settings, &quit, generation);
                 let mut s = state();
                 s.surfaces.remove(&(id, 0));
                 s.diagnostics.close((id, 0), result.is_err());
                 s.outputs.remove(id);
                 s.output_notes.remove(id);
+                if s.suspended || s.resumes != generation || result.is_ok() {
+                    break;
+                }
                 if let Err(e) = result {
                     s.errors.insert(id, e.to_string());
                     s.failures += 1;

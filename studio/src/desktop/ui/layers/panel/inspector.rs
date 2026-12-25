@@ -13,6 +13,7 @@ impl Panel<'_> {
         let Some(c) = self.canvas else { return };
         let (label, unit) = match key {
             Slider::Opacity => ("Opacité", "%"),
+            Slider::Intensity => ("Intensité", "%"),
             Slider::Speed => ("Vitesse", "%"),
             Slider::Fade => ("Fondu global", "ms"),
             Slider::Fps => ("Cadence", tr("im/s")),
@@ -194,12 +195,14 @@ impl Panel<'_> {
                         _ => p.script.clone(),
                     };
                     c.text(x, 238, 230, 31, 16, WHITE, &title, false);
-                    match p.mode {
-                        0 => sample(c, (x, 276, 230, 24), p.effect),
-                        1 => c.rect(x, 276, 230, 24, 7, p.fixed),
-                        _ => {}
-                    }
                 }
+                self.button(
+                    (x, 271, 230, 36),
+                    "Modifier la base",
+                    Action::EditBase,
+                    false,
+                    true,
+                );
             }
         }
         self.target((x, 315, 230, 36), Action::Palette);
@@ -231,38 +234,40 @@ impl Panel<'_> {
         let active = p.scene.enabled;
         let (zone, missing) = mask(p, layer);
         self.target((left, 76, 258, 47), Action::Output);
-        if let Some(c) = self.canvas {
-            c.rect(left, 76, 258, 47, 16, if active { ACTIVE } else { PANEL });
-            c.text(
-                x,
-                76,
-                177,
-                47,
-                15,
-                if active { MINT } else { WHITE },
-                if active {
-                    "Sortie scène"
+        if !p.is_manual()
+            && editor.view == View::Interactive
+            && matches!(layer.source, Source::Reactive(_))
+        {
+            if let Some(c) = self.canvas {
+                modes::draw_canvas_output(c, left, active);
+                c.rect(left, 135, 258, 335, 18, PANEL);
+                c.label(x, 150, 230, 17, WHITE, "Calque de frappe");
+                c.rect(x, 243, 230, 1, 0, 0x303743);
+            }
+            self.button(
+                (x, 190, 230, 36),
+                if layer.visible {
+                    "Désactiver le calque"
                 } else {
-                    "Aperçu seul"
+                    "Activer le calque"
                 },
-                false,
+                Action::Show(index),
+                !layer.visible,
+                true,
             );
-            c.rect(
-                x + 190,
-                89,
-                40,
-                21,
-                21,
-                if active { MINT } else { 0x4a5564 },
+            self.slider(x, 301, Slider::Speed, layer.speed.into());
+            self.slider(x, 371, Slider::Intensity, layer.opacity.into());
+            self.button(
+                (x, 411, 230, 36),
+                "Palette",
+                Action::Palette,
+                layer.palette.is_some(),
+                true,
             );
-            c.rect(
-                x + if active { 212 } else { 193 },
-                92,
-                15,
-                15,
-                15,
-                if active { BG } else { WHITE },
-            );
+            return;
+        }
+        if let Some(c) = self.canvas {
+            modes::draw_canvas_output(c, left, active);
             c.rect(left, 135, 258, 448, 18, PANEL);
             c.text(x, 137, 160, 29, 14, WHITE, "Source", false);
             c.text(

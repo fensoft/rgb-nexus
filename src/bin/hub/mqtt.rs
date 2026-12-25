@@ -103,20 +103,27 @@ fn connect(cfg: &Value) -> Result<Box<dyn Transport>> {
     exchange(&mut *s, 16, &b, &[32, 2, 0, 0])?;
     Ok(s)
 }
-fn publish(s: &mut dyn Transport, topic: &str, id: u16, [r, g, b]: Color) -> Result<()> {
+fn publish(
+    s: &mut dyn Transport,
+    topic: &str,
+    id: u16,
+    [r, g, b]: Color,
+    percent: u8,
+) -> Result<()> {
     let mut buf = vec![];
     string(&mut buf, topic)?;
     buf.extend(id.to_be_bytes());
-    let command = if r | g | b == 0 {
+    let command = if percent == 0 || r | g | b == 0 {
         json!({"state":"OFF"})
     } else {
-        json!({"state":"ON","brightness":255,"color":{"r":r,"g":g,"b":b}})
+        let brightness = (255 * u16::from(percent) + 50) / 100;
+        json!({"state":"ON","brightness":brightness,"color":{"r":r,"g":g,"b":b}})
     };
     buf.extend(serde_json::to_vec(&command)?);
     let [hi, lo] = id.to_be_bytes();
     exchange(s, 0x32, &buf, &[64, 2, hi, lo])
 }
-pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
+pub(super) fn stream(cfg: &Value, quit: &AtomicBool, generation: u64) -> Result<()> {
     let mut s = connect(cfg)?;
     register(("mqtt", 0), None, 1, None);
     {
@@ -128,17 +135,31 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
     let mut previous = None;
     let mut last = Instant::now();
     let mut id = 1u16;
-    while !quit.load(Ordering::Relaxed) {
-        let (frame, native) = {
-            let mut st = state();
-            (st.read_frame(("mqtt", 0)), st.canvas_colors(("mqtt", 0)).0)
+    loop {
+        let Some(RemoteFrame {
+            frame,
+            native,
+            percent,
+            sleep,
+        }) = snapshot(
+            &mut state(),
+            "mqtt",
+            generation,
+            quit.load(Ordering::Relaxed),
+        )
+        else {
+            break;
         };
         if let Some((grid, stamp)) = frame {
+            if sleep {
+                publish(&mut *s, field(cfg, "topic"), id, grid[0], percent)?;
+                break;
+            }
             let rgb = native.map_or_else(|| zone(&mapped("mqtt", &grid), 0, 1), |v| v[0]);
-            if previous != Some(rgb) {
-                publish(&mut *s, field(cfg, "topic"), id, rgb)?;
+            if previous != Some((rgb, percent)) {
+                publish(&mut *s, field(cfg, "topic"), id, rgb, percent)?;
                 id = id.wrapping_add(1).max(1);
-                previous = Some(rgb);
+                previous = Some((rgb, percent));
                 last = Instant::now();
                 let mut st = state();
                 st.output_notes.remove("mqtt");
@@ -150,7 +171,7 @@ pub(super) fn stream(cfg: &Value, quit: &AtomicBool) -> Result<()> {
             exchange(&mut *s, 192, &[], &[208, 0])?;
             last = Instant::now();
         }
-        wait(interval("mqtt").clamp(100, 1000));
+        wait_frame(interval("mqtt").clamp(100, 1000), generation);
     }
     s.write_all(&[224, 0])?;
     s.flush()?;
@@ -169,6 +190,7 @@ fn broker_round_trip() -> Result<()> {
             (16, [32, 2, 0, 0]),
             (50, [64, 2, 0, 1]),
             (50, [64, 2, 0, 2]),
+            (50, [64, 2, 0, 3]),
         ] {
             let mut h = [0; 2];
             socket.read_exact(&mut h).unwrap();
@@ -186,16 +208,29 @@ fn broker_round_trip() -> Result<()> {
                         v,
                         json!({"state":"ON","brightness":255,"color":{"r":12,"g":34,"b":56}})
                     )
-                } else {
+                } else if ack[3] == 2 {
                     assert_eq!(v, json!({"state":"OFF"}))
+                } else {
+                    assert_eq!(v["brightness"], 64);
                 }
             }
             socket.write_all(&ack).unwrap();
         }
     });
     let mut s = connect(&cfg)?;
-    publish(&mut *s, "strip/set", 1, [12, 34, 56])?;
-    publish(&mut *s, "strip/set", 2, [0; 3])?;
+    publish(&mut *s, "strip/set", 1, [12, 34, 56], 100)?;
+    let mut hub = State::default();
+    hub.suspended = true;
+    hub.outputs.insert("mqtt", 1);
+    let off = snapshot(&mut hub, "mqtt", 0, true).unwrap();
+    publish(
+        &mut *s,
+        "strip/set",
+        2,
+        off.frame.unwrap().0[0],
+        off.percent,
+    )?;
+    publish(&mut *s, "strip/set", 3, [3, 9, 14], 25)?;
     server.join().unwrap();
     assert!(validate(&json!({"broker":"localhost","topic":"bad/#"})).is_err());
     assert_eq!(

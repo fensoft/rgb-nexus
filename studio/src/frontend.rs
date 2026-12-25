@@ -59,6 +59,9 @@ fn color(value: u32) -> Color {
 // Do not rely on Segoe symbol glyphs or platform emoji substitution.
 fn symbol(s: &str) -> &'static str {
     match s {
+        "✧"=>"M10 3 Q11 12 20 13 Q11 14 10 23 Q9 14 1 13 Q9 12 10 3 Z M19 1 V9 M15 5 H23",
+        "▱"=>"M2 7 L12 2 L22 7 L12 12 Z M2 12 L12 17 L22 12 M2 17 L12 22 L22 17",
+        "◷"=>"M12 2 A10 10 0 1 1 11.99 2 Z M12 6 V12 L16 14",
         "◉"=>"M2 12 Q12 -2 22 12 Q12 26 2 12 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12",
         "◌"=>"M3 3 L21 21 M3 12 Q6 8 8 8 M11 5 Q18 6 22 12 L20 15 M3 12 Q9 21 16 17",
         "🔒"=>"M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V17",
@@ -383,7 +386,7 @@ impl Session {
         app.sync_access(access);
         if app.drag >= 0 {
             app.moving(x, y);
-        } else if app.shared.lock().unwrap().p != before {
+        } else if app.tab != 6 && app.shared.lock().unwrap().p != before {
             app.save();
         }
     }
@@ -416,6 +419,9 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.tab == 6 && app.routines_key(ch) {
+                continue;
+            }
             if app.tab == 0 && app.layers.open && app.picker.is_none() {
                 let before = app.shared.lock().unwrap().p.clone();
                 let handled = if app.layer_settings {
@@ -435,7 +441,11 @@ impl Session {
                     app.save();
                 }
                 if !handled && ch == char::from(K::Escape) {
-                    app.layers.close();
+                    if app.shared.lock().unwrap().p.is_manual() {
+                        hide(ui);
+                    } else {
+                        app.layers.close();
+                    }
                 }
                 if !handled && ch == ' ' {
                     toggle_pause(app);
@@ -447,7 +457,9 @@ impl Session {
             }
             let is = |key: K| ch == char::from(key);
             if is(K::Escape) {
-                if app.tab == 1 && app.stage.open {
+                if app.tab == 0 && app.shared.lock().unwrap().p.is_manual() {
+                    app.layers.show_stack();
+                } else if app.tab == 1 && app.stage.open {
                     app.stage.open = false;
                     app.shared.lock().unwrap().preview_scene = false;
                 } else if app.cal.editing {
@@ -632,8 +644,14 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
         }
     });
     let weak = ui.as_weak();
+    let owner = session.clone();
     ui.window().on_close_requested(move || {
-        if let Some(ui) = weak.upgrade() {
+        if owner
+            .try_borrow()
+            .is_ok_and(|s| !s.app.automation.config.close_to_tray)
+        {
+            let _ = slint::quit_event_loop();
+        } else if let Some(ui) = weak.upgrade() {
             hide(&ui);
         }
         slint::CloseRequestResponse::KeepWindowShown
@@ -667,8 +685,7 @@ fn headless_window() -> Result<
 // Offline demonstration: use the same masks, samples, layer controls and
 // packet builder as the live engine. No profile writes or hardware probes.
 fn layer_demo(app: &mut App) {
-    app.click(64, 106, false);
-    app.click(580, 35, false);
+    app.click(73, app.layout.tab_tops(false)[sidebar::LAYERS] + 22, false);
     assert!(app.layers.open);
     app.keys = models::shape("full", layout());
     {
@@ -704,7 +721,9 @@ fn layer_demo(app: &mut App) {
             &mut Vec::new(),
         ));
     }
+    app.click(590, 37, false);
     let p = app.shared.lock().unwrap().p.clone();
+    assert!(p.is_manual());
     let sites: Vec<_> = app.lighting_sites(&p).collect();
     let bar = app.layout.bar();
     for (name, pad) in [("ZQSD", false), ("Numpad", true)] {
@@ -777,8 +796,60 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..40 {
-        if tab == 6 {
+    for tab in 0..46 {
+        if tab == 45 {
+            let mut s = session.borrow_mut();
+            let app = &mut s.app;
+            app.click(73, 220, false);
+            app.click(500, app.layout.bar() + 186, false);
+            app.click(73, 166, false);
+            assert!(app.layers.open && !app.shared.lock().unwrap().p.is_manual());
+            s.draw(&ui);
+        } else if tab >= 40 {
+            use automation::Action;
+            let mut s = session.borrow_mut();
+            let app = &mut s.app;
+            if tab == 40 {
+                app.click(65, app.layout.tab_tops(false)[6] + 22, false);
+                assert_eq!(app.tab, 6);
+                for (i, name) in ["Daylight", "Gaming", "Moonlight"].into_iter().enumerate() {
+                    {
+                        let mut g = app.shared.lock().unwrap();
+                        g.p = Profile::default();
+                        g.p.effect = i + 3;
+                        g.p.level = [75, 100, 20][i];
+                    }
+                    app.automate(Action::Save(name.into()));
+                }
+                app.automation.minute = 620;
+                app.automate(Action::Bind("game.exe".into(), "Gaming".into()));
+                app.automate(Action::Schedule {
+                    day: Some("Daylight".into()),
+                    night: Some("Moonlight".into()),
+                    day_start: 480,
+                    night_start: 1320,
+                });
+                app.automate(Action::Idle(power::Policy {
+                    dim_minutes: 5,
+                    off_minutes: 20,
+                    dim_percent: 25,
+                }));
+                app.automate(Action::Shortcut(
+                    3,
+                    automation::Hotkey {
+                        modifiers: 3,
+                        key: b'P',
+                    },
+                ));
+                assert_eq!(app.automation.current.as_deref(), Some("Daylight"));
+            }
+            app.click(
+                212 + (W - 234) * (1 + 2 * (tab as i32 - 40)) / 10,
+                94,
+                false,
+            );
+            s.draw(&ui);
+        } else if tab == 6 {
             let f = &keyboards::FAMILIES[0];
             session
                 .borrow_mut()
@@ -879,7 +950,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 if tab >= 35 {
                     // Visit every new family using only simulated presses.
                     if tab == 35 {
-                        app.click(73, 166, false);
+                        app.click(73, app.layout.tab_tops(false)[sidebar::TYPING] + 22, false);
                     }
                     let group = tab - 34;
                     app.click(212 + 97 * group as i32 + 46, y + 138, false);
@@ -921,7 +992,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     g.plan = Some(Arc::new(plan));
                 } else if tab == 34 {
                     app.click(742, y + 18, false);
-                    app.click(445, 35, false);
+                    app.click(470, 37, false);
+                    app.click(73, 112, false);
                     app.click(686, y + 17, false);
                     app.click(459, app.layout.grid() + 10, false);
                     let mut g = app.shared.lock().unwrap();
@@ -951,8 +1023,9 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     app.click(964, 186, false);
                 } else if tab == 32 {
                     app.click(500, y + 72, false);
-                    app.click(65, 328, false);
-                    app.click(74, layers::TYPING_Y + 22, false);
+                    app.click(65, app.layout.tab_tops(true)[5] + 22, false);
+                    app.click(74, app.layout.tab_tops(true)[sidebar::LAYERS] + 22, false);
+                    app.click(885, 333, false);
                     assert_eq!(app.tab, 0);
                     assert_eq!(app.layers.selected, 3);
                     assert_eq!(app.shared.lock().unwrap().p.mix.layers.len(), 4);
@@ -1030,7 +1103,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
             let app = &mut s.app;
             match tab {
                 17 => {
-                    app.click(35, 220, false);
+                    app.click(35, app.layout.tab_tops(false)[1] + 22, false);
                     if !app.stage.open {
                         app.click(715, 35, false);
                     }
@@ -1258,7 +1331,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     .collect();
             }
             s.draw(&ui);
-            s.app.click(570, 35, false);
+            s.app.click(73, 166, false);
         } else if tab >= 8 {
             let mut s = session.borrow_mut();
             if tab == 8 {
@@ -1291,8 +1364,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
             }
             s.draw(&ui);
         } else {
-            let y = [112., 220., 274., 660., 382., 328.][tab];
-            let position = slint::LogicalPosition::new(72., y);
+            let y = session.borrow().app.layout.tab_tops(false)[tab] + 22;
+            let position = slint::LogicalPosition::new(72., y as f32);
             let button = slint::platform::PointerEventButton::Left;
             ui.window()
                 .dispatch_event(slint::platform::WindowEvent::PointerPressed { position, button });
@@ -1356,7 +1429,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     session.borrow_mut().app.hover = -1;
     session.borrow_mut().app.stage.open = false;
     // Exercise live key routing and the searchable layout picker without writing a profile.
-    ui.invoke_pointer(1, 40, 220, false);
+    ui.invoke_pointer(1, 40, 274, false);
     ui.invoke_pointer(1, 275, 399, false);
     ui.invoke_typed("wooting 60".into());
     assert_eq!(
@@ -1404,9 +1477,17 @@ pub fn run() -> Result<(), slint::PlatformError> {
     };
     let session = Rc::new(RefCell::new(Session::new(&ui, app)));
     connect(&ui, &session);
-    if smoke || !std::env::args_os().any(|a| a == "--tray") {
+    let direct = std::env::args_os().any(|a| a == "--marketplace" || a == "--play-effect");
+    if smoke
+        || direct
+        || (!session.borrow().app.automation.config.hidden
+            && !std::env::args_os().any(|a| a == "--tray"))
+    {
         show(&ui)?;
         session.borrow_mut().draw(&ui);
+    } else {
+        #[cfg(target_os = "macos")]
+        platform::hide();
     }
     let lifecycle = Timer::default();
     if smoke {
@@ -1444,25 +1525,49 @@ pub fn run() -> Result<(), slint::PlatformError> {
             };
             let paused = s.app.shared.lock().unwrap().paused;
             let command = platform::poll(paused);
+            let dialog = !ui.get_dialog().is_empty();
+            let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some();
             match command {
-                1 => {
+                1 | 100 => {
                     let _ = show(&ui);
                 }
-                2 => toggle_pause(&s.app),
-                3 => s.next_effect(),
+                2 | 101 => toggle_pause(&s.app),
+                3 | 102 if !busy => {
+                    s.app.automation.manual = true;
+                    s.next_effect();
+                }
+                5 | 103 | 104 if !busy => {
+                    let action = s.app.automation.cycle(if command == 104 { -1 } else { 1 });
+                    s.app.automate(action);
+                }
+                6 | 105 if !busy => s.app.automate(automation::Action::Auto),
+                106 | 107 if !busy => {
+                    s.app
+                        .change_brightness(if command == 106 { -10 } else { 10 })
+                }
                 4 => {
                     let _ = slint::quit_event_loop();
                     return;
                 }
                 _ => {}
             }
+            if s.app.automation.config.minimize_to_tray
+                && ui.window().is_visible()
+                && ui.window().is_minimized()
+            {
+                hide(&ui);
+            }
             let visible = ui.window().is_visible() && !ui.window().is_minimized();
+            if !busy
+                && !(visible && (s.app.palette.active || s.app.layer_settings || s.app.cal.editing))
+            {
+                s.app.tick_automation();
+            }
             #[cfg(target_os = "macos")]
             if s.app.screen_enabled && capture::cancelled() {
                 s.app.screen_enabled = false;
                 s.app.shared.lock().unwrap().access.screen = interaction::Grant::Denied;
             }
-            let dialog = !ui.get_dialog().is_empty();
             let stage_changed = s.app.stage_tick(visible && !dialog);
             let (animated, preview_changed) = {
                 let Session {

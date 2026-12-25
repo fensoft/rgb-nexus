@@ -5,12 +5,6 @@ pub(super) struct Layout {
     pub h: i32,
 }
 impl Layout {
-    /// Internal tab IDs stay stable. The Typing shortcut occupies the
-    /// second row between Lighting and Layout.
-    pub fn tab_tops(self) -> [i32; 6] {
-        [90, 198, 252, self.h - 72, 360, 306]
-    }
-
     pub fn filter_bounds(self, i: usize) -> (i32, i32) {
         let pitch = (self.width() - 44) / 6;
         if i == 6 {
@@ -313,9 +307,10 @@ impl App {
 mod tests {
     use super::*;
     #[test]
-    fn selecting_an_effect_bypasses_a_script_only_stack_without_deleting_it() {
+    fn switching_to_auto_preserves_an_independent_script_only_manual_stack() {
         use compositor::{Blend, Layer, Source};
         let mut p = Profile::default();
+        p.set_manual(true);
         Arc::make_mut(&mut p.scene).enabled = true;
         Arc::make_mut(&mut p.mix).layers = vec![Layer {
             source: Source::Script {
@@ -330,20 +325,22 @@ mod tests {
         }];
         let original = p.mix.clone();
         let mut app = App::with_state(initial(p));
+        assert!(app.layers.open);
+        app.click(470, 37, false);
+        app.click(73, 112, false);
         app.page = 0;
         app.click(260, app.layout.grid() + 15, false);
         let selected = app.shared.lock().unwrap().p.clone();
         assert_eq!(selected.effect, 0);
         assert_eq!(selected.playback_mix().layers, [Layer::default()]);
-        assert_eq!(selected.mix, original);
-        let saved = Profile::parse(&selected.encode());
+        assert!(!selected.is_manual());
+        let mut saved = Profile::parse(&selected.encode());
         assert_eq!(saved.playback_mix().layers, [Layer::default()]);
+        saved.set_manual(true);
         assert_eq!(saved.mix, original);
-        app.click(590, 35, false);
+        app.click(73, 166, false);
+        app.click(590, 37, false);
         assert_eq!(app.shared.lock().unwrap().p.playback_mix(), &original);
-        app.click(460, 35, false);
-        assert!(app.shared.lock().unwrap().p.solo);
-        app.click(720, app.layout.h - 76, false);
         assert!(!app.shared.lock().unwrap().p.solo);
     }
 
@@ -374,6 +371,9 @@ mod tests {
     #[test]
     fn card_plus_adds_an_independent_layer_without_changing_base_or_star() {
         let mut app = App::with_state(initial(Profile::default()));
+        app.set_composition_manual(true);
+        app.click(930, 286, false);
+        assert!(!app.layers.open);
         app.page = 0;
         let x = 212 + app.layout.pitch() - 20;
         let y = app.layout.grid();
@@ -389,7 +389,9 @@ mod tests {
             after.mix.layers[1].source,
             compositor::Source::Native(EFFECTS[0].id.into())
         );
-        app.click(452, 32, false);
+        app.click(321, app.layout.bar() + 122, false);
+        app.click(930, 286, false);
+        assert!(!app.layers.open);
         {
             let mut s = app.shared.lock().unwrap();
             Arc::make_mut(&mut s.p.mix)
