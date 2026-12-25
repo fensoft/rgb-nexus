@@ -22,6 +22,20 @@ mod store;
 mod profile_tests {
     use super::*;
     #[test]
+    fn engine_profile_snapshot_is_reused_and_tracks_edits() {
+        let mut profile = Profile::default();
+        profile.params = json!({"script": {"gain": 42}});
+        let mut snapshot = None;
+        assert!(refresh_engine_profile(&mut snapshot, &profile));
+        let offsets = snapshot.as_ref().unwrap().offsets.as_ptr();
+        assert!(!refresh_engine_profile(&mut snapshot, &profile));
+        assert_eq!(snapshot.as_ref().unwrap().offsets.as_ptr(), offsets);
+        profile.level = 73;
+        profile.params["script"]["gain"] = json!(17);
+        assert!(refresh_engine_profile(&mut snapshot, &profile));
+        assert!(snapshot.as_ref().unwrap() == &profile);
+    }
+    #[test]
     fn led_test_does_not_resume_after_takeover_expiry_or_hotplug() {
         let shared = initial(Profile::default());
         let mut s = shared.lock().unwrap();
@@ -714,6 +728,15 @@ fn open_output() -> Option<(bool, plugins::SceneOutput)> {
     plugins::scene_output().ok()
 }
 
+fn refresh_engine_profile(snapshot: &mut Option<Profile>, current: &Profile) -> bool {
+    if snapshot.as_ref() == Some(current) {
+        false
+    } else {
+        *snapshot = Some(current.clone());
+        true
+    }
+}
+
 fn start_engine(
     s: Shared,
     open: impl Fn() -> Option<(bool, plugins::SceneOutput)> + Send + 'static,
@@ -748,9 +771,9 @@ fn start_engine(
         let mut layer_clock = 0.;
         let mut last = Instant::now();
         let mut next = last;
+        let mut profile = None;
         loop {
             let (
-                p,
                 paused,
                 tap,
                 next_boards,
@@ -776,8 +799,8 @@ fn start_engine(
                     .probe
                     .filter(|p| g.visible && p.2.elapsed() < Duration::from_secs(5))
                     .map(|p| (p.0, p.1));
+                refresh_engine_profile(&mut profile, &g.p);
                 (
-                    g.p.clone(),
                     g.paused,
                     g.tap.take(),
                     g.rig.boards.clone(),
@@ -796,6 +819,7 @@ fn start_engine(
                     std::mem::take(&mut g.pulses),
                 )
             };
+            let p = profile.as_ref().expect("profile snapshot initialized");
             let now = Instant::now();
             if !paused {
                 clock += (now - last).as_secs_f32() * p.speed as f32 / 100.;

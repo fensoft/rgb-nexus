@@ -20,6 +20,9 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 mod extras;
 #[path = "kone.rs"]
 mod kone;
+#[cfg(target_os = "macos")]
+#[path = "outputs/hotplug.rs"]
+mod hotplug;
 #[path = "lighting.rs"]
 pub(super) mod lighting;
 type Color = [u8; 3];
@@ -1120,6 +1123,12 @@ fn input_handles() -> Option<Vec<usize>> {
 
 pub fn run() {
     let mut idle = idle::Settings::default();
+    #[cfg(target_os = "macos")]
+    let watcher = hotplug::Watch::start();
+    #[cfg(target_os = "macos")]
+    let mut scan_policy = hotplug::ScanPolicy::default();
+    #[cfg(target_os = "macos")]
+    let mut snapshot: Option<Arc<HidApi>> = None;
     #[cfg(windows)]
     let mut snapshot: Option<(Vec<usize>, Arc<HidApi>, Instant)> = None;
     #[cfg(not(target_os = "macos"))]
@@ -1166,6 +1175,10 @@ pub fn run() {
         if suspended {
             snapshot = None;
         }
+        #[cfg(target_os = "macos")]
+        if suspended {
+            snapshot = None;
+        }
         if !suspended {
             #[cfg(windows)]
             let handles = input_handles();
@@ -1176,7 +1189,18 @@ pub fn run() {
                     Some(old) == handles.as_ref() && time.elapsed() < Duration::from_secs(300)
                 })
                 .map(|(_, api, _)| api.clone());
-            #[cfg(not(windows))]
+            #[cfg(target_os = "macos")]
+            let (watching, generation) = watcher.as_ref().map_or((false, 0), |w| w.state());
+            #[cfg(target_os = "macos")]
+            let resumes = state().resumes;
+            #[cfg(target_os = "macos")]
+            let cached = snapshot
+                .as_ref()
+                .filter(|_| {
+                    !scan_policy.needs_scan(watching, generation, resumes, Instant::now())
+                })
+                .cloned();
+            #[cfg(not(any(windows, target_os = "macos")))]
             let cached: Option<Arc<HidApi>> = None;
             let api = if let Some(api) = cached {
                 api
@@ -1189,6 +1213,11 @@ pub fn run() {
                 api.set_open_exclusive(false);
                 // Share the scanner snapshot instead of rescanning USB for each retry.
                 let api = Arc::new(api);
+                #[cfg(target_os = "macos")]
+                {
+                    scan_policy.record(generation, resumes, Instant::now());
+                    snapshot = Some(api.clone());
+                }
                 #[cfg(windows)]
                 {
                     snapshot = handles.map(|h| (h, api.clone(), Instant::now()));

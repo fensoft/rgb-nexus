@@ -13,6 +13,7 @@ typedef void (*PowerCallback)(bool);
 @property(nonatomic, strong) NSStatusItem *item;
 @property(nonatomic, strong) NSMutableArray<NSNumber *> *pending;
 @property(nonatomic) PowerCallback power;
+@property(nonatomic) void (*wake)(void);
 @property(nonatomic) BOOL tray;
 @end
 
@@ -24,6 +25,7 @@ typedef void (*PowerCallback)(bool);
 
 - (void)enqueue:(int)action {
     [_pending addObject:@(action)];
+    if (_wake) _wake();
 }
 
 - (int)dequeue {
@@ -204,7 +206,7 @@ bool studio_set_login(bool enabled, bool hidden) {
     }
 }
 
-bool studio_install(bool tray, PowerCallback power) {
+bool studio_install(bool tray, PowerCallback power, void (*wake)(void)) {
     @autoreleasepool {
         if (menu) return true;
         NSDistributedNotificationCenter *distributed = NSDistributedNotificationCenter.defaultCenter;
@@ -223,6 +225,7 @@ bool studio_install(bool tray, PowerCallback power) {
         }
         menu = [StudioMenu new];
         menu.power = power;
+        menu.wake = wake;
         menu.tray = tray;
         [distributed addObserver:menu selector:@selector(show:) name:showNotification object:nil];
         NSNotificationCenter *workspace = NSWorkspace.sharedWorkspace.notificationCenter;

@@ -18,6 +18,7 @@ mod stage;
 mod switching;
 mod telemetry;
 pub use frontend::run;
+pub(crate) use frontend::wake_platform_events;
 use frontend::{about_logo, Canvas};
 mod library;
 use choices::*;

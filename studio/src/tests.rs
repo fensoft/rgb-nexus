@@ -719,7 +719,16 @@ fn preview_fonts_do_not_reopen_files_on_every_frame() {
 fn preview_ticks_follow_visibility_and_activity() {
     assert_eq!(preview_interval(true, true), Duration::from_millis(33));
     assert!(preview_interval(true, false) >= Duration::from_millis(66));
-    assert!(preview_interval(false, true) >= Duration::from_millis(100));
+    assert_eq!(preview_interval(false, true), Duration::from_millis(500));
+}
+
+#[test]
+fn native_action_wakes_hidden_ui_timer() {
+    let timer = Rc::new(Timer::default());
+    timer.start(TimerMode::Repeated, Duration::from_millis(500), || {});
+    install_platform_waker(&timer);
+    wake_platform_events();
+    assert!(timer.interval() <= Duration::from_millis(1));
 }
 
 #[test]

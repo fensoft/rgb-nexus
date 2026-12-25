@@ -232,6 +232,7 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
     };
     if action != 0 {
         EVENTS.with_borrow_mut(|events| events.push_back(action));
+        crate::desktop::ui::wake_platform_events();
     }
     0
 }

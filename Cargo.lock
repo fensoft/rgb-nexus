@@ -3545,8 +3545,10 @@ name = "rgb-hub"
 version = "1.1.0"
 dependencies = [
  "base64",
+ "core-foundation-sys",
  "crc32fast",
  "hidapi",
+ "io-kit-sys",
  "rustls",
  "serde",
  "serde_json",

@@ -13,7 +13,7 @@ extern "C" {
     fn CGPreflightListenEventAccess() -> bool;
     fn CGRequestListenEventAccess() -> bool;
     fn CGEventSourceKeyState(state: i32, key: u16) -> bool;
-    fn studio_install(tray: bool, power: extern "C" fn(bool)) -> bool;
+    fn studio_install(tray: bool, power: extern "C" fn(bool), wake: extern "C" fn()) -> bool;
     fn studio_foreground_app() -> *mut c_char;
     fn studio_local_minute() -> u16;
     fn studio_shortcut(id: i32, modifiers: u8, key: u8) -> bool;
@@ -96,8 +96,11 @@ pub fn lighting_positions() -> Option<u128> {
 }
 
 pub fn install() -> bool {
+    extern "C" fn wake() {
+        crate::desktop::ui::wake_platform_events();
+    }
     let tray = std::env::args_os().any(|arg| arg == "--tray");
-    let installed = unsafe { studio_install(tray, rgb_hub::mac_output::suspend) };
+    let installed = unsafe { studio_install(tray, rgb_hub::mac_output::suspend, wake) };
     if installed {
         update_menu(false);
     }

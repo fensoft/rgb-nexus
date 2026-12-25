@@ -250,6 +250,22 @@ struct Session {
     last_scroll: Option<Instant>,
 }
 
+thread_local! {
+    static PLATFORM_TIMER: RefCell<std::rc::Weak<Timer>> = const { RefCell::new(std::rc::Weak::new()) };
+}
+
+fn install_platform_waker(timer: &Rc<Timer>) {
+    PLATFORM_TIMER.with_borrow_mut(|slot| *slot = Rc::downgrade(timer));
+}
+
+pub(crate) fn wake_platform_events() {
+    PLATFORM_TIMER.with_borrow(|slot| {
+        if let Some(timer) = slot.upgrade() {
+            timer.set_interval(Duration::from_millis(1));
+        }
+    });
+}
+
 fn scene_size(w: i32, h: i32) -> (i32, i32) {
     if w < W || h < H {
         (W, H)
@@ -265,7 +281,7 @@ fn scene_size(w: i32, h: i32) -> (i32, i32) {
 
 fn preview_interval(visible: bool, animated: bool) -> Duration {
     Duration::from_millis(if !visible {
-        125
+        500
     } else if animated {
         33
     } else {
@@ -1606,7 +1622,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
             };
             s.app.sync_hardware();
             if let Some(clock) = clock.upgrade() {
-                let interval = preview_interval(visible, animated);
+                // Drain queued native actions promptly, then return to the
+                // normal cadence when the queue is empty.
+                let interval = if command != 0 {
+                    Duration::from_millis(1)
+                } else {
+                    preview_interval(visible, animated)
+                };
                 if clock.interval() != interval {
                     clock.set_interval(interval);
                 }
@@ -1642,6 +1664,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
         },
     );
+    install_platform_waker(&timer);
     let result = slint::run_event_loop_until_quit();
     timer.stop();
     result
