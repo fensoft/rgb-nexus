@@ -21,6 +21,7 @@ slint::slint! {
         min-width: 770px;
         min-height: 504px;
         in property <[Node]> scene;
+        in property <bool> cache-text;
         in property <int> logical-w: 1100;
         in property <int> logical-h: 720;
         out property <int> client-w: round(self.width / 1px);
@@ -59,6 +60,7 @@ slint::slint! {
                     background: item.size == 0 ? item.ink : transparent;
                     border-radius: item.radius * root.unit / 2;
                     if item.size > 0: Text {
+                        cache-rendering-hint: root.cache-text;
                         width: parent.width; height: parent.height;
                         text: item.label; color: item.ink;
                         font-size: item.size * root.unit;

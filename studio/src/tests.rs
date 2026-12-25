@@ -649,6 +649,36 @@ fn unchanged_previews_keep_their_image_handles() {
 }
 
 #[test]
+fn scene_node_comparison_ignores_unused_images_but_detects_visible_changes() {
+    let text = Node {
+        x: 10,
+        y: 20,
+        w: 100,
+        h: 30,
+        size: 15,
+        label: "Échap".into(),
+        ..Default::default()
+    };
+    assert!(same_scene_node(&text, &text.clone()));
+    let mut edited = text.clone();
+    edited.label = "Esc".into();
+    assert!(!same_scene_node(&text, &edited));
+    edited = text.clone();
+    edited.crop_w = 20;
+    assert!(!same_scene_node(&text, &edited));
+    edited = text.clone();
+    edited.ink = color(0xff0000);
+    assert!(!same_scene_node(&text, &edited));
+    let a = Canvas::default();
+    a.bitmap(0, 0, 10, 10, 1, 1, &[0x123456]);
+    let image = a.items.borrow()[0].clone();
+    assert!(same_scene_node(&image, &image.clone()));
+    a.items.borrow_mut().clear();
+    a.bitmap(0, 0, 10, 10, 1, 1, &[0x654321]);
+    assert!(!same_scene_node(&image, &a.items.borrow()[0]));
+}
+
+#[test]
 #[ignore = "timing benchmark; run in release mode"]
 fn prism_preview_benchmark() {
     cache_ui_fonts();

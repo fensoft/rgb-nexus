@@ -140,6 +140,7 @@ impl Canvas {
             ..Default::default()
         });
     }
+
     pub(super) fn text(
         &self,
         x: i32,
@@ -227,6 +228,7 @@ impl Canvas {
             ..Default::default()
         });
     }
+
 }
 pub(super) fn about_logo(c: &Canvas) {
     let (w, h, pixels) = about_pixels();
@@ -289,9 +291,22 @@ fn preview_interval(visible: bool, animated: bool) -> Duration {
     })
 }
 
+fn same_scene_node(a: &Node, b: &Node) -> bool {
+    // Slint's empty Image does not compare equal even to another empty Image.
+    // Rectangles and text never draw that field, so do not invalidate them.
+    (a.x, a.y, a.w, a.h, a.radius, a.crop_x, a.crop_y, a.crop_w, a.crop_h)
+        == (b.x, b.y, b.w, b.h, b.radius, b.crop_x, b.crop_y, b.crop_w, b.crop_h)
+        && a.size == b.size
+        && a.ink == b.ink
+        && a.label == b.label
+        && a.center == b.center
+        && (a.size >= 0 || a.bitmap == b.bitmap)
+}
+
 impl Session {
     fn new(ui: &Studio, app: App) -> Self {
         let model = Rc::new(VecModel::default());
+        ui.set_cache_text(cfg!(target_os = "macos"));
         ui.set_scene(model.clone().into());
         Self {
             app,
@@ -339,7 +354,7 @@ impl Session {
             self.model.set_vec(nodes);
         } else {
             for (i, node) in nodes.into_iter().enumerate() {
-                if self.model.row_data(i).as_ref() != Some(&node) {
+                if self.model.row_data(i).as_ref().is_none_or(|old| !same_scene_node(old, &node)) {
                     self.model.set_row_data(i, node);
                 }
             }
@@ -1470,6 +1485,13 @@ fn self_test() -> Result<(), slint::PlatformError> {
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
+    // Slint 1.12's Metal backend otherwise redraws every text on every frame.
+    // Set this before creating the platform or any worker threads, while
+    // preserving an explicitly configured Slint renderer option.
+    #[cfg(target_os = "macos")]
+    if std::env::var_os("SLINT_SKIA_PARTIAL_RENDERING").is_none() {
+        std::env::set_var("SLINT_SKIA_PARTIAL_RENDERING", "1");
+    }
     cache_ui_fonts();
     if std::env::args_os().any(|a| a == "--self-test") {
         return self_test();
