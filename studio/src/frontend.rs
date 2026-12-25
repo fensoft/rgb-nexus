@@ -329,6 +329,9 @@ impl Session {
             }
         }
         self.last_draw = Instant::now();
+        // A window restored from the macOS menu can retain a pending winit
+        // redraw from before it was hidden; explicitly wake presentation.
+        ui.window().request_redraw();
     }
 
     fn press(&mut self, ui: &Studio, x: i32, y: i32, group: bool) {
