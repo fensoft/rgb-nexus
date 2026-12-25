@@ -4,6 +4,35 @@ use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 use tiny_skia::*;
 pub type Surface = Rc<RefCell<Vec<Pixmap>>>;
 pub type RasterSites = Rc<RefCell<Option<models::Points>>>;
+#[cfg(test)]
+thread_local! {
+    pub static SPARSE_FILL_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[test]
+fn sparse_gradient_tiles_match_full_raster() {
+    let style = r#"{"args":[160,100,0,160,100,72],"stops":[[0,"rgba(0,200,255,0.8)"],[1,"rgba(0,0,20,0)"]]}"#;
+    let brush = paint(style, 1., "source-over");
+    let mut builder = PathBuilder::new();
+    builder.push_circle(160., 100., 72.);
+    let path = builder.finish().unwrap();
+    let mut full = blank();
+    full.fill_path(&path, &brush, FillRule::Winding, Transform::identity(), None);
+    let mut tile = Pixmap::new(1, 1).unwrap();
+    for y in 27..174 {
+        for x in 87..234 {
+            tile.fill(Color::TRANSPARENT);
+            tile.fill_path(
+                &path,
+                &brush,
+                FillRule::Winding,
+                Transform::from_translate(-(x as f32), -(y as f32)),
+                None,
+            );
+            assert_eq!(tile.pixels()[0], full.pixels()[y * 320 + x], "at {x},{y}");
+        }
+    }
+}
 
 // Test a conservative pixel-centre radius, including extra antialiasing margin.
 // Only simple, untransformed line segments can use this shortcut.
@@ -148,6 +177,60 @@ fn paint(s: &str, alpha: f32, op: &str) -> Paint<'static> {
 fn blank() -> Pixmap {
     Pixmap::new(320, 200).unwrap()
 }
+fn sparse_gradient(map: &mut Pixmap, path: &Path, paint: &Paint<'_>, points: &models::Points) {
+    #[cfg(test)]
+    SPARSE_FILL_CALLS.with(|calls| calls.set(calls.get() + 1));
+    // Sample each LED once: duplicate sites must not blend the gradient twice.
+    let mut tile = Pixmap::new(1, 1).unwrap();
+    let mut unique = points.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    let bounds = path.bounds();
+    for [x, y] in unique {
+        if x >= 320
+            || y >= 200
+            || (x as f32) + 1. < bounds.left()
+            || (x as f32) > bounds.right() + 1.
+            || (y as f32) + 1. < bounds.top()
+            || (y as f32) > bounds.bottom() + 1.
+        {
+            continue;
+        }
+        let index = y as usize * 320 + x as usize;
+        tile.pixels_mut()[0] = map.pixels()[index];
+        tile.fill_path(
+            path,
+            paint,
+            FillRule::Winding,
+            Transform::from_translate(-(x as f32), -(y as f32)),
+            None,
+        );
+        map.pixels_mut()[index] = tile.pixels()[0];
+    }
+}
+#[test]
+fn sparse_gradient_preserves_existing_pixels_and_duplicate_sites() {
+    let style = r#"{"args":[160,100,0,160,100,72],"stops":[[0,"rgba(0,200,255,0.8)"],[1,"rgba(0,0,20,0)"]]}"#;
+    let points: models::Points = (0..1000)
+        .map(|i| [((i * 97) % 320) as u16, ((i * 43) % 200) as u16])
+        .chain([[160, 100], [160, 100], [232, 100], [0, 0]])
+        .collect();
+    let mut builder = PathBuilder::new();
+    builder.push_circle(160., 100., 72.);
+    let path = builder.finish().unwrap();
+    let mut full = blank();
+    full.fill(Color::from_rgba8(30, 50, 80, 255));
+    let mut sparse = full.clone();
+    for mode in ["lighter", "source-over", "screen"] {
+        let brush = paint(style, 0.8, mode);
+        full.fill_path(&path, &brush, FillRule::Winding, Transform::identity(), None);
+        sparse_gradient(&mut sparse, &path, &brush, &points);
+        for &[x, y] in &points {
+            let i = y as usize * 320 + x as usize;
+            assert_eq!(sparse.pixels()[i], full.pixels()[i], "{mode} at {x},{y}");
+        }
+    }
+}
 pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rquickjs::Result<()> {
     let g = ctx.globals();
     let images = surface.clone();
@@ -277,6 +360,16 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rqu
                             None,
                         )
                     } else {
+                        if id == 0 && s.starts_with('{') && m == [1., 0., 0., 1., 0., 0.] {
+                            if let Some(sites) = &sites {
+                                if let Some(points) = sites.borrow().as_ref() {
+                                    if points.len() <= 512 {
+                                        sparse_gradient(map, &path, &p, points);
+                                        return;
+                                    }
+                                }
+                            }
+                        }
                         map.fill_path(&path, &p, FillRule::Winding, tr, None)
                     }
                 }

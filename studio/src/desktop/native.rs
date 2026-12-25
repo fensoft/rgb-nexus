@@ -370,6 +370,7 @@ mod tests {
     #[test]
     #[ignore = "requires the locally installed Audio Cercle effect"]
     fn local_audio_cercle_matches_full_raster() {
+        canvas::SPARSE_FILL_CALLS.with(|calls| calls.set(0));
         let html = store::load(
             "market:479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3",
         )
@@ -392,6 +393,7 @@ mod tests {
                 "frame {frame}"
             );
         }
+        assert!(canvas::SPARSE_FILL_CALLS.with(|calls| calls.get()) > 0);
     }
     #[test]
     fn animation_tick_passes_audio_and_taps_without_evaluating_new_code() {
