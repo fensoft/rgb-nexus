@@ -1,6 +1,6 @@
 use super::*;
 use regex::Regex;
-use rquickjs::{CatchResultExt, Context, Runtime};
+use rquickjs::{CatchResultExt, Context, Function, Runtime};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -13,6 +13,10 @@ static ATTR: LazyLock<Regex> = LazyLock::new(|| {
 });
 static SCRIPT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?is)<script\b[^>]*>(.*?)</script\s*>").unwrap());
+#[cfg(test)]
+thread_local! {
+    static EVAL_CALLS: Cell<usize> = const { Cell::new(0) };
+}
 pub fn metadata(html: &str, values: &Value) -> (Vec<Value>, Value, Vec<Value>) {
     let mut fields = Vec::new();
     let mut props = json!({});
@@ -68,6 +72,8 @@ pub struct Renderer {
 }
 impl Renderer {
     fn eval(&self, src: &str) -> Result<(), String> {
+        #[cfg(test)]
+        EVAL_CALLS.with(|calls| calls.set(calls.get() + 1));
         self.ctx.with(|ctx| {
             let mut options = rquickjs::context::EvalOptions::default();
             options.strict = false;
@@ -242,7 +248,18 @@ impl Renderer {
         self.deadline
             .set(Instant::now() + Duration::from_millis(360));
         self.set_sites(points)?;
-        self.eval(&format!("__tick({t},{audio},{})", json!(tap)))?;
+        self.ctx.with(|ctx| {
+            let result = (|| {
+                let tick: Function = ctx.globals().get("__tick")?;
+                let audio = ctx.json_parse(audio.to_string())?;
+                tick.call::<_, ()>((t, audio, tap.map(|p| p.to_vec())))
+            })()
+            .catch(&ctx)
+            .map_err(|e| e.to_string());
+            result?;
+            while Instant::now() < self.deadline.get() && ctx.execute_pending_job() {}
+            Ok::<_, String>(())
+        })?;
         Ok(canvas::sample(&self.surface, points))
     }
 }
@@ -274,6 +291,28 @@ pub fn probe(src: &str) -> Result<Frame, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn animation_tick_passes_audio_and_taps_without_evaluating_new_code() {
+        let render = Renderer::load(
+            r#"<canvas></canvas><script>
+                const c = document.querySelector('canvas').getContext('2d');
+                let tapped = 0;
+                globalThis.onCanvasTapped = x => tapped = x;
+                requestAnimationFrame(t => {
+                    c.fillStyle = `rgb(${engine.audio.freq[0]},${tapped},${t})`;
+                    c.fillRect(0, 0, 320, 200);
+                });
+            </script>"#,
+            &Value::Null,
+        )
+        .unwrap();
+        let before = EVAL_CALLS.with(|calls| calls.get());
+        let pixels = render
+            .tick_at(44., &json!({"freq": [17]}), Some([22, 0]), &vec![[1, 1]])
+            .unwrap();
+        assert_eq!(pixels[0], [17, 22, 44]);
+        assert_eq!(EVAL_CALLS.with(|calls| calls.get()), before);
+    }
     #[test]
     fn performance_clock_uses_the_layer_time_not_wall_time() {
         let renderer = Renderer::load(
