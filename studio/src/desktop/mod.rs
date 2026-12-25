@@ -1074,6 +1074,9 @@ fn start_engine(
                 }
             }
             let sent = Instant::now();
+            if coherent && !blocked {
+                program.render_keyboard_preview(&points, &mut f, &layer_frames, p.level);
+            }
             {
                 let mut g = s.lock().unwrap();
                 g.render.record(rendered, Some(rendered - render_started));
@@ -1117,10 +1120,11 @@ fn start_engine(
                 g.preview_points = points.clone();
             }
             next += FRAME_INTERVAL;
-            if out.is_none() && !(preview && program.animated)
+            if out.is_none() && !preview
                 || (!p.wled && !playback.active() && (paused || p.mode == 1 && !program.animated))
             {
-                next = now + Duration::from_millis(if out.is_none() { 500 } else { 80 });
+                next =
+                    now + Duration::from_millis(if out.is_none() && !preview { 500 } else { 80 });
             }
             next = next.max(Instant::now());
             thread::sleep(next.saturating_duration_since(Instant::now()));

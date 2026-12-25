@@ -676,3 +676,57 @@ fn solid_accepts_hex_and_swatches_but_not_partial_edits() {
         Source::Solid([1, 175, 5])
     );
 }
+
+#[test]
+fn empty_scene_test_flashes_a_visible_key_without_keyboard_access() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.click(73, 220, false);
+    app.shared.lock().unwrap().pulses = Default::default();
+    app.click(742, app.layout.bar() + 18, false);
+    let mut g = app.shared.lock().unwrap();
+    let p = g.p.clone();
+    assert!(p.scene.items.is_empty() && !app.keyboard_enabled);
+    let points = Arc::new(models::centers(&app.keys, &p));
+    let now = Instant::now();
+    let pulses = g.pulses.take(now);
+    assert_eq!(pulses.len(), 1);
+    assert!(app
+        .keys
+        .iter()
+        .zip(points.iter())
+        .any(|(k, site)| k.w > 0 && *site == pulses[0]));
+    let mut plan = Plan::new(&p.mix, &p.scene, &mut [], points.len(), points.len());
+    plan.retain_active(&p.mix, &p.scene, &[], true);
+    assert!(plan.animated && !plan.reactions.is_empty());
+    let mut frames = inputs::LayerFrames::default();
+    g.pulses.push(now, pulses[0]);
+    interaction::Live::default().update(
+        &plan,
+        &points,
+        Default::default(),
+        false,
+        false,
+        Duration::ZERO,
+        now,
+        &mut g.pulses,
+        &mut frames,
+        || panic!("keyboard access"),
+    );
+    let mut frame = vec![[0; 3]; points.len()];
+    plan.render_with(&points, &mut frame, 0., &frames);
+    assert!(frame.iter().all(|rgb| *rgb == [0; 3]));
+    plan.render_keyboard_preview(&points, &mut frame, &frames, 100);
+    assert!(app
+        .keys
+        .iter()
+        .zip(frame)
+        .any(|(k, rgb)| k.w > 0 && rgb[2] > 200));
+    drop(g);
+    let key = app.keys.iter().find(|k| k.w > 0).unwrap();
+    let x = app.layout.board_x() + (14 + key.x + key.w / 2) * app.layout.board() / 866;
+    let y = 76 + (16 + key.y + key.h / 2) * app.layout.board() / 866;
+    app.click(x, y, false);
+    let mut g = app.shared.lock().unwrap();
+    assert_eq!(g.pulses.take(Instant::now()).len(), 1);
+    assert!(g.tap.is_none());
+}

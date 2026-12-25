@@ -81,6 +81,12 @@ struct App {
     hover: i32,
 }
 impl App {
+    #[cfg(target_os = "macos")]
+    fn audio_button(&self, p: &Profile) -> bool {
+        self.tab == 0 && !self.layers.open && !self.palette.active && !p.is_manual()
+            && p.mode == 2 && self.market.rows.iter().any(|r| r.audio && r.owns(&p.script))
+    }
+
     // Called only after an explicit control action, never on startup or
     // profile load. OS dialogs must not hold the renderer's state lock.
     fn sync_access(&mut self, was: (bool, bool)) {
@@ -265,6 +271,11 @@ impl App {
                 self.draw_mode_switch(c, &p);
             } else if p.is_manual() && !self.layers.open {
                 c.button(455, 19, 200, "Retour aux calques", false);
+            }
+            #[cfg(target_os = "macos")]
+            if self.audio_button(&p) {
+                let signal = audio::has_signal();
+                c.button(412, 19, 208, if signal { "♫ Audio input…" } else { "No signal · Audio input…" }, signal);
             }
             c.button(
                 l.panel() - 145,

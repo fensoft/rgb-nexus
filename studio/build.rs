@@ -4,6 +4,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         cc::Build::new()
             .file("mac.m")
+            .file("src/desktop/audio.m")
             .file("src/desktop/capture/mac.m")
             .flag("-fblocks")
             .flag("-fobjc-arc")
@@ -16,6 +17,8 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
         println!("cargo:rerun-if-changed=src/desktop/capture/mac.m");
         println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
+        println!("cargo:rerun-if-changed=src/desktop/audio.m");
+        println!("cargo:rustc-link-lib=framework=CoreAudio");
         println!("cargo:rerun-if-changed=mac.m");
     }
 }

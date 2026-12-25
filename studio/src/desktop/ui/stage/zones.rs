@@ -800,8 +800,25 @@ impl App {
 
     pub(in super::super) fn lighting_select(&mut self, x: i32, y: i32, ctrl: bool) -> bool {
         let p = {
-            let g = self.shared.lock().unwrap();
-            if g.wled_active || g.game_frame.is_some() || g.p.scene.items.is_empty() {
+            let mut g = self.shared.lock().unwrap();
+            if g.wled_active || g.game_frame.is_some() {
+                return false;
+            }
+            if g.p.scene.items.is_empty() {
+                if self.typing_active(&g.p) {
+                    let bx = (x - self.layout.board_x()) * 866 / self.layout.board() - 14;
+                    let by = (y - 76) * 866 / self.layout.board() - 16;
+                    for (i, key) in self.keys.iter().enumerate() {
+                        let (dx, dy) = g.p.offsets[i];
+                        let left = key.x + dx;
+                        let top = key.y + dy;
+                        if (left..left + key.w).contains(&bx) && (top..top + key.h).contains(&by) {
+                            let point = models::pixel(left + key.w / 2, top + key.h / 2);
+                            g.pulses.push(Instant::now(), point);
+                            return true;
+                        }
+                    }
+                }
                 return false;
             }
             g.p.clone()

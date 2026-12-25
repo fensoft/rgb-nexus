@@ -104,19 +104,35 @@ impl Edit {
     pub(super) fn audio(&mut self, ui: &Studio) {
         let names = audio::choices();
         let mut options = vec!["Off"];
+        let system = audio::system_supported();
+        if system {
+            options.push(audio::SYSTEM);
+        }
         for name in &names {
             if names.iter().filter(|n| *n == name).count() == 1 && name != "Off" {
                 options.push(name);
             }
         }
-        let current = audio::selection();
+        let current =
+            audio::selection().unwrap_or_else(|| if system { audio::SYSTEM } else { "Off" }.into());
         let name = if options.contains(&current.as_str()) {
             current.as_str()
         } else {
             "Off"
         };
         *self = Self::Audio(name.into());
-        show(ui,"Audio input","macOS has no automatic Windows loopback. Select a routed audio device or microphone. Only audio effects use this input.","Apply",vec![row("Input device",name,&options,false)]);
+        let message = if system {
+            "Choose System audio for Mac playback and allow audio capture when prompted. Off disables capture. The microphone is never selected automatically."
+        } else {
+            "System audio requires macOS 14.2 or newer. Choose a routed audio device or microphone instead."
+        };
+        show(
+            ui,
+            "Audio input",
+            message,
+            "Apply",
+            vec![row("Input device", name, &options, false)],
+        );
     }
 
     pub(super) fn output(&mut self, ui: &Studio, f: &'static keyboards::Family) {

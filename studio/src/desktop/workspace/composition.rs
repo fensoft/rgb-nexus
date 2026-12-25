@@ -8,6 +8,7 @@ mod tests;
 
 pub(in crate::desktop) struct Plan {
     program: Option<Program>,
+    keyboard_preview: Option<Program>,
     masks: Vec<u16>,
     paint: Vec<(std::ops::Range<usize>, [u8; 3])>,
     aliases: Vec<usize>,
@@ -33,6 +34,26 @@ impl Plan {
         tiles: &[Tile],
         preview: bool,
     ) {
+        // With no devices the UI draws the model keys, not scene tiles.
+        // Keep this pass separate: previewing must not change legacy packets.
+        if preview && scene.items.is_empty() && !scene.enabled && self.ends[0] > 0 {
+            let mut keyboard = mix.clone();
+            for (slot, layer) in keyboard.layers.iter_mut().enumerate() {
+                layer.visible &= layer.zone.is_none() && layer.opacity > 0;
+                match layer.source {
+                    Source::Reactive(kind) if layer.visible => {
+                        self.reactions.push((slot, kind, layer.speed));
+                    }
+                    Source::Base => {}
+                    _ => layer.visible = false,
+                }
+            }
+            if !self.reactions.is_empty() {
+                self.keyboard_preview = Some(Program::new(&keyboard));
+                self.animated = true;
+            }
+            return;
+        }
         let eligible = |i: usize, led: usize| {
             tiles.get(i).is_some_and(|tile| {
                 tile.gain > 0
@@ -48,7 +69,9 @@ impl Plan {
                 .get(zone)
                 .is_some_and(|set| set.iter().any(|&(i, k)| eligible(i, k))),
         };
-        self.reactions.retain(|(slot, _, _)| used(*slot));
+        self.reactions.retain(|(slot, _, _)| {
+            used(*slot) || (preview && scene.items.is_empty() && mix.layers[*slot].zone.is_none())
+        });
         self.screens.retain(|(slot, _)| used(*slot));
     }
 
@@ -148,11 +171,31 @@ impl Plan {
             needs_base,
             ends: [legacy, canvas_end, count],
             program,
+            keyboard_preview: None,
             masks,
             paint,
             aliases,
             skip: if scene.enabled { 0 } else { legacy },
             animated,
+        }
+    }
+
+    pub(in crate::desktop) fn render_keyboard_preview(
+        &self,
+        points: &models::Points,
+        frame: &mut [[u8; 3]],
+        frames: &inputs::LayerFrames,
+        level: i32,
+    ) {
+        let Some(program) = &self.keyboard_preview else {
+            return;
+        };
+        for (i, (color, &point)) in frame.iter_mut().zip(points).enumerate() {
+            *color = program.pixel_with(u16::MAX, *color, 0., i, point, |slot| {
+                let mut rgb = *frames.colors.get(slot)?.as_ref()?.get(i)?;
+                brightness(std::slice::from_mut(&mut rgb), level);
+                Some(rgb)
+            });
         }
     }
 

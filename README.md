@@ -146,7 +146,7 @@ Click **+ WLED UDP**. Configure the sending application **on the same computer**
 
 ### Audio effects on macOS and Windows
 
-Choose **Effects → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS**, open **Inputs / Games → Audio input…** and select a microphone or a virtual device carrying the audio you want to use. Allow microphone access if prompted. Choose **Off** to stop using that input.
+Choose **Effects → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS 14.2 or newer**, choose **System audio → Apply** when first selecting an audio effect, then allow system audio recording if prompted. To change the source, click **Audio input…** above the preview or under **Inputs / Games**. You can also select a microphone or routed virtual input, including on earlier macOS versions. **Off** stops capture.
 
 ![macOS Inputs / Games with the Audio input button and Windows-only game integrations](docs/screenshots/inputs-macos.png)
 
@@ -182,7 +182,7 @@ By default, closing the window keeps lighting running. **Automation → Startup*
 | An effect is installed but I can't find it. | Return to **Effects**, turn off the favorites filter, choose **All** and clear any active source filter. |
 | Changing the effect has no visible impact. | Check **Pause** and look for a game or live WLED stream in **Inputs / Games**. |
 | WLED shows **Port unavailable**. | Stop the other program listening on UDP port 21324, then toggle WLED off and on. |
-| Audio effects do not respond. | Play audio through the Windows default output, or confirm that the selected Mac input is receiving a signal. |
+| Audio effects do not respond. | Play audio through the Windows default output. On Mac, check **Audio input…** and the recording permission under **Privacy & Security → Screen & System Audio Recording** for system playback. |
 | I closed Studio but the lights are still on. | Quit from the tray or menu bar. Some devices retain the last frame even after Studio exits. |
 
 Keep `outputs.json` private: it may contain plaintext connection tokens or passwords. It lives in `%LOCALAPPDATA%\RgbHub` on Windows and `~/Library/Application Support/RgbHub` on macOS.

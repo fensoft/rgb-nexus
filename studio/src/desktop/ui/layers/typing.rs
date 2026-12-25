@@ -102,7 +102,14 @@ impl App {
         {
             return;
         }
-        let point = if g.tiles.len() == g.p.scene.items.len() {
+        let point = if g.p.scene.items.is_empty() && layer.zone.is_none() {
+            models::centers(&self.keys, &g.p)
+                .into_iter()
+                .zip(&self.keys)
+                .filter(|(_, key)| key.w > 0)
+                .map(|(site, _)| site)
+                .min_by_key(|&[x, y]| (i32::from(x) - 160).pow(2) + (i32::from(y) - 100).pow(2))
+        } else if g.tiles.len() == g.p.scene.items.len() {
             test_point(&g.p, layer, &g.tiles)
         } else {
             let mut points = models::centers(&self.keys, &g.p);

@@ -522,6 +522,13 @@ impl Session {
         let app = &mut self.app;
         if app.picker.is_none() {
             match app.tab {
+                #[cfg(target_os = "macos")]
+                0 if (412..620).contains(&x) && (19..55).contains(&y)
+                    && app.audio_button(&app.shared.lock().unwrap().p) =>
+                {
+                    self.edit.audio(ui);
+                    return;
+                }
                 0 if (!app.layers.open || app.layer_settings)
                     && y >= 212
                     && x >= app.layout.panel() =>
@@ -571,6 +578,17 @@ impl Session {
             return;
         }
         app.sync_access(access);
+        #[cfg(target_os = "macos")]
+        {
+            let selected_audio = {
+                let state = app.shared.lock().unwrap();
+                (before.mode != state.p.mode || before.script != state.p.script)
+                    && app.audio_button(&state.p)
+            };
+            if selected_audio && audio::selection().is_none() {
+                self.edit.audio(ui);
+            }
+        }
         if app.drag >= 0 {
             app.moving(x, y);
         } else if app.tab != 6 && app.shared.lock().unwrap().p != before {
@@ -1771,8 +1789,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 } = &mut *s;
                 let mut g = app.shared.lock().unwrap();
                 g.visible = visible;
-                g.preview_scene = visible
-                    && (app.editing_stage() || (app.tab == 0 && !g.p.scene.items.is_empty()));
+                g.preview_scene = visible && (app.editing_stage() || app.tab == 0);
                 let hover = app.tab == 0 && app.hover >= 0;
                 let animated = !dialog
                     && app.tab <= 1
