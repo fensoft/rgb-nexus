@@ -12,46 +12,73 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 
 ## Controls
 
-- **Lighting:** choose a card or star it, combine type, source and favorite filters, use the arrows or scroll to page, and press Space to pause. Hover previews native effects. Select Solid for the palette. Click the keyboard to send a tap to a script. Script controls load from the verified effect metadata.
+- **Effects:** choose a card or star it, combine type, source and favorite filters, use the arrows or scroll to page, and press Space to pause. Hover previews native effects. Select Solid for the palette. Click the keyboard to send a tap to a script. Script controls load from the verified effect metadata.
 - **Layout:** search models or keyboard legends by name or code. Drag keys; Control-click (also Command-click on Mac) changes the selection. Snap, align rows or columns, or reset the current model. Other models retain their offsets.
 - **Inputs / Games:** the Windows bridge arbitrates game integrations ahead of WLED, then the desktop effect. WLED accepts DRGB on loopback UDP port 21324, 87 LEDs. With no signal the desktop resumes. The Windows SDKs and Acer, ASUS ROG and MSI laptop integrations are unavailable on Mac. Audio effects use Windows playback loopback; on Mac choose **Audio input** and select an explicitly routed virtual audio device or microphone. Off is the default. No microphone fallback. Before a selection is saved, the optional `RGB_NEXUS_LOOPBACK_DEVICE` environment variable selects a unique, exact device name.
 - **Outputs:** select the group and Show all to see disabled or disconnected devices. The gear opens device settings, brightness, rate and canvas mapping. Region values are percentages. USB enablement requires detection. Device passwords and tokens stay in the local output configuration.
-- **Marketplace:** search by title or repository, filter by source, audio or installed status, inspect the source, install or retry, then select the installed effect in Lighting. **Download all (N)** installs the N compatible, uninstalled matches across every page. Changing filters does not change a running batch. Cancel stops after the current effect; failures can be retried. Removing the active script returns to a native effect. Downloads are digest-checked and render-tested before installation.
+- **Marketplace:** search by title or repository, filter by source, audio or installed status, inspect the source, install or retry, then select the installed effect in Effects. **Download all (N)** installs the N compatible, uninstalled matches across every page. Changing filters does not change a running batch. Cancel stops after the current effect; failures can be retried. Removing the active script returns to a native effect. Downloads are digest-checked and render-tested before installation.
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
-- Closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
+- **Automation:** profiles, application rules, schedules, idle settings, startup and shortcuts. Also available from Settings.
+- By default, closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
 
-### Lighting → Layers
+### Automation
 
-Existing profiles start with one **Base** layer: the selected effect, solid color or Lightscript, including any LED paint. **Effects** changes that source; **Layers** edits the stack. When the canvas is disabled, **Preview only** leaves the original hardware route in place. Use the switch at the top right to enable **Canvas output**. An active game, WLED or sleep takes priority over desktop lighting.
+![Saved profiles with Daylight selected by the day schedule](screenshots/automation.png)
+
+1. Choose your lighting in **Effects**, **Layers** or **Typing**, then open **Automation → Profiles**. Type a name and press Enter to save it. A profile stores the lighting, brightness, speed, script settings, layers and palettes, not the physical layout, device connections, output routing or capture permissions. Canvas output and zone definitions are shared. Save up to 32 profiles.
+2. **Use** pins a profile. **Default** pins your normal lighting. Choose **Automatic** to follow rules again. Editing the lights while a rule is active also pins the result. Changes to a named profile are temporary until you choose **Replace** or save another copy. Switching or restarting does not overwrite your default lighting.
+3. In **Applications**, enter an exact executable name such as `game.exe` on Windows or a bundle identifier on Mac. Alternatively, leave this panel open, switch to the other app briefly, return and choose **Last application**. Select a profile with the arrows and choose **Link**. Matching ignores case, not extensions. The last observed identifier stays in memory; only the 64 links you explicitly add can be saved.
+4. **Day / night** uses local 24-hour time. Click a time and enter `HH:MM` or use the step buttons. For example, start Day at 08:00 and Night at 22:00. Each period can select a profile, restore Default or stay off. Rules re-evaluate after a clock change or wake. A foreground application takes precedence over the current period. Leaving it restores the current schedule or default.
+5. In **Day / night → Idle**, set minutes to dim, percentage of normal brightness, and minutes to turn off. Both delays count from the last input, not from each other. Zero disables a delay. The Bridge checks elapsed inactivity only when configured; it does not need typing capture. Input restores the active source. Use the matching Bridge version on Windows.
+
+![Local day and night times with idle dimming and shutoff](screenshots/automation-schedule.png)
+
+The status line shows the selected profile and the reason. Sleep and idle shutoff take priority over all sources; idle dimming also applies to games. Otherwise the game SDK wins over incoming WLED, then Studio. The selected Studio profile is ready when the external signal ends. During sleep, USB devices are released to firmware and active network outputs are sent a best-effort blackout before suspension.
+
+**Shortcuts** are empty by default. Choose an action, a modifier (Ctrl, Alt, Win or Cmd, optionally Shift) and a letter, digit or F1–F12, then **Apply**. An unavailable combination leaves the previous binding in place. **Clear** unregisters it. Next/previous profile includes Default; brightness changes in steps of ten percentage points. The tray or menu bar also offers **Next profile** and **Return to automatic**.
+
+**Startup** controls launch at login for this user, starting hidden, hiding on close (on by default) and hiding on minimize. An existing Games login task or another installation remains in control of its own login entry. Turn off **Hide on close** to quit when closing. Studio keeps named profiles and rules in local `automation.json`, separate from portable profile backups. Manual selection lasts for the session; login registration is managed by the operating system.
+
+### Effects, Layers and Typing
+
+Open **Layers** and choose **Auto** or **Manual** above the preview. This controls how one profile combines its lights, independently of the rules in **Automation**.
+
+**Auto** is the default. **Effects** controls the background and **Typing** adds a keyboard reaction above it. Changing the background keeps the reaction. In Typing, adjust speed, intensity and palette, or disable the layer without losing its settings. Keyboard access is separate. The two cards in Layers open their respective editors.
+
+![Automatic composition with a background and a typing response](screenshots/auto-layers.png)
+
+**Manual** hides Effects and Typing. **Layers** becomes the full editor for up to 16 layers. The first switch copies your current setup. Subsequent switches restore the last settings of each mode, including brightness, effects, and layer controls. Both versions belong to the profile and its backup. Layout, zones, output routing and session permissions are shared.
+
+Older custom stacks open in Manual. If you previously used Solo, the background still plays in Auto, with the old stack available in Manual. When the canvas is disabled, **Preview only** leaves the original hardware route in place. Use **Canvas output** to send the mix to connected devices. A game, incoming WLED or sleep takes priority over desktop lighting.
 
 ![Animated background, white ZQSD keys and an independent rainbow on the number pad](screenshots/layers.png)
 
 To reproduce the example on a full-size keyboard:
 
-1. Select an animated effect in **Effects**, then open **Layers**. Keep the current effect at the bottom.
+1. Select an animated effect in **Effects**, then open **Layers → Manual**. Keep the current effect at the bottom.
 2. Click **Add**, select **Solid**, then choose white. Click Z in the preview and Ctrl-click Q, S and D (Command-click on Mac). Type **ZQSD** in the zone field, then press Enter or **Create & assign**. A zone can contain just one LED.
-3. Add another layer, choose **Effect → Native → Rainbow**, then set its speed. Select the number pad in the preview and create **Numpad**. For a rectangle or lasso, use **Manage zones**, save the selection in Layout, then return to Lighting and select it from the zone menu.
+3. Add another layer, choose **Effect → Native → Rainbow**, then set its speed. Select the number pad in the preview and create **Numpad**. For a rectangle or lasso, use **Manage zones**, save the selection in Layout, then return to Layers and select it from the zone menu.
 4. Overlapping zones combine from bottom to top. Use the eye to hide a layer, the arrows to reorder it, or **Duplicate** to reuse its settings. Normal crossfades toward the layer color, Add saturates at 255, and Multiply darkens the lower layers. At 0% opacity a layer contributes nothing. Global brightness applies once after blending, before device gain.
 
 The stack holds up to 16 layers. Use **Base** to follow the current effect, **Solid** for a color, **Gradient** for a spatial ramp, or **Effect** for an independent animation. An opaque full-canvas layer can hide everything below it. A missing named zone affects **no** LEDs until you reassign it or restore a layout with that zone. Stacks and palettes belong to the profile backup; layout-only files contain the zone selections, not the effects.
 
-**Solo effect** plays the selection from **Effects** without deleting your layer stack. If there is no visible Base layer, or an opaque full-canvas layer covers it, selecting an effect switches to Solo automatically. Otherwise the selection changes the Base and keeps your overlays. Choose **Resume layers** or open **Layers** to bring the stack back. Use **+** instead of clicking a card to add a separate layer. The `--play-effect` launch option starts the selected effect when the saved stack would hide it.
+In Manual, select a **Base** layer and click **Edit base** to change its source. Use **Back to layers** to return to the stack. A layer that completely covers the base still takes precedence.
 
 **Global fade** runs from 0 (instant) to 5 seconds. Changing effects during a fade starts from the last displayed colors. A new duration applies to the next fade; setting it to zero ends the current fade immediately.
 
 ### Interactive lighting
 
-Open **Lighting → Layers → Add → Effect**. The first four cards are **Typing**, **Ripple**, **Heatmap** and **Ambilight**. Add a layer above Base to keep the current background. To change only part of the setup, choose a saved zone in the inspector. Use **Canvas output** to send the mix to connected devices; **Preview only** keeps the original hardware route.
+Open **Layers → Manual → Add → Effect**. The first four cards are **Typing**, **Ripple**, **Heatmap** and **Ambilight**. Add a layer above Base to keep the current background. To change only part of the setup, choose a saved zone in the inspector.
 
 ![Interactive sources in the effect picker](screenshots/interactive-effects.png)
 
-**Typing** is between **Lighting** and **Layout** in the sidebar. It opens the selected keyboard effect and sends a test pulse. If no keyboard effect is selected, it reuses an existing keyboard layer or adds an additive Typing layer above the current stack. Clicking again does not create duplicates.
+In Auto, **Typing** is between **Layers** and **Layout** in the sidebar. It opens the keyboard reaction and sends a test pulse when the layer is active. The first visit adds the reaction if needed. Subsequent visits reuse it. In Manual, select a reactive layer and open **Settings** instead.
 
 **Keyboard activity** and **Screen capture** are separate, session-wide switches. Both start off. Selecting an effect, opening its settings, or loading a profile does not grant access. Use **Enable** and **Disable** inside the source settings. The sidebar only indicates access; it does not switch it off. Pause suspends live sampling; a game takeover, incoming WLED signal or sleep also takes priority. Hiding or removing the last applicable layer stops its reader.
 
 #### Keyboard reactions
 
-Choose a card to try it, or click a position in the preview to trigger a pulse there. Neither action enables keyboard access. Speed controls propagation and decay. Use **Palette** to remap the colors. Keyboard layers start with additive blending; switching reactions retains the layer's blend, zone, opacity and speed.
+Choose a card to try it. **Test** replays the reaction inside its assigned zone; clicking the preview triggers a pulse at that point. Neither action enables keyboard access. Speed controls propagation and decay. Use **Palette** to remap the colors. Keyboard layers start with additive blending; switching reactions retains the layer's blend, zone, opacity and speed.
 
 The **Typing** shortcut opens the family containing your selected effect. Use the six tabs or the left and right arrow keys to browse all 65 keyboard reactions. Browsing does not change the layer until you pick a card.
 
@@ -72,7 +99,7 @@ When enabled, activity from other applications also drives lighting, including w
 
 #### New native effects
 
-Open **Lighting → Effects → New effects** to browse the 30 newest animations without filtering through installed scripts. Hover for a preview, click to use one as the current effect, or click **+** to add it as a layer. The **Rust** filter includes all 102 native effects.
+Open **Effects → New effects** to browse the 30 newest animations without filtering through installed scripts. Hover for a preview or click to use one as the background. The **Rust** filter includes all 102 native effects.
 
 ![New native animations in the effects browser](screenshots/new-effects.png)
 
@@ -88,8 +115,8 @@ Implementation references: Windows [switch state](https://learn.microsoft.com/en
 
 ### Using scripts as layers
 
-- **From Effects:** click the **+** below a card’s star to add that effect without changing the base. **Add as layer** copies the current effect.
-- **From Layers:** select a layer and choose **Effect**. Search by name, filter **Installed** or **Native**, then click a result. Install Marketplace effects first. Choosing a source keeps that layer’s zone, opacity and blend mode.
+- **From Edit base (Manual):** click the **+** below a card’s star to add that effect without changing the base. **Add as layer** copies the current effect.
+- **From Layers (Manual):** select a layer and choose **Effect**. Search by name, filter **Installed** or **Native**, then click a result. Install Marketplace effects first. Choosing a source keeps that layer’s zone, opacity and blend mode.
 - **Independent copies:** select **Settings** on a script layer to change its own controls. Duplicate the layer to start with the same settings, then change its speed, colors or zone independently. Each script layer has its own animation state and clock; audio effects share a single input. Speed scales animation time and timers, not external audio or a script’s use of the system clock. By contrast, multiple **Base** layers deliberately reuse the current effect.
 
 ![Layer effect picker with installed and native effects](screenshots/layer-picker.png)
@@ -119,7 +146,7 @@ Open **Layout → 2D canvas**. The first view is a preview: existing profiles ke
 3. Drag an object to move it. **Snap** shows alignment guides near the grid and other devices. Arrow keys move by 0.1% of the scene without snapping. The green corner, size buttons and numeric width/height preserve the aspect ratio. Click a field, enter a percentage and press Enter; Escape cancels. Rotate by dragging the slider or entering degrees. The object scales down only if necessary to fit.
 4. Ctrl-click (Command-click on Mac) selects additional devices. **Group** moves them as a unit. **Lock** protects placements. Right-click a device to identify, lock, group, mirror, rotate or reset it. **Identify** briefly alternates white and black on the selected output only, respecting brightness settings. It is unavailable during external control.
 5. Cycle **Shape** to sample calibrated **Keys**, one **Point**, a **Line**, a **Grid**, or averaged **Zones**. For strips, choose **Curve** or **Corner**, then adjust the bend from −100% to +100%. Zero restores a straight line. **Mirror** reverses local horizontal order. Reset restores the default shape and placement.
-6. Toggle **Glow** and **Backdrop** to change the preview, not hardware brightness. **Lighting** automatically fits the entire setup. Hover a native card to preview it on the devices without changing output; click to select. Active scripts render on the scene; for sparse pixel scripts, preview-only locations use nearby rendered samples so the preview cannot change hardware pixel iteration order.
+6. Toggle **Glow** and **Backdrop** to change the preview, not hardware brightness. **Effects** automatically fits the entire setup. Hover a native card to preview it on the devices without changing output; click to select. Active scripts render on the scene; for sparse pixel scripts, preview-only locations use nearby rendered samples so the preview cannot change hardware pixel iteration order.
 7. **Enable canvas** sends the spatial result to devices. Games and incoming WLED retain priority and their original grid mapping.
 
 | Shortcut | Action |
@@ -142,7 +169,7 @@ The right panel follows the selected tool. Use **Properties** for ordinary posit
 |---|---|
 | Devices | Select a row, rename it and press Enter. The eye hides it from the preview, not from hardware. Use the slider to dim just that device. Offline devices retain their position until you confirm removal. |
 | Strips | Choose a strip with the arrows. Start with a line, circle, rectangle, U, L or free path. Drag a white handle, Ctrl-click near an edge to insert a point, or use Add and Delete. Open or close the loop. The orange marker shows the first address. Change its offset or reverse direction without rearranging cables. |
-| Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. Assign independent animations in **Lighting → Layers**. |
+| Zones | Drag a rectangle or lasso across one or more devices. Ctrl adds or removes LEDs. Try WASD, ZQSD or the arrows, then enter a zone name and choose Create. Recall a named selection to fill it or clear its paint. Brush, eraser and eyedropper work directly on the preview; enter a six-digit RGB hex color or choose a swatch. Named selections can overlap. Assign independent animations in **Layers**. |
 | Desk | Enter millimetres for your desktop, display and selected device. The device keeps its proportions. Turn on the desk outline and monitor guide; drag the monitor in this tab. Choose **Strips → Surround screen** to match it. Calibrated sizes are estimates until measured; the SMK X51 shortcut uses its reported 360 × 120 mm light area. |
 | Layouts | Save a named snapshot. Click a thumbnail to switch instantly, or Ctrl-click to select without loading. Duplicate, rename, replace or delete a selection. The four starting layouts are Gaming, Office, Ambilight and Sim Racing. They arrange existing devices and leave locked devices in place. Ambilight is a placement preset, not screen capture. |
 | Alignment | Ctrl-click devices to align their edges or centers. Distribute three or more objects horizontally or vertically. Groups move as units; locked objects act as anchors. Rulers and edge distances use the Desk scale. Drag the overview to pan, or drag the circular handle on a selected device to rotate it. |
@@ -201,7 +228,7 @@ cargo run --locked -- --self-test
 cargo run --locked -- --smoke-window
 ```
 
-The self-test uses Slint's software renderer, dispatches navigation clicks, renders all six tabs and an output form, exercises picker search, and probes the bundled script. Set `NEXUS_SCREENSHOTS` to an existing directory to save PNGs. The window smoke test briefly opens, hides, restores and exits without starting output workers. Quit Studio before running the window smoke test. For an opt-in online sample audit use `cargo test --locked online_workflows -- --ignored --nocapture`. The test uses a disposable cache.
+The self-test uses Slint's software renderer, dispatches navigation clicks, renders all nine sidebar views including the five Automation panels and an output form, exercises picker search, and probes the bundled script. Simulated automation does not register shortcuts or change login settings. Set `NEXUS_SCREENSHOTS` to an existing directory to save PNGs. The window smoke test briefly opens, hides, restores and exits without starting output workers. Quit Studio before running the window smoke test. For an opt-in online sample audit use `cargo test --locked online_workflows -- --ignored --nocapture`. The test uses a disposable cache.
 
 - macOS with Xcode and both Rust targets: `bash installer/mac/build.sh` produces a universal package.
 - Windows x64 with MSVC, Windows SDK and Inno Setup: `./installer/build.ps1`. Add `-GameIntegration` for the extra service installer (requires the .NET 10 SDK under `service/.tools`, as in CI). The [Windows CI workflow](../.github/workflows/installer.yml) checks package contents, install, self-test and uninstall on a clean worker.

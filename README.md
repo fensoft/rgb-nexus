@@ -19,11 +19,13 @@ Choose the [Studio download](https://github.com/fensoft/rgb-nexus/releases/lates
 
 1. Connect your device. In **Output**, select **Keyboards**, **Accessories** or **LAN / Serial**. Click **Show all** if the device is missing.
 2. Click **Enable** if available. If the button says **Disable**, that output is already enabled. For a network or serial device, open its gear first and enter the connection details.
-3. Open **Lighting**, choose an effect and adjust **Brightness**. The keyboard preview works without hardware. **No active output** means Studio is not currently driving a device.
+3. Open **Effects**, choose an effect and adjust **Brightness**. The keyboard preview works without hardware. **No active output** means Studio is not currently driving a device.
 
 **Need English?** If the interface opens in French, choose **Réglages → Changer**, type `en`, then select **English**. This changes the interface, not the keyboard layout.
 
 ## Lighting
+
+**Layers → Auto** is the default. Choose a background in **Effects** and an optional keyboard reaction in **Typing**. Open **Layers → Manual** to use a custom stack instead. In Manual, the two shortcuts disappear and **Layers** becomes the editor. [Switching modes](docs/STUDIO.md#effects-layers-and-typing) keeps both setups for each profile.
 
 Click an effect card to apply it. The selected card has a green outline. Hover over a built-in **Rust** effect to preview it in its thumbnail without changing the active effect.
 
@@ -71,7 +73,7 @@ The footer shows **Downloading 3 / 12**. The first three rows now offer **Uninst
 
 ### Play an installed effect
 
-Return to **Lighting** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
+Return to **Effects** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
 
 ![Rainbow selected in the WLED library, with its script controls on the right](docs/screenshots/rainbow.png)
 
@@ -144,7 +146,7 @@ Click **+ WLED UDP**. Configure the sending application **on the same computer**
 
 ### Audio effects on macOS and Windows
 
-Choose **Lighting → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS**, open **Inputs / Games → Audio input…** and select a microphone or a virtual device carrying the audio you want to use. Allow microphone access if prompted. Choose **Off** to stop using that input.
+Choose **Effects → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS**, open **Inputs / Games → Audio input…** and select a microphone or a virtual device carrying the audio you want to use. Allow microphone access if prompted. Choose **Off** to stop using that input.
 
 ![macOS Inputs / Games with the Audio input button and Windows-only game integrations](docs/screenshots/inputs-macos.png)
 
@@ -167,7 +169,9 @@ Open **Settings → Change** to search for a language by name or code. The picke
 - **Import** opens a backup and asks before replacing your profile. Studio backups work across Windows and macOS.
 - **Moving computers?** Install your Marketplace effects on the destination first. The backup does not include plugin files, audio input selection or device connection details. If the selected effect is missing, Studio falls back to a built-in effect.
 
-Closing the window keeps lighting running. Use the **macOS menu bar** or **Windows notification area** to reopen Studio, pause, advance to the next effect or quit. To exit from the window, choose **Settings → Quit RGB Nexus**.
+Open [**Automation**](docs/STUDIO.md#automation) to save lighting profiles, link them to games or applications, set day and night schedules, dim or turn off idle lights and assign global shortcuts. Rules, shortcuts and login launch are opt-in.
+
+By default, closing the window keeps lighting running. **Automation → Startup** controls launch at login, starting hidden, closing and minimizing. Use the **macOS menu bar** or **Windows notification area** to reopen Studio, pause, step through effects or profiles, return to automatic mode or quit.
 
 ## Troubleshooting
 
@@ -175,7 +179,7 @@ Closing the window keeps lighting running. Use the **macOS menu bar** or **Windo
 | --- | --- |
 | The preview works but my device is dark. | Open **Output → Show all**, check the device group and enable the output. Check both brightness settings and close other RGB controllers. On Mac, grant Input Monitoring if requested and reopen Studio. |
 | My keyboard is listed in Layout but not detected. | Layout presets only control the preview. Check the [supported hardware and firmware](docs/OUTPUTS.md#keyboard-compatibility). |
-| An effect is installed but I can't find it. | Return to **Lighting**, turn off the favorites filter, choose **All** and clear any active source filter. |
+| An effect is installed but I can't find it. | Return to **Effects**, turn off the favorites filter, choose **All** and clear any active source filter. |
 | Changing the effect has no visible impact. | Check **Pause** and look for a game or live WLED stream in **Inputs / Games**. |
 | WLED shows **Port unavailable**. | Stop the other program listening on UDP port 21324, then toggle WLED off and on. |
 | Audio effects do not respond. | Play audio through the Windows default output, or confirm that the selected Mac input is receiving a signal. |
