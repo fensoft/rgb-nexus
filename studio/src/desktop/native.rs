@@ -1,6 +1,7 @@
 use super::*;
 use regex::Regex;
 use rquickjs::{CatchResultExt, Context, Function, Runtime};
+use sha2::{Digest, Sha256};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -68,6 +69,7 @@ pub struct Renderer {
     deadline: Rc<Cell<Instant>>,
     surface: canvas::Surface,
     dense_points: Option<RefCell<models::Points>>,
+    raster_sites: Option<canvas::RasterSites>,
     pub audio: bool,
 }
 impl Renderer {
@@ -94,6 +96,18 @@ impl Renderer {
         values: &Value,
         initial: Option<&models::Points>,
     ) -> Result<Self, String> {
+        // This exact effect redraws an opaque background each frame and never
+        // reads or copies the canvas. Other scripts retain the full framebuffer.
+        let sparse = format!("{:x}", Sha256::digest(html.as_bytes()))
+            == "479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3";
+        Self::load_at_with_culling(html, values, initial, sparse)
+    }
+    fn load_at_with_culling(
+        html: &str,
+        values: &Value,
+        initial: Option<&models::Points>,
+        sparse: bool,
+    ) -> Result<Self, String> {
         let rt = Runtime::new().map_err(|e| e.to_string())?;
         rt.set_memory_limit(48 * 1024 * 1024);
         rt.set_max_stack_size(512 * 1024);
@@ -102,7 +116,8 @@ impl Renderer {
         rt.set_interrupt_handler(Some(Box::new(move || Instant::now() > guard.get())));
         let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
         let surface = canvas::surface();
-        ctx.with(|c| canvas::bind(&c, &surface))
+        let raster_sites = sparse.then(|| Rc::new(RefCell::new(None)));
+        ctx.with(|c| canvas::bind(&c, &surface, raster_sites.clone()))
             .map_err(|e| e.to_string())?;
         let (fields, props, canvases) = metadata(html, values);
         let mut r = Self {
@@ -111,6 +126,7 @@ impl Renderer {
             deadline,
             surface,
             dense_points: None,
+            raster_sites,
             audio: html.contains("engine.audio") || html.contains("engine?.audio"),
         };
         r.eval(&format!(
@@ -207,6 +223,10 @@ impl Renderer {
         self.dense_points
             .as_ref()
             .is_some_and(|old| *old.borrow() != *points)
+            || self
+                .raster_sites
+                .as_ref()
+                .is_some_and(|old| old.borrow().as_ref() != Some(points))
     }
     fn set_sites(&self, points: &models::Points) -> Result<(), String> {
         let Some(old) = &self.dense_points else {
@@ -248,6 +268,12 @@ impl Renderer {
         self.deadline
             .set(Instant::now() + Duration::from_millis(360));
         self.set_sites(points)?;
+        if let Some(sites) = &self.raster_sites {
+            let mut last = sites.borrow_mut();
+            if last.as_ref() != Some(points) {
+                *last = Some(points.clone());
+            }
+        }
         self.ctx.with(|ctx| {
             let result = (|| {
                 let tick: Function = ctx.globals().get("__tick")?;
@@ -291,6 +317,82 @@ pub fn probe(src: &str) -> Result<Frame, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unverified_scripts_keep_the_full_framebuffer() {
+        let render = Renderer::load("<canvas></canvas><script></script>", &Value::Null).unwrap();
+        assert!(render.raster_sites.is_none());
+    }
+    #[test]
+    fn sparse_raster_detects_changed_sites_for_paused_remaps() {
+        let render = Renderer::load_at_with_culling(
+            "<canvas></canvas><script></script>",
+            &Value::Null,
+            None,
+            true,
+        )
+        .unwrap();
+        let first = vec![[10, 10]];
+        render.tick_at(0., &Value::Null, None, &first).unwrap();
+        assert!(!render.needs_sites(&first));
+        assert!(render.needs_sites(&vec![[100, 100]]));
+    }
+    #[test]
+    fn clipped_raster_matches_full_frames_when_output_sites_change() {
+        let html = r#"<canvas></canvas><script>
+            const c = document.querySelector('canvas').getContext('2d');
+            function draw(t) {
+                c.globalCompositeOperation = 'source-over';
+                c.fillStyle = '#102040'; c.fillRect(0, 0, 320, 200);
+                c.strokeStyle = '#ff00ff'; c.lineWidth = 2;
+                c.beginPath(); c.moveTo(0, 0); c.lineTo(20, 0); c.stroke();
+                c.save(); c.translate(160, 100); c.rotate(t / 1000);
+                c.globalCompositeOperation = 'lighter'; c.strokeStyle = '#ea6020';
+                c.lineWidth = 3; c.beginPath(); c.moveTo(-110, -35); c.lineTo(115, 25); c.stroke();
+                c.restore();
+                const g = c.createRadialGradient(160, 100, 0, 160, 100, 72);
+                g.addColorStop(0, 'rgba(0,200,255,0.8)'); g.addColorStop(1, 'rgba(0,0,20,0)');
+                c.fillStyle = g; c.beginPath(); c.arc(160, 100, 72, 0, Math.PI * 2); c.fill();
+                requestAnimationFrame(draw);
+            }
+            requestAnimationFrame(draw);
+        </script>"#;
+        let full = Renderer::load_at_with_culling(html, &Value::Null, None, false).unwrap();
+        let clipped = Renderer::load_at_with_culling(html, &Value::Null, None, true).unwrap();
+        let first = vec![[0, 0], [100, 80], [160, 100], [200, 120], [319, 199]];
+        let second = vec![[50, 40], [160, 100], [220, 100], [0, 199], [319, 0]];
+        for (time, points) in [(0., &first), (33., &first), (66., &second), (99., &second)] {
+            assert_eq!(
+                clipped.tick_at(time, &Value::Null, None, points).unwrap(),
+                full.tick_at(time, &Value::Null, None, points).unwrap()
+            );
+        }
+    }
+    #[test]
+    #[ignore = "requires the locally installed Audio Cercle effect"]
+    fn local_audio_cercle_matches_full_raster() {
+        let html = store::load(
+            "market:479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3",
+        )
+        .unwrap();
+        let full = Renderer::load_at_with_culling(&html, &Value::Null, None, false).unwrap();
+        let clipped = Renderer::load_at(&html, &Value::Null, None).unwrap();
+        assert!(clipped.raster_sites.is_some());
+        let mut points: models::Points = (0..100)
+            .map(|i| [((i * 97) % 320) as u16, ((i * 43) % 200) as u16])
+            .collect();
+        for frame in 0..60 {
+            if frame == 30 {
+                points.reverse();
+                points[0] = [159, 99];
+            }
+            let audio = json!({"freq": (0..200).map(|i| (i * 3 + frame * 7) % 256).collect::<Vec<_>>(), "level": -12, "density": 0.4});
+            assert_eq!(
+                clipped.tick_at(frame as f64 * 33.3, &audio, None, &points).unwrap(),
+                full.tick_at(frame as f64 * 33.3, &audio, None, &points).unwrap(),
+                "frame {frame}"
+            );
+        }
+    }
     #[test]
     fn animation_tick_passes_audio_and_taps_without_evaluating_new_code() {
         let render = Renderer::load(

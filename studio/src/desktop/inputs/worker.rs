@@ -51,7 +51,10 @@ impl Script {
             ));
         }
         let render = &self.renderer.as_ref().unwrap().1;
-        if !reload && c.paused && !output.is_some_and(|p| render.needs_sites(p)) {
+        if !reload
+            && c.paused
+            && !c.layout.as_ref().is_some_and(|l| render.needs_sites(l.sites(render)))
+        {
             if let Some(layout) = &c.layout {
                 return Ok(layout.expand(render.resample(layout.sites(render))));
             }

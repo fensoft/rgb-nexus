@@ -3,6 +3,87 @@ use rquickjs::{function::Func, Ctx, TypedArray};
 use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 use tiny_skia::*;
 pub type Surface = Rc<RefCell<Vec<Pixmap>>>;
+pub type RasterSites = Rc<RefCell<Option<models::Points>>>;
+
+// Test a conservative pixel-centre radius, including extra antialiasing margin.
+// Only simple, untransformed line segments can use this shortcut.
+fn line_misses_sites(path: &[f32], width: f32, points: &models::Points) -> bool {
+    if path.len() != 6 || path[0] != 0. || path[3] != 1. || !width.is_finite() {
+        return false;
+    }
+    let (x0, y0, x1, y1) = (path[1], path[2], path[4], path[5]);
+    let radius = width.min(2048.) / 2. + 2.;
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let len2 = dx * dx + dy * dy;
+    points.iter().all(|&[x, y]| {
+        let (x, y) = (x as f32 + 0.5, y as f32 + 0.5);
+        if x < x0.min(x1) - radius
+            || x > x0.max(x1) + radius
+            || y < y0.min(y1) - radius
+            || y > y0.max(y1) + radius
+        {
+            return true;
+        }
+        let t = if len2 > 0. {
+            (((x - x0) * dx + (y - y0) * dy) / len2).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let (ex, ey) = (x - (x0 + t * dx), y - (y0 + t * dy));
+        ex * ex + ey * ey > radius * radius
+    })
+}
+#[test]
+fn line_culling_is_conservative_at_led_pixels_and_endpoints() {
+    let path = [0., 10., 10., 1., 30., 10.];
+    assert!(line_misses_sites(&path, 2., &vec![[100, 100]]));
+    assert!(!line_misses_sites(&path, 2., &vec![[20, 10]]));
+    assert!(!line_misses_sites(&path, 2., &vec![[8, 10]]));
+    assert!(!line_misses_sites(&path, 2., &vec![[20, 12]]));
+}
+#[test]
+fn culled_lines_never_cover_sampled_pixels() {
+    let mut seed = 0x1234_5678u32;
+    let mut random = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        seed
+    };
+    let mut checked = 0;
+    for _ in 0..2000 {
+        let x0 = (random() % 440) as f32 - 60.;
+        let y0 = (random() % 320) as f32 - 60.;
+        let x1 = (random() % 440) as f32 - 60.;
+        let y1 = (random() % 320) as f32 - 60.;
+        let width = (random() % 200 + 1) as f32 / 10.;
+        let point = [(random() % 320) as u16, (random() % 200) as u16];
+        let path_data = [0., x0, y0, 1., x1, y1];
+        if !line_misses_sites(&path_data, width, &vec![point]) {
+            continue;
+        }
+        let mut path = PathBuilder::new();
+        path.move_to(x0, y0);
+        path.line_to(x1, y1);
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(255, 0, 0, 255);
+        let mut map = blank();
+        map.stroke_path(
+            &path.finish().unwrap(),
+            &paint,
+            &Stroke {
+                width,
+                ..Default::default()
+            },
+            Transform::identity(),
+            None,
+        );
+        assert_eq!(
+            map.pixels()[point[1] as usize * 320 + point[0] as usize].alpha(),
+            0
+        );
+        checked += 1;
+    }
+    assert!(checked > 1000);
+}
 fn color(s: &str, alpha: f32) -> Color {
     let [r, g, b, a] = s
         .parse::<csscolorparser::Color>()
@@ -67,7 +148,7 @@ fn paint(s: &str, alpha: f32, op: &str) -> Paint<'static> {
 fn blank() -> Pixmap {
     Pixmap::new(320, 200).unwrap()
 }
-pub fn bind(ctx: &Ctx<'_>, surface: &Surface) -> rquickjs::Result<()> {
+pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rquickjs::Result<()> {
     let g = ctx.globals();
     let images = surface.clone();
     g.set(
@@ -123,6 +204,15 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface) -> rquickjs::Result<()> {
                         .all(|x| x.is_finite() && x.abs() < 1e7)
                 {
                     return;
+                }
+                if id == 0 && width > 0. && m == [1., 0., 0., 1., 0., 0.] {
+                    if let Some(sites) = &sites {
+                        if let Some(points) = sites.borrow().as_ref() {
+                            if line_misses_sites(&path, width, points) {
+                                return;
+                            }
+                        }
+                    }
                 }
                 let mut all = images.borrow_mut();
                 while all.len() <= id {
