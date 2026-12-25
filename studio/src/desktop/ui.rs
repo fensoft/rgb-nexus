@@ -285,6 +285,12 @@ impl App {
             let s = self.shared.lock().unwrap();
             (s.wled_active, s.wled_bound, s.delivered)
         };
+        // The prototype only caches the normal Effects screen; layer and
+        // manual editors keep their existing drawing path.
+        let cache_effect_preview = self.tab == 0 && !self.layers.open && !p.is_manual();
+        if cache_effect_preview {
+            c.begin_effect_preview();
+        }
         if self.tab == 0 && !p.scene.items.is_empty() && !indexed {
             self.draw_lighting_scene(c, &p, &f);
         } else if self.tab <= 1 {
@@ -339,6 +345,9 @@ impl App {
                     );
                 }
             }
+        }
+        if cache_effect_preview {
+            c.end_effect_preview();
         }
         if self.tab == 0 && self.layers.open {
             if !indexed && p.is_manual() {
@@ -509,7 +518,13 @@ impl App {
                 for (ix, &cell) in CELLS.iter().enumerate() {
                     pixels[cell / 22 * 17 + cell % 22 - 1] = tone(sample[ix], 1.);
                 }
-                c.bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
+                if (self.hover == j as i32 && i < EFFECTS.len())
+                    || (on && p.mode == 2 && receiving)
+                {
+                    c.animated_bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
+                } else {
+                    c.bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
+                }
                 let group = self.group(i);
                 c.text(
                     x + 64,

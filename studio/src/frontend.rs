@@ -5,7 +5,10 @@ use slint::{
     Color, ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, Timer, TimerMode,
     VecModel,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 #[path = "window.rs"]
 mod window;
@@ -52,6 +55,8 @@ fn cache_ui_fonts() {
 pub(super) struct Canvas {
     items: RefCell<Vec<Node>>,
     previous: Option<Rc<VecModel<Node>>>,
+    effect_preview: Cell<Option<(usize, usize)>>,
+    animated_nodes: RefCell<Vec<usize>>,
 }
 fn color(value: u32) -> Color {
     Color::from_argb_encoded(0xff000000 | value)
@@ -82,6 +87,17 @@ fn symbol(s: &str) -> &'static str {
 }
 
 impl Canvas {
+    pub(super) fn begin_effect_preview(&self) {
+        let start = self.items.borrow().len();
+        self.effect_preview.set(Some((start, start)));
+    }
+
+    pub(super) fn end_effect_preview(&self) {
+        if let Some((start, _)) = self.effect_preview.get() {
+            self.effect_preview
+                .set(Some((start, self.items.borrow().len())));
+        }
+    }
     pub(super) fn clipped(&self, bounds: (i32, i32, i32, i32), draw: impl FnOnce()) {
         let start = self.items.borrow().len();
         draw();
@@ -229,6 +245,14 @@ impl Canvas {
         });
     }
 
+    pub(super) fn animated_bitmap(
+        &self, x: i32, y: i32, w: i32, h: i32, iw: i32, ih: i32, pixels: &[u32],
+    ) {
+        self.animated_nodes
+            .borrow_mut()
+            .push(self.items.borrow().len());
+        self.bitmap(x, y, w, h, iw, ih, pixels);
+    }
 }
 pub(super) fn about_logo(c: &Canvas) {
     let (w, h, pixels) = about_pixels();
@@ -246,10 +270,29 @@ use dialog::Edit;
 struct Session {
     app: App,
     model: Rc<VecModel<Node>>,
+    parts: Rc<VecModel<ScenePart>>,
+    layers: Vec<SceneLayer>,
+    use_layers: bool,
     edit: Edit,
     last_draw: Instant,
     last_preview: models::Preview,
     last_scroll: Option<Instant>,
+}
+
+struct SceneLayer {
+    start: usize,
+    end: usize,
+    cached: bool,
+    model: Rc<VecModel<Node>>,
+}
+
+impl SceneLayer {
+    fn part(&self) -> ScenePart {
+        ScenePart {
+            items: self.model.clone().into(),
+            cached: self.cached,
+        }
+    }
 }
 
 thread_local! {
@@ -291,6 +334,12 @@ fn preview_interval(visible: bool, animated: bool) -> Duration {
     })
 }
 
+fn experimental_layers_allowed(requested: bool, partial_rendering: bool) -> bool {
+    // Slint 1.12 can cache an incomplete layer when its first paint is clipped
+    // by the partial renderer. Keep the existing renderer for that combination.
+    requested && !partial_rendering
+}
+
 fn same_scene_node(a: &Node, b: &Node) -> bool {
     // Slint's empty Image does not compare equal even to another empty Image.
     // Rectangles and text never draw that field, so do not invalidate them.
@@ -303,14 +352,79 @@ fn same_scene_node(a: &Node, b: &Node) -> bool {
         && (a.size >= 0 || a.bitmap == b.bitmap)
 }
 
+fn scene_segments(
+    total: usize,
+    preview: (usize, usize),
+    animated: &[usize],
+) -> Option<Vec<(usize, usize, bool)>> {
+    if preview.0 > preview.1 || preview.1 > total || animated.iter().any(|&i| i >= total) {
+        return None;
+    }
+    let mut spans = Vec::with_capacity(animated.len() + 1);
+    if preview.0 != preview.1 {
+        spans.push(preview);
+    }
+    spans.extend(animated.iter().map(|&i| (i, i + 1)));
+    spans.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::with_capacity(spans.len());
+    for (start, end) in spans {
+        if let Some(last) = merged.last_mut().filter(|last| start <= last.1) {
+            last.1 = last.1.max(end);
+        } else {
+            merged.push((start, end));
+        }
+    }
+    let mut result = Vec::with_capacity(merged.len() * 2 + 1);
+    let mut start = 0;
+    for (left, right) in merged {
+        if start < left {
+            result.push((start, left, true));
+        }
+        result.push((left, right, false));
+        start = right;
+    }
+    if start < total {
+        result.push((start, total, true));
+    }
+    Some(result)
+}
+
+fn sync_full_scene(model: &VecModel<Node>, nodes: Vec<Node>, images_only: bool) {
+    if model.row_count() != nodes.len() {
+        model.set_vec(nodes);
+        return;
+    }
+    for (i, node) in nodes.into_iter().enumerate() {
+        if images_only && node.size >= 0 {
+            continue;
+        }
+        if model
+            .row_data(i)
+            .as_ref()
+            .is_none_or(|old| !same_scene_node(old, &node))
+        {
+            model.set_row_data(i, node);
+        }
+    }
+}
+
 impl Session {
     fn new(ui: &Studio, app: App) -> Self {
         let model = Rc::new(VecModel::default());
+        let parts = Rc::new(VecModel::default());
         ui.set_cache_text(cfg!(target_os = "macos"));
         ui.set_scene(model.clone().into());
+        ui.set_scene_parts(parts.clone().into());
         Self {
             app,
             model,
+            parts,
+            layers: Vec::new(),
+            use_layers: experimental_layers_allowed(
+                std::env::var_os("NEXUS_STATIC_LAYERS").is_some(),
+                cfg!(target_os = "macos")
+                    && std::env::var_os("SLINT_SKIA_PARTIAL_RENDERING").is_some(),
+            ),
             edit: Edit::None,
             last_draw: Instant::now(),
             last_preview: Vec::new(),
@@ -347,18 +461,57 @@ impl Session {
         let canvas = Canvas {
             previous: Some(self.model.clone()),
             items: RefCell::new(Vec::with_capacity(self.model.row_count())),
+            effect_preview: Cell::new(None),
+            animated_nodes: RefCell::new(Vec::new()),
         };
         app.draw(&canvas);
+        let range = canvas.effect_preview.get();
+        let animated = canvas.animated_nodes.into_inner();
         let nodes = canvas.items.into_inner();
-        if self.model.row_count() != nodes.len() {
-            self.model.set_vec(nodes);
-        } else {
-            for (i, node) in nodes.into_iter().enumerate() {
-                if self.model.row_data(i).as_ref().is_none_or(|old| !same_scene_node(old, &node)) {
-                    self.model.set_row_data(i, node);
+        let segments = range
+            .filter(|_| self.use_layers)
+            .and_then(|preview| scene_segments(nodes.len(), preview, &animated));
+        let split = segments.is_some();
+        let images_only = split && ui.get_split_scene();
+        if let Some(segments) = segments {
+            let changed = self.layers.len() != segments.len()
+                || self.layers.iter().zip(&segments).any(|(layer, &(start, end, cached))| {
+                    (layer.start, layer.end, layer.cached) != (start, end, cached)
+                });
+            if changed {
+                self.layers = segments
+                    .into_iter()
+                    .map(|(start, end, cached)| SceneLayer {
+                        start,
+                        end,
+                        cached,
+                        model: Rc::new(VecModel::from(nodes[start..end].to_vec())),
+                    })
+                    .collect();
+                self.parts
+                    .set_vec(self.layers.iter().map(SceneLayer::part).collect::<Vec<_>>());
+            } else {
+                for layer in &self.layers {
+                    for (i, node) in nodes[layer.start..layer.end].iter().enumerate() {
+                        if layer
+                            .model
+                            .row_data(i)
+                            .as_ref()
+                            .is_none_or(|old| !same_scene_node(old, node))
+                        {
+                            layer.model.set_row_data(i, node.clone());
+                        }
+                    }
                 }
             }
+        } else if ui.get_split_scene() {
+            self.layers.clear();
+            self.parts.set_vec(Vec::new());
         }
+        if ui.get_split_scene() != split {
+            ui.set_split_scene(split);
+        }
+        sync_full_scene(&self.model, nodes, images_only);
         self.last_draw = Instant::now();
         // A window restored from the macOS menu can retain a pending winit
         // redraw from before it was hidden; explicitly wake presentation.
@@ -1489,7 +1642,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // Set this before creating the platform or any worker threads, while
     // preserving an explicitly configured Slint renderer option.
     #[cfg(target_os = "macos")]
-    if std::env::var_os("SLINT_SKIA_PARTIAL_RENDERING").is_none() {
+    if std::env::var_os("SLINT_SKIA_PARTIAL_RENDERING").is_none()
+        && std::env::var_os("NEXUS_STATIC_LAYERS").is_none()
+    {
         std::env::set_var("SLINT_SKIA_PARTIAL_RENDERING", "1");
     }
     cache_ui_fonts();
@@ -1665,6 +1820,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             if !visible {
                 if s.model.row_count() > 0 {
                     s.model.set_vec(Vec::new());
+                    s.layers.clear();
+                    s.parts.set_vec(Vec::new());
+                    ui.set_split_scene(false);
                 }
                 return;
             }

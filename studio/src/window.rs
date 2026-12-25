@@ -7,8 +7,42 @@ slint::slint! {
         crop-x: int, crop-y: int, crop-w: int, crop-h: int,
         label: string, size: int, center: bool, bitmap: image,
     }
+    export struct ScenePart {
+        items: [Node], cached: bool,
+    }
     export struct FieldRow {
         x: int, y: int, w: int, label: string, value: string, secret: bool, options: [string], index: int,
+    }
+
+    component SceneElement inherits Rectangle {
+        in property <Node> entry;
+        in property <length> unit;
+        in property <bool> cache-text;
+        clip: root.entry.crop-w > 0;
+        x: (root.entry.x + root.entry.crop-x) * root.unit;
+        y: (root.entry.y + root.entry.crop-y) * root.unit;
+        width: (root.entry.crop-w > 0 ? root.entry.crop-w : root.entry.w) * root.unit;
+        height: (root.entry.crop-h > 0 ? root.entry.crop-h : root.entry.h) * root.unit;
+        Rectangle {
+            x: -root.entry.crop-x * root.unit; y: -root.entry.crop-y * root.unit;
+            width: root.entry.w * root.unit; height: root.entry.h * root.unit;
+            background: root.entry.size == 0 ? root.entry.ink : transparent;
+            border-radius: root.entry.radius * root.unit / 2;
+            if root.entry.size > 0: Text {
+                cache-rendering-hint: root.cache-text;
+                width: parent.width; height: parent.height;
+                text: root.entry.label; color: root.entry.ink;
+                font-size: root.entry.size * root.unit;
+                font-weight: root.entry.center || root.entry.size >= 20 ? 600 : 400;
+                horizontal-alignment: root.entry.center ? center : left;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.entry.size < 0: Image {
+                width: parent.width; height: parent.height; source: root.entry.bitmap;
+                image-fit: fill;
+            }
+        }
     }
 
     export component Studio inherits Window {
@@ -21,6 +55,8 @@ slint::slint! {
         min-width: 770px;
         min-height: 504px;
         in property <[Node]> scene;
+        in property <[ScenePart]> scene-parts;
+        in property <bool> split-scene;
         in property <bool> cache-text;
         in property <int> logical-w: 1100;
         in property <int> logical-h: 720;
@@ -49,30 +85,18 @@ slint::slint! {
             Rectangle {
                 width: root.logical-w * root.unit;
                 height: root.logical-h * root.unit;
-                for item in root.scene: Rectangle {
-                    clip: item.crop-w > 0;
-                    x: (item.x + item.crop-x) * root.unit; y: (item.y + item.crop-y) * root.unit;
-                    width: (item.crop-w > 0 ? item.crop-w : item.w) * root.unit;
-                    height: (item.crop-h > 0 ? item.crop-h : item.h) * root.unit;
-                    Rectangle {
-                    x: -item.crop-x * root.unit; y: -item.crop-y * root.unit;
-                    width: item.w * root.unit; height: item.h * root.unit;
-                    background: item.size == 0 ? item.ink : transparent;
-                    border-radius: item.radius * root.unit / 2;
-                    if item.size > 0: Text {
-                        cache-rendering-hint: root.cache-text;
-                        width: parent.width; height: parent.height;
-                        text: item.label; color: item.ink;
-                        font-size: item.size * root.unit;
-                        font-weight: item.center || item.size >= 20 ? 600 : 400;
-                        horizontal-alignment: item.center ? center : left;
-                        vertical-alignment: center;
-                        overflow: elide;
+                if !root.split-scene: Rectangle {
+                    for item in root.scene: SceneElement {
+                        entry: item; unit: root.unit; cache-text: root.cache-text;
                     }
-                    if item.size < 0: Image {
-                        width: parent.width; height: parent.height; source: item.bitmap;
-                        image-fit: fill;
-                    }
+                }
+                if root.split-scene: Rectangle {
+                    for part in root.scene-parts: Rectangle {
+                        cache-rendering-hint: part.cached && root.cache-text;
+                        for item in part.items: SceneElement {
+                            entry: item; unit: root.unit;
+                            cache-text: !part.cached && root.cache-text;
+                        }
                     }
                 }
                 area := TouchArea {

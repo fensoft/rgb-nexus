@@ -679,6 +679,220 @@ fn scene_node_comparison_ignores_unused_images_but_detects_visible_changes() {
 }
 
 #[test]
+fn effect_preview_marks_only_dynamic_nodes() {
+    let c = Canvas::default();
+    c.rect(0, 0, 10, 10, 0, 0x112233);
+    c.begin_effect_preview();
+    c.rect(1, 1, 8, 8, 0, 0x445566);
+    c.end_effect_preview();
+    c.rect(2, 2, 2, 2, 0, 0x778899);
+    assert_eq!(c.effect_preview.get(), Some((1, 2)));
+    assert_eq!(c.items.borrow().len(), 3);
+}
+
+#[test]
+fn scene_segments_isolate_animated_thumbnails_without_reordering() {
+    let segments = scene_segments(8, (2, 4), &[5, 7]).unwrap();
+    assert_eq!(segments, vec![
+        (0, 2, true), (2, 4, false), (4, 5, true),
+        (5, 6, false), (6, 7, true), (7, 8, false),
+    ]);
+    assert_eq!(scene_segments(4, (1, 3), &[3]).unwrap(), vec![
+        (0, 1, true), (1, 4, false),
+    ]);
+    assert!(scene_segments(4, (1, 5), &[]).is_none());
+    assert!(scene_segments(4, (1, 2), &[4]).is_none());
+}
+
+#[test]
+fn animated_thumbnail_records_its_original_scene_position() {
+    let c = Canvas::default();
+    c.rect(0, 0, 10, 10, 0, 0);
+    c.animated_bitmap(0, 0, 10, 10, 1, 1, &[0xabcdef]);
+    assert_eq!(&*c.animated_nodes.borrow(), &[1]);
+    assert_eq!(c.items.borrow().len(), 2);
+}
+
+#[test]
+fn split_scene_reuses_full_model_for_images_and_resynchronizes_on_exit() {
+    let c = Canvas::default();
+    c.rect(1, 2, 10, 10, 0, 0x112233);
+    c.bitmap(3, 4, 10, 10, 1, 1, &[0x112233]);
+    let original = c.items.into_inner();
+    let model = VecModel::from(original.clone());
+    let next = Canvas::default();
+    next.rect(1, 2, 10, 10, 0, 0xaabbcc);
+    next.bitmap(3, 4, 10, 10, 1, 1, &[0xaabbcc]);
+    let changed = next.items.into_inner();
+    sync_full_scene(&model, changed.clone(), true);
+    assert!(same_scene_node(&model.row_data(0).unwrap(), &original[0]));
+    assert!(same_scene_node(&model.row_data(1).unwrap(), &changed[1]));
+    sync_full_scene(&model, changed.clone(), false);
+    assert!(same_scene_node(&model.row_data(0).unwrap(), &changed[0]));
+    assert!(same_scene_node(&model.row_data(1).unwrap(), &changed[1]));
+}
+
+#[test]
+fn experimental_layers_do_not_mix_with_partial_rendering() {
+    assert!(experimental_layers_allowed(true, false));
+    assert!(!experimental_layers_allowed(true, true));
+    assert!(!experimental_layers_allowed(false, false));
+}
+
+#[test]
+fn layered_scene_preserves_paint_order_and_dynamic_updates() {
+    let (_adapter, ui) = headless_window().unwrap();
+    ui.show().unwrap();
+    let c = Canvas::default();
+    c.rect(20, 20, 120, 80, 0, 0x112233);
+    c.rect(30, 30, 80, 60, 0, 0x55aa44);
+    c.text(35, 40, 70, 30, 15, WHITE, "Preview", true);
+    let nodes = c.items.into_inner();
+    ui.set_scene(Rc::new(VecModel::from(nodes.clone())).into());
+    let original = ui.window().take_snapshot().unwrap();
+    let before = Rc::new(VecModel::from(vec![nodes[0].clone()]));
+    let dynamic = Rc::new(VecModel::from(vec![nodes[1].clone()]));
+    let after = Rc::new(VecModel::from(vec![nodes[2].clone()]));
+    ui.set_scene_parts(Rc::new(VecModel::from(vec![
+        ScenePart { items: before.into(), cached: true },
+        ScenePart { items: dynamic.clone().into(), cached: false },
+        ScenePart { items: after.into(), cached: true },
+    ])).into());
+    ui.set_split_scene(true);
+    let layered = ui.window().take_snapshot().unwrap();
+    assert_eq!(layered.as_bytes(), original.as_bytes());
+    let mut changed = nodes[1].clone();
+    changed.ink = color(0xcc2233);
+    dynamic.set_row_data(0, changed);
+    let updated = ui.window().take_snapshot().unwrap();
+    assert_ne!(updated.as_bytes(), layered.as_bytes());
+    ui.hide().unwrap();
+}
+
+#[test]
+fn experimental_layers_only_split_effects_and_keep_all_nodes() {
+    let (_adapter, ui) = headless_window().unwrap();
+    let mut session = Session::new(&ui, App::with_state(initial(Profile::default())));
+    session.use_layers = true;
+    session.draw(&ui);
+    assert!(ui.get_split_scene());
+    let count: usize = session.layers.iter().map(|l| l.model.row_count()).sum();
+    assert_eq!(count, session.model.row_count());
+    let flattened: Vec<_> = session.layers.iter().flat_map(|l| l.model.iter()).collect();
+    for (i, node) in flattened.iter().enumerate() {
+        assert!(same_scene_node(node, &session.model.row_data(i).unwrap()));
+    }
+    session.app.layers.open = true;
+    session.draw(&ui);
+    assert!(!ui.get_split_scene());
+    session.app.layers.open = false;
+    session.app.set_composition_manual(true);
+    session.draw(&ui);
+    assert!(!ui.get_split_scene());
+    session.app.tab = 2;
+    session.draw(&ui);
+    assert!(!ui.get_split_scene());
+}
+
+#[test]
+fn hovered_native_thumbnail_gets_its_own_dynamic_layer() {
+    let (_adapter, ui) = headless_window().unwrap();
+    ui.show().unwrap();
+    let mut session = Session::new(&ui, App::with_state(initial(Profile::default())));
+    session.use_layers = true;
+    session.app.hover = 0;
+    session.draw(&ui);
+    let dynamic: Vec<_> = session.layers.iter().filter(|layer| !layer.cached).collect();
+    assert_eq!(dynamic.len(), 2);
+    assert_eq!(dynamic[1].model.row_count(), 1);
+    assert!(dynamic[1].model.row_data(0).unwrap().size < 0);
+    let previous: Vec<_> = session.layers.iter().map(|layer| layer.model.clone()).collect();
+    session.draw(&ui);
+    assert_eq!(previous.len(), session.layers.len());
+    for (old, layer) in previous.iter().zip(&session.layers) {
+        assert!(Rc::ptr_eq(old, &layer.model));
+    }
+    session.app.hover = -1;
+    session.draw(&ui);
+    assert_eq!(session.layers.iter().filter(|layer| !layer.cached).count(), 1);
+    let layered = ui.window().take_snapshot().unwrap();
+    session.use_layers = false;
+    session.draw(&ui);
+    let unsplit = ui.window().take_snapshot().unwrap();
+    assert_eq!(layered.as_bytes(), unsplit.as_bytes());
+    ui.hide().unwrap();
+}
+
+#[test]
+fn live_script_thumbnail_gets_its_own_dynamic_layer() {
+    let (_adapter, ui) = headless_window().unwrap();
+    let mut profile = Profile::default();
+    profile.mode = 2;
+    profile.script = "AudioSpectrum.html".into();
+    let shared = initial(profile);
+    shared.lock().unwrap().receiving = true;
+    let mut session = Session::new(&ui, App::with_state(shared.clone()));
+    session.use_layers = true;
+    let position = {
+        let state = shared.lock().unwrap();
+        session.app.ids(&state.p).iter().position(|&i| session.app.selected_id(&state.p, i)).unwrap()
+    };
+    session.app.page = position / session.app.layout.count();
+    session.draw(&ui);
+    let dynamic: Vec<_> = session.layers.iter().filter(|layer| !layer.cached).collect();
+    assert_eq!(dynamic.len(), 2);
+    assert_eq!(dynamic[1].model.row_count(), 1);
+    let hover = {
+        let state = shared.lock().unwrap();
+        let ids = session.app.ids(&state.p);
+        ids.iter()
+            .skip(session.app.page * session.app.layout.count())
+            .take(session.app.layout.count())
+            .position(|&id| id < EFFECTS.len())
+            .unwrap()
+    };
+    session.app.hover = hover as i32;
+    session.draw(&ui);
+    assert_eq!(session.layers.iter().filter(|layer| !layer.cached).count(), 3);
+}
+
+#[test]
+fn hovered_thumbnail_layers_match_unsplit_pixels() {
+    let (_adapter, ui) = headless_window().unwrap();
+    ui.show().unwrap();
+    let mut session = Session::new(&ui, App::with_state(initial(Profile::default())));
+    session.use_layers = true;
+    session.app.hover = 0;
+    session.draw(&ui);
+    let layered = ui.window().take_snapshot().unwrap();
+    ui.set_split_scene(false);
+    let unsplit = ui.window().take_snapshot().unwrap();
+    assert_eq!(layered.as_bytes(), unsplit.as_bytes());
+    ui.hide().unwrap();
+}
+
+#[test]
+fn experimental_effect_layers_match_original_screen() {
+    let (_adapter, ui) = headless_window().unwrap();
+    ui.show().unwrap();
+    let mut session = Session::new(&ui, App::with_state(initial(Profile::default())));
+    session.draw(&ui);
+    let original = ui.window().take_snapshot().unwrap();
+    session.use_layers = true;
+    session.draw(&ui);
+    let layered = ui.window().take_snapshot().unwrap();
+    assert_eq!(layered.as_bytes(), original.as_bytes());
+    session.app.page = 1;
+    session.draw(&ui);
+    let next_layered = ui.window().take_snapshot().unwrap();
+    session.use_layers = false;
+    session.draw(&ui);
+    let next_original = ui.window().take_snapshot().unwrap();
+    assert_eq!(next_layered.as_bytes(), next_original.as_bytes());
+    ui.hide().unwrap();
+}
+
+#[test]
 #[ignore = "timing benchmark; run in release mode"]
 fn prism_preview_benchmark() {
     cache_ui_fonts();
