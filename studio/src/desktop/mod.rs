@@ -8,6 +8,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
 mod audio;
 mod automation;
 mod bindings;
@@ -1115,7 +1116,7 @@ fn start_engine(
                 g.tiles = tiles.clone();
                 g.preview_points = points.clone();
             }
-            next += Duration::from_nanos(16_666_667);
+            next += FRAME_INTERVAL;
             if out.is_none() && !(preview && program.animated)
                 || (!p.wled && !playback.active() && (paused || p.mode == 1 && !program.animated))
             {

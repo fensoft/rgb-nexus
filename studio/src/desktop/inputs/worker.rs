@@ -114,6 +114,6 @@ pub(super) fn run(
         let Some(slot) = weak.upgrade() else { break };
         slot.lock().unwrap().publish(c.generation, result);
         drop(slot);
-        thread::sleep(Duration::from_micros(16667).saturating_sub(now.elapsed()));
+        thread::sleep(FRAME_INTERVAL.saturating_sub(now.elapsed()));
     }
 }

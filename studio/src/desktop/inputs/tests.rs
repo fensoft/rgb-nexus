@@ -37,6 +37,29 @@ fn layout() -> Arc<ScriptLayout> {
     Arc::new(ScriptLayout::new(Arc::new(vec![[5, 6]]), vec![[5, 6]]))
 }
 
+#[test]
+fn script_worker_renders_at_most_30_frames_per_second() {
+    let feed = Feed::script(
+        "counter.html",
+        fixture,
+        Control {
+            layout: Some(layout()),
+            speed: 100,
+            ..Control::default()
+        },
+    )
+    .unwrap();
+    let start = Instant::now();
+    while feed.read().is_none() {
+        assert!(start.elapsed() < Duration::from_secs(5));
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(900));
+    let frames = feed.read().unwrap()[0][1];
+    assert!(frames <= 30, "rendered {frames} frames in 900 ms");
+    assert!(frames >= 2, "animation did not continue");
+}
+
 fn wait_for(
     pool: &mut LayerFeeds,
     mix: &Mix,
