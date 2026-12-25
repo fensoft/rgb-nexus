@@ -16,3 +16,4 @@ __pycache__/
 /service/vendor/
 /docs/superpowers/plans/2026-12-23-rgb-hub.md
 /PLAN.md
+slint-studio/target/
