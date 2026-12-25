@@ -36,6 +36,7 @@ const PANEL: u32 = 0x191d24;
 const MINT: u32 = 0x5de6bd;
 const DIM: u32 = 0x9ca8b8;
 const WHITE: u32 = 0xf2f5fc;
+
 fn tone([r, g, b]: [u8; 3], k: f32) -> u32 {
     let v = |a: u8| (a as f32 * k) as u32;
     (v(r) << 16) | (v(g) << 8) | v(b)
@@ -495,14 +496,10 @@ impl App {
                 );
                 let (name, mut sample) = self.thumbnail(
                     i,
-                    if self.hover == j as i32 {
-                        {
-                            static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
-                            START.get_or_init(Instant::now).elapsed().as_secs_f32()
-                        }
-                    } else {
-                        1.35
-                    },
+                    (self.hover == j as i32).then(|| {
+                        static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+                        START.get_or_init(Instant::now).elapsed().as_secs_f32()
+                    }),
                     p.fixed,
                 );
                 if on && p.mode == 2 && receiving {

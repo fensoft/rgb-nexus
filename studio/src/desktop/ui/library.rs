@@ -1,6 +1,16 @@
 use super::*;
 use std::sync::mpsc::{self, TryRecvError};
 
+#[test]
+fn native_thumbnails_cache_only_static_preview_frames() {
+    let first = static_native_thumbnail(0);
+    assert!(std::ptr::eq(first, static_native_thumbnail(0)));
+    assert_eq!(first.1, EFFECTS[0].render(1.35));
+    let app = App::with_state(initial(Profile::default()));
+    assert_eq!(app.thumbnail(0, None, 0).1, first.1);
+    assert_eq!(app.thumbnail(0, Some(2.5), 0).1, EFFECTS[0].render(2.5));
+}
+
 pub(super) struct ImportJob {
     result: mpsc::Receiver<Result<store::imports::Script, String>>,
     target: std::sync::Weak<compositor::Mix>,
@@ -43,6 +53,22 @@ pub const TAGS: [&str; 5] = [
     "◈ Lightscript visuel",
 ];
 pub const TINT: [u32; 5] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff];
+
+fn static_native_thumbnail(i: usize) -> &'static (String, Frame) {
+    static CACHE: std::sync::OnceLock<Vec<std::sync::OnceLock<(String, Frame)>>> =
+        std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| {
+        (0..EFFECTS.len())
+            .map(|_| std::sync::OnceLock::new())
+            .collect()
+    });
+    cache[i].get_or_init(|| {
+        let e = &EFFECTS[i];
+        let name = e.id.replace('-', " ");
+        (name[0..1].to_uppercase() + &name[1..], e.render(1.35))
+    })
+}
+
 impl App {
     // The small + on an effect card must not first switch the base effect.
     // Resolve the card against the same filtered page as the one drawn.
@@ -243,10 +269,10 @@ impl App {
             p.script = self.code(i).into();
         }
     }
-    pub(super) fn thumbnail(&self, i: usize, time: f32, fixed: u32) -> (String, Frame) {
+    pub(super) fn thumbnail(&self, i: usize, time: Option<f32>, fixed: u32) -> (String, Frame) {
         if let Some(e) = EFFECTS.get(i) {
-            let name = e.id.replace('-', " ");
-            return (name[0..1].to_uppercase() + &name[1..], e.render(time));
+            let (name, preview) = static_native_thumbnail(i);
+            return (name.clone(), time.map_or(*preview, |time| e.render(time)));
         }
         if i == EFFECTS.len() {
             return (
