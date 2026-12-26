@@ -255,7 +255,9 @@ fn registry_matches_all_pack_revisions() {
         serde_json::from_str(include_str!("../../../../assets/catalogs/packs.json")).unwrap();
     let hashes: HashSet<_> = rows
         .iter()
-        .filter(|row| row["recipe"].is_string() && row["unsupported"] != true)
+        .filter(|row| {
+            (row["recipe"].is_string() && row["unsupported"] != true) || row["nativePort"] == true
+        })
         .map(|r| r["sha256"].as_str().unwrap())
         .collect();
     let registered: HashSet<_> = compiled::REGISTRY

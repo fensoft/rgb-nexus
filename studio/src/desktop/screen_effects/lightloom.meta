@@ -1,0 +1,2 @@
+<meta property="brightness" label="Brightness" type="number" min="10" max="200" default="100" />
+<meta property="smooth" label="Smooth" type="boolean" default="true" tooltip="Blend neighbouring zones" />

@@ -1,0 +1,27 @@
+<meta property="picture_mode" label="Picture Mode" type="combobox" values="Standard,Cinema,Mono,Vivid,Dominant,HD" default="Vivid" />
+<meta property="boost" label="Color Shift" type="number" min="-180" max="180" default="0" />
+<meta property="brightness" label="Brightness" type="number" min="-100" max="100" default="0" />
+<meta property="saturation" label="Saturation" type="number" min="-100" max="100" default="0" />
+<meta property="BlurToggle" label="Blur" type="boolean" default="false" />
+<meta property="screenX" label="Screen X" type="number" min="0" max="319" default="80" />
+<meta property="screenY" label="Screen Y" type="number" min="0" max="199" default="50" />
+<meta property="screenW" label="Width" type="number" min="20" max="320" default="160" />
+<meta property="screenH" label="Height" type="number" min="20" max="200" default="100" />
+<meta property="ambilightToggle" label="Ambilight Effect" type="boolean" default="true" />
+<meta property="ambilightStyle" label="Glow Style" type="combobox" values="Classic,Soft,Contours" default="Classic" />
+<meta property="ambilightEdgeDepth" label="Contour Sampling Depth (%)" type="number" min="1" max="20" default="3" />
+<meta property="ambilightEdgeMix" label="Contour Lateral Blend" type="number" min="0" max="30" default="2" />
+<meta property="ambilightEdgeReach" label="Contour Reach" type="number" min="1" max="200" default="60" />
+<meta property="ambilightEdgeFade" label="Contour Distance Fade (%)" type="number" min="0" max="100" default="50" />
+<meta property="ambilightCutoff" label="Dark Color Cutoff (%)" type="number" min="0" max="100" default="0" />
+<meta property="ambilightSaturation" label="Ambilight Saturation" type="number" min="0" max="10" default="3" />
+<meta property="ambilightSpread" label="Spread" type="number" min="0" max="100" default="10" />
+<meta property="ambilightBlur" label="Ambilight Blur" type="number" min="0" max="100" default="30" />
+<meta property="ambilightIntensity" label="Ambilight Intensity (%)" type="number" min="0" max="200" default="100" />
+<meta property="ambilightFull" label="Ambilight Full-screen" type="boolean" default="false" />
+<meta property="hideSourcesInFullscreen" label="Hide Sources in Fullscreen" type="boolean" default="false" />
+<meta property="interpolation" label="Image Interpolation" type="combobox" values="smooth,pixelated" default="smooth" />
+<meta property="frameRate" label="Maximum Frame Rate" type="number" min="1" max="30" default="30" />
+<meta property="beatPulse" label="Beat Pulse" type="boolean" default="false" />
+<meta property="pulseStrength" label="Pulse Strength (%)" type="number" min="0" max="300" default="100" />
+<meta property="beatSens" label="Beat Sensitivity" type="number" min="-100" max="100" default="0" />

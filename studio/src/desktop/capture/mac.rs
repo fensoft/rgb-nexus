@@ -1,4 +1,4 @@
-use super::{display_id, Capture, DENIED, FAILED, HEIGHT, MISSING, WIDTH};
+use super::{display_id, Capture, Update, DENIED, FAILED, HEIGHT, MISSING, WIDTH};
 use std::{
     ffi::c_void,
     ptr,
@@ -102,11 +102,15 @@ impl Stream {
             return Err(MISSING);
         };
         if self.0.as_ref().map(|h| h.display) != Some(id) {
+            let switching = self.0.is_some();
             self.0 = Some(Handle {
                 display: id,
                 state: ptr::null_mut(),
                 waiting: Some(Instant::now()),
             });
+            if switching {
+                return Ok(Update::Waiting);
+            }
         }
         let handle = self.0.as_mut().unwrap();
         let mut pixels = vec![[0u8; 4]; WIDTH * HEIGHT];
@@ -124,13 +128,14 @@ impl Stream {
         } {
             1 => {
                 handle.waiting = None;
-                Ok(Some(pixels))
+                Ok(Update::Pixels(pixels))
             }
+            0 if handle.waiting.is_none() => Ok(Update::Idle),
             0 if handle
                 .waiting
-                .is_none_or(|t| t.elapsed() < Duration::from_secs(5)) =>
+                .is_some_and(|t| t.elapsed() < Duration::from_secs(5)) =>
             {
-                Ok(None)
+                Ok(Update::Waiting)
             }
             _ => {
                 self.0 = None;

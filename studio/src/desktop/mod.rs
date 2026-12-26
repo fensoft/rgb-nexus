@@ -18,8 +18,12 @@ mod capture;
 mod composition_modes;
 mod inputs;
 mod interaction;
+#[cfg(any(windows, test))]
+mod iracing;
 mod lights;
+mod media_effects;
 mod native;
+mod screen_effects;
 mod store;
 #[cfg(test)]
 mod profile_tests {
@@ -763,6 +767,7 @@ fn start_engine(
         let mut points = Arc::new(Vec::new());
         let mut script_layout: Option<Arc<inputs::ScriptLayout>> = None;
         let mut layer_feeds = inputs::LayerFeeds::default();
+        let mut screen_source = screen_effects::Source::default();
         let mut interactive = interaction::Live::default();
         let mut routes = Vec::new();
         let mut surfaces = Arc::new(Vec::new());
@@ -932,6 +937,34 @@ fn start_engine(
                 layer_feeds.invalidate(&removed);
             }
             layer_feeds.fps = inputs::playback_fps(p);
+            let screen_base =
+                mode == 2 && program.screen_base_active && screen_effects::is_screen(&script);
+            let screen_layers = program.scripts.as_ref().is_some_and(|mix| {
+                mix.layers.iter().any(|layer| {
+                    layer.visible && layer.opacity > 0
+                        && matches!(&layer.source, compositor::Source::Script { id, .. } if screen_effects::is_screen(id))
+                })
+            });
+            let screen_input = screen_source.update(
+                screen_base || screen_layers,
+                access.screen,
+                blocked
+                    || live.is_some()
+                    || p.level == 0
+                    || (!preview
+                        && (out.is_none()
+                            || if scene.enabled {
+                                surfaces.is_empty()
+                            } else {
+                                boards.is_empty()
+                            })),
+                paused,
+            );
+            layer_feeds.screen = if screen_layers {
+                screen_input.clone()
+            } else {
+                Default::default()
+            };
             let mut layer_frames =
                 if let (Some(workers), Some(layout)) = (&program.scripts, &script_layout) {
                     layer_feeds.update(
@@ -969,15 +1002,26 @@ fn start_engine(
                     &script,
                     p.params[&script].clone(),
                     script_layout.clone(),
+                    paused || blocked || live.is_some(),
                 )
                 .ok();
             }
             if let (Some(input), Some(point)) = (feed.as_ref(), tap) {
                 input.tap(point);
             }
-            let render_error = feed
-                .as_ref()
-                .and_then(|f| f.update(&p, paused, script_layout.clone(), revision));
+            let render_error = feed.as_ref().and_then(|f| {
+                f.update(
+                    &p,
+                    paused || blocked || live.is_some(),
+                    script_layout.clone(),
+                    revision,
+                    if screen_base {
+                        &screen_input
+                    } else {
+                        &screen_effects::Input::Off
+                    },
+                )
+            });
             let external = feed.as_ref().and_then(|input| {
                 if mode == 2 {
                     input.read_at(&points)

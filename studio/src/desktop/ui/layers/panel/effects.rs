@@ -48,7 +48,7 @@ impl<'a> Panel<'a> {
         let Source::Script { id, .. } = &layer.source else {
             return None;
         };
-        if row.is_some_and(|r| r.variants().any(|v| v.local.as_ref() == Some(id))) {
+        if row.is_some_and(|r| r.installed_as(id)) {
             return None;
         }
         Some("Effet absent")

@@ -448,6 +448,9 @@ pub fn open_url(url: &str) {
 pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
     choose_file(save, "settings")
 }
+pub fn choose_media() -> Result<Option<PathBuf>, String> {
+    choose_file(false, "media")
+}
 pub fn choose_image() -> Result<Option<PathBuf>, String> {
     choose_file(false, "image")
 }
@@ -464,7 +467,7 @@ pub fn choose_script() -> Result<Option<PathBuf>, String> {
     choose_file(false, "script")
 }
 fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
-    let image = matches!(kind, "image" | "silhouette");
+    let image = matches!(kind, "image" | "silhouette" | "media");
     let layout = kind == "layout";
     let mut buf = vec![0u16; 32768];
     if save {
@@ -477,7 +480,9 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
         });
         buf[..name.len()].copy_from_slice(&name);
     }
-    let filter = wide(if kind == "script" {
+    let filter = wide(if kind == "media" {
+        "Images (*.gif;*.png;*.jpg;*.jpeg)\0*.gif;*.png;*.jpg;*.jpeg\0"
+    } else if kind == "script" {
         "Lightscript HTML (*.html;*.htm)\0*.html;*.htm\0"
     } else if kind == "silhouette" {
         "PNG, SVG (*.png;*.svg)\0*.png;*.svg\0"
@@ -492,7 +497,7 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
     });
     let ext = wide(if kind == "script" {
         "html"
-    } else if image {
+    } else if image || kind == "media" {
         "png"
     } else {
         "json"

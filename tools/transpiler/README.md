@@ -9,6 +9,8 @@ All converted modules live directly under [effects](../../effects), grouped by s
 - **Lightscripts:** [catalog](../../assets/catalogs/lightscripts.json) fields `gitAuthor` and `gitCommit` pin the commit that supplied the matching file content. Verify the file path and exact installed bytes against the repository history before filling these fields. A branch name alone is not a revision. Example: [Clock](../../effects/Gabriele%20Russo/clock.rs).
 - **RGB Nexus adaptations:** the Git source is the recipe in [packs.json](../../assets/catalogs/packs.json), not the external project's own implementation. Each project has its own directory: [OpenRGB](../../effects/openrgb), [WLED](../../effects/wled), [LedFx](../../effects/ledfx) and [FastLED](../../effects/fastled). The project name prefixes the internal module ID, not the filename. The header identifies the upstream repository separately from the local recipe commit; the catalog maintainer is not credited as the plugin author.
 - **Pixelblaze:** every header links to its ElectroMage page. When a matching Git version is known, record `gitAuthor`, `gitRepo`, `gitCommit` and `gitPath` in the [catalog](../../assets/catalogs/pixelblaze.json). The [ZRanger1](../../effects/ZRanger1) matches were compared after removing the same export keywords as the importer, normalizing line endings and trimming outer whitespace. For [patterns without a verified Git version](../../effects/Pixelblaze), the Git fields are explicitly **catalog only** and do not claim authorship of the pattern. Explicit pattern credits are separate.
+- **Handwritten ports:** `nativePort` marks the sixteen pack renderers with their own control schemas, not generated recipes. The header pins the upstream implementation; the catalog digest remains the saved ID. Source notices are in the corresponding project folders. Do not overwrite these files when regenerating recipes.
+- **Studio inputs:** [screen](../../studio/src/desktop/screen_effects.rs), [local media](../../studio/src/desktop/media_effects.rs) and [Windows telemetry](../../studio/src/desktop/iracing.rs) have dedicated native cards, not simulated JS inputs. They register by exact revision in [Studio](../../studio/src/desktop/builtin.rs) and do not need offline JavaScript metadata.
 - **Manual presets:** [native](../../effects/native) is not generator-owned.
 
 The two manifests [pixelblaze.sha256](../../effects/pixelblaze.sha256) and [lightscripts.sha256](../../effects/lightscripts.sha256) contain the SHA-256 of the generated Rust bytes and a relative `author/module.rs` path. They select different renderers even when authors share a folder. Neither generator removes unrelated modules. Keep LF line endings and rebuild after updating generated files. The [attribution emitter](src/origin.rs) works offline; when importing new recipes or pattern pins, update their catalog reference to the matching Git revision.
@@ -78,6 +80,21 @@ cargo run --locked -p transpiler -- pixelblaze benchmark
 - The build checks the Rust files against `effects/pixelblaze.sha256`. Unlisted or altered files are skipped. When loading external HTML the runtime also checks its SHA-256 after applying compatibility helpers. A manifest is a consistency check, **not** a code signature. Keep the source tree trusted.
 - **audit** checks the generated modules against the current compiler and installed patterns. **validate** rechecks the active kernels (48 frames per configuration by default, configurable via `RGB_PIXEL_FRAMES`). **benchmark** compares render costs on 132 output points without the UI, hardware writes or real audio capture. The detailed local reports are `target/pixelblaze-audit.tsv` and `target/pixelblaze-validation.log`.
 - Regenerate and rebuild after installing new revisions or updating the compiler or math runtime. A checkout without the optional local modules continues to run Pixelblaze via QuickJS.
+
+### Rechecking adapted revisions
+
+For an isolated import, put original Pixelblaze API responses in `$RGB_PIXEL_INPUT/originals/<pattern-id>.json`. Keep this directory outside the user library. The audit reconstructs the original wrapper and checks the catalog SHA-256 **before** applying the [compatibility rules](../../studio/src/desktop/store/checked_source.rs). The short smoke report is not sufficient for promotion.
+
+```sh
+export RGB_PIXEL_INPUT="$PWD/target/pb-port"
+cargo test --locked -p nexus-studio audit_pixel_inputs -- --ignored --nocapture
+export RGB_EFFECT_FIXTURES="$RGB_PIXEL_INPUT/verified"
+cargo run --locked -p transpiler -- pixelblaze generate
+RGB_EXPORT_LIBRARY=missing cargo test --locked -p nexus-studio export_native_library -- --ignored --nocapture
+cargo run --locked -p transpiler -- pixelblaze audit
+```
+
+Only `pixelCompat` revisions use the extra syntax normalization, hardware adaptations and corrected controls. Entries still marked `unsupported` have no usable fallback. The incremental card export keeps existing previews and refuses to drop a card; use `RGB_EXPORT_LIBRARY=fixtures` to refresh cards with verified HTML in the fixture directory, or `1` for a full export. The fixtures override is limited to developer tools and tests.
 
 ### Runtime differences from RGB Hub packs
 

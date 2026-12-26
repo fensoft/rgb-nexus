@@ -1,4 +1,4 @@
-use super::{display_id, Capture, FAILED, HEIGHT, MISSING, WIDTH};
+use super::{display_id, Capture, Update, FAILED, HEIGHT, MISSING, WIDTH};
 use std::{mem, ptr};
 use windows_sys::Win32::{
     Graphics::Gdi::*, UI::WindowsAndMessaging::EDD_GET_DEVICE_INTERFACE_NAME,
@@ -73,7 +73,11 @@ impl Stream {
             return Err(MISSING);
         };
         if self.0.as_ref().map(|s| s.name) != Some(adapter.DeviceName) {
+            let switching = self.0.is_some();
             self.0 = Surface::open(adapter.DeviceName);
+            if switching {
+                return Ok(Update::Waiting);
+            }
         }
         let image = self.0.as_ref().ok_or(FAILED)?.read();
         if image.is_err() {
@@ -159,7 +163,7 @@ impl Surface {
                 return Err(FAILED);
             }
             // GdiFlush completed the write to our tightly packed 32-bit DIB.
-            Ok(Some(
+            Ok(Update::Pixels(
                 std::slice::from_raw_parts(self.bits.cast(), WIDTH * HEIGHT).to_vec(),
             ))
         }

@@ -250,6 +250,31 @@ impl Edit {
                 drop(state);
                 app.save();
             }
+            "media"
+                if matches!(
+                    builtin::by_id(id).map(|c| &c.renderer),
+                    Some(builtin::Renderer::Media(_))
+                ) =>
+            {
+                let script = id.to_owned();
+                drop(state);
+                match platform::choose_media()
+                    .and_then(|file| file.map(|p| store::media::import(&p)).transpose())
+                {
+                    Ok(Some(hash)) => {
+                        set_parameter(
+                            &mut app.shared.lock().unwrap().p,
+                            &script,
+                            instance,
+                            key,
+                            json!(hash),
+                        );
+                        app.save();
+                    }
+                    Ok(None) => {}
+                    Err(err) => show(ui, label, &err, "", vec![]),
+                }
+            }
             ty @ ("color" | "list" | "combobox" | "text" | "textfield") => {
                 let value = val.as_str().unwrap_or("");
                 *self = Self::Parameter {

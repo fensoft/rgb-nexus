@@ -2,6 +2,7 @@ use super::*;
 mod adapt;
 use adapt::adapt;
 pub(super) mod imports;
+pub(super) mod media;
 
 #[test]
 fn original_profile_is_preserved_once() {
@@ -35,7 +36,7 @@ use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 mod checked_source;
-pub(super) use checked_source::with_pixel_helpers;
+pub(super) use checked_source::{button_pattern, with_pixel_helpers};
 use checked_source::{checked, PIXEL_AUDIO_HOOK, SCRIPT_LIMIT};
 static ROWS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     #[derive(serde::Deserialize)]
@@ -110,6 +111,13 @@ pub fn load(id: &str) -> Result<String, String> {
 }
 fn load_catalogued(id: &str, row: &Value) -> Result<String, String> {
     let path = if let Some(k) = id.strip_prefix("market:") {
+        #[cfg(test)]
+        if let Some(dir) = std::env::var_os("RGB_EFFECT_FIXTURES") {
+            let path = PathBuf::from(dir).join(format!("{k}.html"));
+            if path.is_file() {
+                return checked(row, read_limited(&path, SCRIPT_LIMIT)?);
+            }
+        }
         market::cache().join(format!("{k}.html"))
     } else {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -278,14 +286,72 @@ pub(super) fn test_pack(repo: &str, title: &str) -> String {
 #[test]
 #[ignore = "developer export: needs verified local sources"]
 fn export_native_library() {
-    if std::env::var("RGB_EXPORT_LIBRARY").as_deref() != Ok("1") {
+    let mode = std::env::var("RGB_EXPORT_LIBRARY").unwrap_or_default();
+    if !matches!(mode.as_str(), "1" | "missing" | "fixtures") {
         return;
     }
     use base64::Engine;
     let mut entries = std::collections::BTreeMap::new();
+    let mut existing: std::collections::BTreeMap<String, Value> =
+        serde_json::from_str(include_str!("../../../assets/catalogs/native.json")).unwrap();
     for (key, renderer) in builtin::renderers() {
+        if mode != "1" {
+            if let Some(card) = existing.remove(key) {
+                let refresh = mode == "fixtures"
+                    && std::env::var_os("RGB_EFFECT_FIXTURES").is_some_and(|dir| {
+                        PathBuf::from(dir).join(format!("{key}.html")).is_file()
+                    });
+                if !refresh {
+                    entries.insert(key, card);
+                    continue;
+                }
+            }
+        }
         let id = format!("market:{key}");
         let row = lookup(&id).unwrap();
+        if row["nativePort"] == true || row["pixelCompat"] == true {
+            if row["pixelCompat"] == true {
+                let html = load(&id).unwrap();
+                assert!(compiled::for_source(&html).is_some());
+            }
+            let builtin::Renderer::Compiled(info) = renderer else {
+                panic!("unexpected manual port")
+            };
+            let mut effect =
+                compiled::Instance::new_seeded(info, &Value::Null, 0x12345678).unwrap();
+            effect.set_calendar(17, 4);
+            let points = models::centers(&layout(), &Profile::default());
+            let mut peak = 0;
+            let mut best = [[0; 3]; 87];
+            for i in 0..240 {
+                let signal = if info.audio {
+                    json!({"level":-8,"freq":(0..200).map(|k|(k+i*43)%256).collect::<Vec<_>>(),"density":0.55})
+                } else {
+                    Value::Null
+                };
+                if button_pattern(key) && i % 14 == 2 {
+                    effect.tap(i as f64 * 1000. / 30.);
+                }
+                let frame = effect.frame(
+                    i as f64 * 1000. / 30.,
+                    &signal,
+                    [(i / 30) as u8, 17],
+                    &points[..87],
+                );
+                let score = frame
+                    .as_flattened()
+                    .iter()
+                    .map(|&v| v as usize)
+                    .sum::<usize>();
+                if score > peak {
+                    peak = score;
+                    best.copy_from_slice(&frame);
+                }
+            }
+            assert!(peak > 0, "{} never lit a sampled LED", info.id);
+            entries.insert(key,json!({"preview":base64::engine::general_purpose::STANDARD.encode(best.as_flattened())}));
+            continue;
+        }
         let html = if row["recipe"].is_string() {
             checked(row, adapt(row)).unwrap()
         } else {
@@ -299,6 +365,12 @@ fn export_native_library() {
         }
         entries.insert(key, entry);
     }
+    if mode != "1" {
+        assert!(
+            existing.is_empty(),
+            "incremental export would drop existing cards; rebuild with all registries enabled"
+        );
+    }
     assert_eq!(entries.len(), builtin::renderers().count());
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../assets/catalogs/native.json");
     let lines = entries
@@ -308,4 +380,56 @@ fn export_native_library() {
         .join(",\n");
     fs::write(path, format!("{{\n{lines}\n}}\n")).unwrap();
     println!("{} embedded library cards", entries.len());
+}
+
+// Offline compatibility audit. Keep unapproved inputs separate from both
+// installed effects and the sets that may be promoted by the transpiler.
+#[test]
+#[ignore = "uses original Pixelblaze API responses from RGB_PIXEL_INPUT"]
+fn audit_pixel_inputs() {
+    let base = PathBuf::from(std::env::var_os("RGB_PIXEL_INPUT").unwrap());
+    let fixtures = base.join("verified");
+    fs::create_dir_all(&fixtures).unwrap();
+    let mut report = String::new();
+    for row in catalog().iter().filter(|r| r["repo"] == "Pixelblaze") {
+        let path = base
+            .join("originals")
+            .join(format!("{}.json", row["path"].as_str().unwrap()));
+        if !path.is_file() {
+            continue;
+        }
+        let item: Value =
+            serde_json::from_slice(&read_limited(&path, SCRIPT_LIMIT).unwrap()).unwrap();
+        let key = row["sha256"].as_str().unwrap();
+        let result = (|| -> Result<(), String> {
+            let raw = pixel(row, &item)?;
+            let html = checked(row, raw.clone())?;
+            fs::write(fixtures.join(format!("{key}.html")), raw).unwrap();
+            let renderer = native::Renderer::load(&html, &Value::Null)?;
+            let signal = json!({"freq":(0..200).map(|i|i%180).collect::<Vec<_>>(),"level":-8,"density":0.65});
+            let mut lit = false;
+            for t in [0., 33., 66., 100., 1000., 2000.] {
+                let frame = renderer.tick(t, &signal, None)?;
+                lit |= frame.as_flattened().iter().any(|&v| v > 0);
+            }
+            if lit {
+                Ok(())
+            } else {
+                Err("dark sample".into())
+            }
+        })();
+        report += &format!(
+            "{}\t{}\t{}\n",
+            key,
+            row["title"].as_str().unwrap(),
+            result
+                .err()
+                .unwrap_or_else(|| "OK".into())
+                .lines()
+                .next()
+                .unwrap()
+        );
+    }
+    assert!(!report.is_empty());
+    fs::write(base.join("host.tsv"), report).unwrap();
 }

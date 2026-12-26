@@ -162,6 +162,9 @@ pub fn open_url(url: &str) {
 pub fn choose_backup(save: bool) -> Result<Option<PathBuf>, String> {
     choose_file(save, 0)
 }
+pub fn choose_media() -> Result<Option<PathBuf>, String> {
+    choose_file(false, 6)
+}
 pub fn choose_image() -> Result<Option<PathBuf>, String> {
     choose_file(false, 1)
 }

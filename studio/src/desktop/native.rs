@@ -344,7 +344,7 @@ pub fn has_script(src: &str) -> bool {
 pub(super) fn pack_fields(info: &compiled::EffectInfo) -> Vec<Value> {
     info.parameters.iter().map(|p|{
         let mut field=json!({"property":p.key,"type":p.kind,"label":p.label,"default":p.default.to_string()});
-        if p.kind=="boolean"{
+        if p.kind=="text"{ field["initial"]=json!("");field["default"]=json!(""); }else if p.kind=="boolean"{
             field["default"]=json!((p.default!=0).to_string());
             field["initial"]=json!(p.default!=0);
         }else{

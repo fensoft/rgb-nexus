@@ -1061,3 +1061,106 @@ fn builtins_render_without_loading_any_marketplace_files() {
         }
     }
 }
+
+#[test]
+fn screen_worker_drops_image_and_history_on_pause_and_revocation() {
+    use screen_effects::Input;
+    let id = "market:0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb";
+    let mut worker = worker::Script::default();
+    let mut control = Control {
+        layout: Some(layout()),
+        ..Default::default()
+    };
+    let frame = |worker: &mut worker::Script, c: &Control| {
+        worker
+            .frame(id, |_| panic!("screen native loaded script"), c)
+            .unwrap()
+    };
+    assert_eq!(frame(&mut worker, &control), [[0; 3]]);
+    let image = Arc::new(vec![[5, 10, 75, 255]; 160 * 100]);
+    let probe = Arc::downgrade(&image);
+    control.set_screen(id, &Input::Ready(image));
+    let active = control.generation;
+    let result = frame(&mut worker, &control);
+    assert_eq!(result, [[75, 10, 5]]);
+    let active_token = control.invalid.clone();
+    control.set_screen(id, &control.screen.clone());
+    assert!(Arc::ptr_eq(&active_token, &control.invalid));
+    control.publish(active, Ok(result));
+    control.set_screen(id, &Input::Paused);
+    assert!(probe.upgrade().is_none());
+    assert_eq!(frame(&mut worker, &control), [[75, 10, 5]]);
+    control.set_screen(id, &Input::Off);
+    control.publish(active, Ok(vec![[255; 3]]));
+    assert!(control.latest.is_none());
+    assert_eq!(frame(&mut worker, &control), [[0; 3]]);
+    // Both transitions can happen while the worker is sleeping.
+    control.set_screen(
+        id,
+        &Input::Ready(Arc::new(vec![[5, 10, 75, 255]; 160 * 100])),
+    );
+    let previous = control.invalid.clone();
+    control.set_screen(id, &Input::Off);
+    control.set_screen(id, &Input::Ready(Arc::new(vec![[0, 0, 0, 255]; 160 * 100])));
+    assert!(!Arc::ptr_eq(&previous, &control.invalid));
+    assert_eq!(frame(&mut worker, &control), [[0; 3]]);
+}
+
+#[test]
+fn only_native_screen_layers_receive_display_pixels() {
+    let mut mix = Mix::default();
+    mix.layers = vec![layer(1, 10), layer(2, 20)];
+    let Source::Script { id, .. } = &mut mix.layers[1].source else {
+        unreachable!()
+    };
+    *id = "market:0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb".into();
+    let mut pool = LayerFeeds {
+        load: fixture,
+        screen: screen_effects::Input::Ready(Arc::new(vec![[1, 2, 3, 255]; 160 * 100])),
+        ..Default::default()
+    };
+    let sites = layout();
+    let frames = wait_for(&mut pool, &mix, &sites, false, 0, |frames| {
+        frames.colors[1]
+            .as_deref()
+            .is_some_and(|c| c[0] == [3, 2, 1])
+    });
+    assert!(frames.errors[1].is_none());
+    pool.screen = screen_effects::Input::Off;
+    let disabled = pool.update(&mix, false, &sites, None, 0);
+    assert!(disabled.colors[1].is_none());
+    pool.screen = screen_effects::Input::Ready(Arc::new(vec![[1, 2, 3, 255]; 160 * 100]));
+    let mut control = Control::default();
+    control.set_screen("counter.html", &pool.screen);
+    control.set_screen(
+        "user:0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb",
+        &pool.screen,
+    );
+    assert!(matches!(control.screen, screen_effects::Input::Off));
+}
+
+#[test]
+fn native_debounced_switch_consumes_preview_taps_without_quickjs() {
+    let id = "market:28eb3adffb14b7feabc34e1da2558f77e5c1bbf0ddff5709aeaf14c6d85eb790";
+    let mut script = worker::Script::default();
+    let mut control = Control {
+        layout: Some(layout()),
+        ..Default::default()
+    };
+    let render = |s: &mut worker::Script, c: &Control| {
+        s.frame(id, |_| panic!("button loaded external code"), c)
+            .unwrap()
+    };
+    assert_eq!(render(&mut script, &control), [[255, 0, 0]]);
+    control.status = script.cache.status;
+    control.interact([5, 6]);
+    assert!(control.tap.is_some());
+    script.t = 33.;
+    assert_eq!(render(&mut script, &control), [[255, 0, 0]]);
+    control.tap = None;
+    script.t = 66.;
+    assert_eq!(render(&mut script, &control), [[0, 255, 0]]);
+    script.t = 99.;
+    assert_eq!(render(&mut script, &control), [[0, 255, 0]]);
+    assert!(script.is_native_only());
+}

@@ -23,6 +23,10 @@ pub(super) struct Script {
     source: Option<(u64, Result<Arc<str>, String>)>,
     renderer: Option<(Arc<Value>, native::Renderer)>,
     light: Option<(Arc<Value>, lights::Instance)>,
+    media: Option<(Arc<Value>, media_effects::Instance)>,
+    screen: Option<(Arc<Value>, screen_effects::Instance)>,
+    #[cfg(windows)]
+    iracing: Option<(Arc<Value>, iracing::Instance)>,
     compiled: Option<(Arc<Value>, compiled::Instance)>,
     capture: Option<Arc<audio::Capture>>,
     pub(super) t: f64,
@@ -42,18 +46,40 @@ fn audio_input(capture: &mut Option<Arc<audio::Capture>>, needed: bool) -> Value
 }
 
 impl Script {
+    fn has_native(&self) -> bool {
+        #[cfg(windows)]
+        if self.iracing.is_some() {
+            return true;
+        }
+        self.media.is_some()
+            || self.compiled.is_some()
+            || self.light.is_some()
+            || self.screen.is_some()
+    }
+
     #[cfg(test)]
     pub(super) fn is_native_only(&self) -> bool {
-        (self.compiled.is_some() || self.light.is_some())
+        self.has_native()
             && self.renderer.is_none()
             && self.job.is_none()
             && self.eligibility.is_none()
     }
 
     fn reuses_native(&self, values: &Arc<Value>) -> bool {
-        self.light
+        #[cfg(windows)]
+        if let Some((previous, _)) = &self.iracing {
+            return Arc::ptr_eq(previous, values);
+        }
+        if let Some((prev, _)) = &self.media {
+            return Arc::ptr_eq(prev, values);
+        }
+        self.screen
             .as_ref()
             .is_some_and(|(v, _)| Arc::ptr_eq(v, values))
+            || self
+                .light
+                .as_ref()
+                .is_some_and(|(v, _)| Arc::ptr_eq(v, values))
             || self
                 .compiled
                 .as_ref()
@@ -67,7 +93,32 @@ impl Script {
         if let Some(card) = builtin::by_id(id) {
             self.compiled = None;
             self.light = None;
+            self.screen = None;
+            self.media = None;
+            #[cfg(windows)]
+            {
+                self.iracing = None;
+            }
             match card.renderer {
+                #[cfg(windows)]
+                builtin::Renderer::IRacing => {
+                    self.iracing = Some((c.values.clone(), iracing::Instance::new(&c.values)));
+                }
+                builtin::Renderer::Media(kind) => {
+                    // Large temporary image surfaces are shared in time across layers.
+                    static DECODE: Mutex<()> = Mutex::new(());
+                    let _permit = DECODE.lock().unwrap_or_else(|e| e.into_inner());
+                    let cancelled = || c.invalid.load(std::sync::atomic::Ordering::Acquire);
+                    if cancelled() {
+                        return Err("Décodage annulé".into());
+                    }
+                    let bytes = store::media::load(&c.values)?;
+                    self.media =
+                        Some((c.values.clone(), kind.decode(&c.values, &bytes, cancelled)?));
+                }
+                builtin::Renderer::Screen(kind) => {
+                    self.screen = Some((c.values.clone(), kind.instance(&c.values)));
+                }
                 builtin::Renderer::Compiled(info) => {
                     self.compiled =
                         compiled::Instance::new(info, &c.values).map(|fx| (c.values.clone(), fx));
@@ -77,7 +128,7 @@ impl Script {
                         .map(|fx| (c.values.clone(), fx));
                 }
             }
-            if self.compiled.is_some() || self.light.is_some() {
+            if self.has_native() {
                 self.source = None;
                 return Ok(());
             }
@@ -128,7 +179,12 @@ impl Script {
             .as_ref()
             .is_some_and(|(rev, _)| *rev != c.revision);
         let output = c.layout.as_ref().map(|l| &l.output);
-        let reuse_native = self.reuses_native(&c.values);
+        let reuse_native = self.reuses_native(&c.values)
+            && (self.screen.is_none()
+                || self
+                    .token
+                    .as_ref()
+                    .is_some_and(|t| Arc::ptr_eq(t, &c.invalid)));
         if self
             .token
             .as_ref()
@@ -154,13 +210,16 @@ impl Script {
             if !reuse_native || revised {
                 self.resolve(id, load, c)?;
             }
-            if self.compiled.is_some() || self.light.is_some() {
+            if self.has_native() {
                 self.renderer = None;
                 self.eligibility = None;
                 self.cache = loops::Cache::default();
                 self.cache.status.phase = loops::Phase::Native;
                 self.cache.status.accepts_taps =
-                    self.light.as_ref().is_some_and(|(_, l)| l.info.taps);
+                    self.light.as_ref().is_some_and(|(_, l)| l.info.taps)
+                        || id
+                            .strip_prefix("market:")
+                            .is_some_and(store::button_pattern);
                 self.started = None;
             } else {
                 let source = self
@@ -190,8 +249,58 @@ impl Script {
             }
             self.token = Some(c.invalid.clone());
         }
+        #[cfg(windows)]
+        if let Some((_, effect)) = &mut self.iracing {
+            let default_points;
+            let points = if let Some(layout) = &c.layout {
+                layout.points.as_slice()
+            } else {
+                default_points = models::centers(&layout(), &Profile::default());
+                &default_points[..87]
+            };
+            return Ok(effect.frame(points, c.paused));
+        }
+        if let Some((_, effect)) = &mut self.media {
+            let signal = audio_input(&mut self.capture, !c.paused && effect.needs_audio());
+            if !c.paused {
+                effect.set_audio(&signal);
+            }
+            return Ok(if let Some(l) = &c.layout {
+                effect.frame(self.t, &l.points)
+            } else {
+                let points = models::centers(&layout(), &Profile::default());
+                models::expand(effect.frame(self.t, &points[..87]).try_into().unwrap())
+            });
+        }
+        if let Some((_, effect)) = &mut self.screen {
+            use screen_effects::Input;
+            let default_points;
+            let points = if let Some(layout) = &c.layout {
+                layout.points.as_slice()
+            } else {
+                default_points = models::centers(&layout(), &Profile::default());
+                &default_points[..87]
+            };
+            if let Input::Ready(image) = &c.screen {
+                let audio = audio_input(&mut self.capture, !c.paused && effect.needs_audio());
+                return Ok(effect.frame(self.t, &audio, image, points));
+            }
+            // Drop history and intermediate surfaces as well as the raw frame.
+            self.screen = None;
+            self.token = None;
+            self.capture = None;
+            if let Input::Failed(error) = c.screen {
+                return Err(error.into());
+            }
+            if matches!(c.screen, Input::Paused) {
+                if let Some(colors) = &c.latest {
+                    return Ok(colors.as_ref().clone());
+                }
+            }
+            return Ok(vec![[0; 3]; points.len()]);
+        }
         if let Some((_, effect)) = &mut self.light {
-            let audio = audio_input(&mut self.capture, effect.needs_audio());
+            let audio = audio_input(&mut self.capture, !c.paused && effect.needs_audio());
             return Ok(if let Some(l) = &c.layout {
                 let points = if effect.info.dense {
                     &l.output
@@ -216,10 +325,18 @@ impl Script {
                 default_points = models::centers(&layout(), &Profile::default());
                 &default_points[..87]
             };
+            if c.tap.is_some() {
+                effect.tap(self.t);
+            }
             if c.paused && reuse_native {
                 return Ok(effect.sample(points));
             }
-            let audio = audio_input(&mut self.capture, effect.info.audio);
+            let audio = audio_input(&mut self.capture, !c.paused && effect.info.audio);
+            if effect.info.clock && effect.info.source != "Pixelblaze" {
+                use chrono::{Datelike, Timelike};
+                let now = chrono::Local::now();
+                effect.set_calendar(now.hour() as u8, now.weekday().number_from_sunday() as u8);
+            }
             return Ok(effect.frame(self.t, &audio, native::pack_clock(effect.info), points));
         }
         if self
@@ -268,7 +385,7 @@ impl Script {
                 return Ok(layout.expand(render.resample(layout.sites(render))));
             }
         }
-        let audio = audio_input(&mut self.capture, render.audio.get());
+        let audio = audio_input(&mut self.capture, !c.paused && render.audio.get());
         let colors = match &c.layout {
             Some(l) => l.expand(render.tick_at(self.t, &audio, c.tap, l.sites(render))?),
             None => models::expand(render.tick(self.t, &audio, c.tap)?),
@@ -330,7 +447,12 @@ pub(super) fn run(
             let mut c = slot.lock().unwrap();
             script.t += elapsed_ms(now - last, c.paused, c.speed);
             last = now;
-            if attempted == Some(c.generation) && (c.paused || c.error.is_some()) {
+            if attempted == Some(c.generation)
+                && (c.paused
+                    || c.error.is_some()
+                    || screen_effects::is_screen(id)
+                        && !matches!(c.screen, screen_effects::Input::Ready(_)))
+            {
                 None
             } else {
                 let request = c.clone();
@@ -339,6 +461,7 @@ pub(super) fn run(
             }
         };
         let Some(c) = request else {
+            script.capture = None;
             thread::sleep(Duration::from_millis(32));
             continue;
         };
@@ -346,7 +469,12 @@ pub(super) fn run(
         let result = script.frame(id, load, &c);
         if result.is_err() {
             script.job = None;
-            script.cache = loops::Cache::direct("Erreur QuickJS");
+            if builtin::by_id(id).is_some() {
+                script.cache = loops::Cache::default();
+                script.cache.status.phase = loops::Phase::Native;
+            } else {
+                script.cache = loops::Cache::direct("Erreur QuickJS");
+            }
             script.renderer = None;
             script.capture = None;
         } else {

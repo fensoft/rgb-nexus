@@ -208,6 +208,25 @@ mod tests {
         }
     }
     #[test]
+    fn guarded_recursion_never_permits_indirect_cycles() {
+        for name in ["fractal", "emix"] {
+            let js=format!("function {name}(x){{if(x>0)return {name}(x-1);return x}}function render(i){{hsv({name}(i),1,1)}}");
+            let (code, _) = compile(&js, false, false).unwrap();
+            assert!(code.contains("self.depth>=16 || self.fuel==0"));
+            assert!(code.contains("self.depth-=1"));
+            let cycle = format!(
+                "function {name}(x){{return render(x)}}function render(i){{return {name}(i)}}"
+            );
+            assert!(compile(&cycle, false, false).is_err());
+        }
+    }
+    #[test]
+    fn ternary_callbacks_are_limited_to_known_functions() {
+        let js="function a(i){return i}function b(i){return 1-i}var pick=pixelCount?a:b;function render(i){hsv(pick(i),1,1)}";
+        assert!(compile(js, false, false).is_ok());
+        assert!(compile(&js.replace("?a:b", "?a:window.unknown"), false, false).is_err());
+    }
+    #[test]
     fn typed_numeric_state_and_buffer_access() {
         let (source,_)=compile("var a=array(pixelCount);function beforeRender(dt){for(i=0;i<pixelCount;i++)a[i]+=dt} function render(i){hsv(time(.1),1,a[i])}",false,false).unwrap();
         assert!(source.contains("v_a:Buffer") && source.contains("self.pb.time"));

@@ -25,7 +25,7 @@ pub struct Listing {
     aliases: Vec<Listing>,
     pub origins: Vec<usize>,
     pub source: usize,
-    unsupported: bool,
+    unavailable: Option<&'static str>,
     pub native: bool,
     pub title: String,
     pub repo: String,
@@ -77,7 +77,7 @@ impl Listing {
             aliases: vec![],
             origins: vec![source],
             source,
-            unsupported: false,
+            unavailable: None,
             native: false,
             search: format!("{} lightscript local", script.title.to_lowercase()),
             title: script.title,
@@ -99,8 +99,28 @@ impl Listing {
     pub fn variants(&self) -> impl Iterator<Item = &Self> {
         std::iter::once(self).chain(self.aliases.iter())
     }
+    // Native aliases are compatibility IDs, not additional effects or sources.
+    pub fn visible_variants(&self) -> impl Iterator<Item = &Self> {
+        std::iter::once(self).chain(self.aliases.iter().filter(|_| !self.native))
+    }
     pub fn variant(&self, source: usize) -> &Self {
-        self.variants().find(|r| r.source == source).unwrap_or(self)
+        self.visible_variants()
+            .find(|r| r.source == source)
+            .unwrap_or(self)
+    }
+    pub fn installed_as(&self, id: &str) -> bool {
+        self.variants().any(|v| v.local.as_deref() == Some(id))
+    }
+    pub fn playback_id(&self, p: &super::Profile) -> Option<&str> {
+        let mut preferred = self;
+        if self.native {
+            for alias in &self.aliases {
+                if alias.priority(p) > preferred.priority(p) {
+                    preferred = alias;
+                }
+            }
+        }
+        preferred.local.as_deref()
     }
     pub fn owns(&self, id: &str) -> bool {
         !self.key.starts_with("user:")
@@ -119,6 +139,12 @@ impl Listing {
         )
     }
     fn merge(&mut self, mut other: Self, p: &super::Profile) {
+        // The pack generator assigns the implementation to the first occurrence
+        // of a recipe and audio flag. Never promote an alias based on a profile.
+        if self.native {
+            self.aliases.push(other);
+            return;
+        }
         if other.priority(p) > self.priority(p) {
             std::mem::swap(self, &mut other);
             self.aliases = std::mem::take(&mut other.aliases);
@@ -139,12 +165,8 @@ impl Listing {
         if self.local.is_some() {
             return None;
         }
-        if self.unsupported {
-            return Some(if self.source == 2 {
-                "Pixelblaze · API non prise en charge"
-            } else {
-                "Adaptation non disponible"
-            });
+        if self.unavailable.is_some() {
+            return self.unavailable;
         }
         match self.key.as_str() {
             "7f136bb0acea15dcde874cb755571d0093f34455c7b9a07ffa4ebcd21de277fb"
@@ -159,7 +181,7 @@ impl Listing {
                 Some("API SignalRGB Vision requise")
             }
             "5ad36d1d4b74238edafc8a2dde14705a01c0950dbf4ac1c0687a9aaee1ae71ce" => {
-                Some("Télémétrie iRacing requise")
+                Some("iRacing · Windows requis")
             }
             _ => None,
         }
@@ -421,7 +443,17 @@ impl Market {
                 origins: vec![source],
                 source,
                 native: is_native(r["sha256"].as_str().unwrap()),
-                unsupported: r["unsupported"] == true,
+                unavailable: if r["unsupported"] == true {
+                    Some(
+                        r["incompatibleReason"]
+                            .as_str()
+                            .unwrap_or("Adaptation non disponible"),
+                    )
+                } else if r["nativePort"] == true || r["nativeInput"].is_string() {
+                    Some("Module natif requis")
+                } else {
+                    None
+                },
                 key: field("sha256"),
                 reason: String::new(),
                 preview: None,
@@ -466,7 +498,7 @@ impl Market {
     pub fn display<'a>(&self, row: &'a Listing) -> &'a Listing {
         let q = self.query.to_lowercase();
         if !q.is_empty() {
-            if let Some(hit) = row.variants().find(|r| {
+            if let Some(hit) = row.visible_variants().find(|r| {
                 (self.source == 0 || r.source == self.source)
                     && q.split_whitespace().all(|w| r.search.contains(w))
             }) {
@@ -491,7 +523,7 @@ impl Market {
             })
             .filter(|r| {
                 q.split_whitespace()
-                    .all(|word| r.variants().any(|v| v.search.contains(word)))
+                    .all(|word| r.visible_variants().any(|v| v.search.contains(word)))
             })
             .collect()
     }
@@ -542,6 +574,7 @@ mod tests {
         use super::super::store;
         let root = PathBuf::from(root);
         assert!(root.is_absolute() && cache().starts_with(&root));
+        store::media::verify_stored_image(&root);
         let path = root.join("incoming.HTML");
         let html = r##"<title>Sea Foam</title><canvas></canvas><script>const ctx=document.querySelector("canvas").getContext("2d");requestAnimationFrame(()=>{ctx.fillStyle=engine.audio.freq[0]?"#00ff88":"#000000";ctx.fillRect(0,0,320,200)});</script>"##;
         let mut m = Market::new();
@@ -665,7 +698,7 @@ mod tests {
         let groups: Vec<_> = m
             .rows
             .iter()
-            .filter(|r| r.origins.iter().any(|s| *s == 3 || *s == 4) && !r.unsupported)
+            .filter(|r| r.origins.iter().any(|s| *s == 3 || *s == 4) && r.unavailable.is_none())
             .collect();
         assert_eq!(groups.len(), 214);
         assert_eq!(
@@ -683,7 +716,7 @@ mod tests {
         assert_eq!(
             m.rows
                 .iter()
-                .filter(|r| r.source >= 3 && !r.unsupported)
+                .filter(|r| r.source >= 3 && r.unavailable.is_none())
                 .count(),
             243
         );
@@ -793,4 +826,69 @@ fn rust_revisions_are_library_only_even_for_aliases() {
     m.install(key);
     assert!(m.pending.is_none());
     assert!(m.uninstall(id).is_none());
+}
+
+#[test]
+fn only_native_pack_implementations_contribute_source_badges() {
+    let m = Market::new();
+    let groups: Vec<_> = m
+        .rows
+        .iter()
+        .filter(|r| r.native && r.source >= 3 && r.unavailable.is_none())
+        .collect();
+    assert_eq!(groups.len(), 243);
+    assert_eq!(
+        groups
+            .iter()
+            .map(|r| r.variants().count() - 1)
+            .sum::<usize>(),
+        105
+    );
+    for row in &groups {
+        assert_eq!(row.origins, [row.source], "{}", row.title);
+        for source in 0..SOURCES.len() {
+            assert_eq!(row.variant(source).key, row.key);
+        }
+    }
+    assert_eq!(groups.iter().filter(|r| r.source == 6).count(), 10);
+}
+
+#[test]
+fn ports_have_native_cards_and_remaining_blockers_are_not_downloads() {
+    let market = Market::new();
+    let mut builtin_count = 0;
+    let mut blocked_count = 0;
+    for row in &market.rows {
+        if row.key.starts_with("user:") {
+            continue;
+        }
+        let item = super::store::catalog()
+            .iter()
+            .find(|r| r["sha256"] == row.key)
+            .unwrap();
+        if row.native {
+            builtin_count += 1;
+            assert!(row.local.is_some() && row.missing_api().is_none() && !row.downloadable());
+            assert_ne!(item["unsupported"], true, "{}", row.title);
+        } else if row.missing_api().is_some() {
+            blocked_count += 1;
+            assert!(!row.downloadable());
+        }
+        if item["nativePort"] == true
+            || item["nativeInput"].is_string()
+            || item["pixelCompat"] == true
+        {
+            assert!(row.native, "no renderer for {}", row.title);
+            assert!(
+                row.preview.unwrap().as_flattened().iter().any(|&v| v > 0),
+                "empty preview: {}",
+                row.title
+            );
+        }
+        if item["unsupported"] == true {
+            assert!(item["incompatibleReason"].is_string());
+            assert!(!row.native && !row.downloadable());
+        }
+    }
+    println!("{builtin_count} built-in listings; {blocked_count} unavailable");
 }

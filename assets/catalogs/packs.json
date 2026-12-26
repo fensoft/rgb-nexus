@@ -17,6 +17,7 @@
   "audio": false,
   "license": "Source",
   "unsupported": true,
+  "incompatibleReason": "Copie entre segments WLED non disponible",
   "sha256": "249c9605072dd6d1ab0660200493f04fba46ad43c6c07f5e59a6891a47197f62"
  },
  {
@@ -1146,7 +1147,7 @@
   "url": "https://kno.wled.ge/features/effects/",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativeInput": "media",
   "sha256": "ad0107684e3e1543a319fc857f43e5de147d8c79ca3eb2d7d291bc91be042b58"
  },
  {
@@ -1326,7 +1327,7 @@
   "url": "https://kno.wled.ge/features/effects/",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "0ffbe083cb606705c7ddb00730f607c1dc138e5fe5977b505fc26d970cb9d6ca"
  },
  {
@@ -1506,7 +1507,7 @@
   "url": "https://kno.wled.ge/features/effects/",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "dbec6f7c100bc8ecefd50ea1d75e455e9b1e78c970d208c4d0dfd281901e19db"
  },
  {
@@ -1817,6 +1818,7 @@
   "audio": true,
   "license": "Source",
   "unsupported": true,
+  "incompatibleReason": "Sprite Akemi non intégré",
   "sha256": "2e4fce7c0e694315320a59be9c21194f081ad46ba155645ca06cb9a4d2dd4972"
  },
  {
@@ -1976,7 +1978,7 @@
   "url": "https://kno.wled.ge/features/effects/",
   "audio": true,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "df8c27538e64c2ab502d50e1b92ea3a163cf21a30f7ca5a8fbf5644c705a44ef"
  },
  {
@@ -2176,7 +2178,7 @@
   "url": "https://kno.wled.ge/features/effects/",
   "audio": true,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "1b105cfd5f83f95b6e81b2be83684f7d9ed1ae631061703c05faffdbba1e1043"
  },
  {
@@ -2297,6 +2299,7 @@
   "audio": false,
   "license": "Source",
   "unsupported": true,
+  "incompatibleReason": "Analyse audio LedFx sans rendu LED",
   "sha256": "7c7dba8e86d4fa64646ce22279238bba950a40a0115cab4e3d42ca0cfc20749d"
  },
  {
@@ -2386,7 +2389,7 @@
   "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/game_of_life.py",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "799f0986dedcf5db1cea7d1c8fa4ca01e797a5ee811db4865682321fb79bfef4"
  },
  {
@@ -2396,7 +2399,7 @@
   "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/gifplayer.py",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativeInput": "media",
   "sha256": "e2ebc2834b5abbc8dd1b02538a41482f2919ddcec88613a57a38fbbe2d7f9996"
  },
  {
@@ -2414,9 +2417,9 @@
   "title": "Imagespin",
   "path": "ledfx/effects/imagespin.py",
   "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/imagespin.py",
-  "audio": false,
+  "audio": true,
   "license": "Source",
-  "unsupported": true,
+  "nativeInput": "media",
   "sha256": "d836e678caa7bfad98aed299d825d211679c3cf62b5c7e9dfb0d84216d5242bd"
  },
  {
@@ -2526,7 +2529,7 @@
   "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/number.py",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "59104b5260258d2316531f292d91eacfd738c31ff224c2dae6e5d7bc25046092"
  },
  {
@@ -2734,9 +2737,9 @@
   "title": "Texter2D",
   "path": "ledfx/effects/texter2d.py",
   "url": "https://github.com/LedFx/LedFx/blob/main/ledfx/effects/texter2d.py",
-  "audio": false,
+  "audio": true,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "82c00baa1ffcee8e15ed6a37b2aead5e08da5b849a27fe8a5639e2bbd4eb42b3"
  },
  {
@@ -2795,8 +2798,9 @@
   "path": "Effects/Ambient",
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Ambient",
   "audio": false,
+  "interactive": true,
   "license": "Source",
-  "unsupported": true,
+  "nativeInput": "screen",
   "sha256": "dd2019ec15f7371502bf73ecd30cead816a401614671e3ad3f630fa076f7820b"
  },
  {
@@ -3026,7 +3030,7 @@
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/GifPlayer",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativeInput": "media",
   "sha256": "bd83bb366285d5ba77b62c67ce9fd875c4cd13c18e46ef28372b481994e8c61b"
  },
  {
@@ -3056,7 +3060,7 @@
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Layers",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "4f7fb8cdb6894443c2b287ba5521b0868d1c2541df744ca19b3f44ab8f74252a"
  },
  {
@@ -3086,7 +3090,7 @@
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Mask",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "e067ecb6a2d815674caddcdbfa7650f6fbb9760c2d4238f13e45128735a6300f"
  },
  {
@@ -3226,7 +3230,7 @@
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Sequence",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "fdd48b8eb90e88865ac5f725f5e4de5d52837b958f800fb24194c4222b1d944a"
  },
  {
@@ -3236,7 +3240,7 @@
   "url": "https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin/-/tree/master/Effects/Shaders",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "ed9d3ad3704cf8b21650c34131fd2973ed8486b8999b282898349cfbd6bde0c1"
  },
  {
@@ -3376,7 +3380,7 @@
   "url": "https://github.com/FastLED/FastLED/tree/master/examples/Animartrix",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "6be5e1f38a05fb8ee90a48f31b38e3d885e234f3a0c5959875747f3332604a83"
  },
  {
@@ -3446,7 +3450,7 @@
   "url": "https://github.com/FastLED/FastLED/tree/master/examples/Chromancer",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "e74ba74698899c4a59f4b509fca60a2be63db300b493ed10dc1b2e7192979e73"
  },
  {
@@ -3606,7 +3610,7 @@
   "url": "https://github.com/FastLED/FastLED/tree/master/examples/FluidSim",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "d64fe9b4a90942c9b16db6c08c33f6c2683c34f3d31b88685cbee04117218531"
  },
  {
@@ -3626,7 +3630,7 @@
   "url": "https://github.com/FastLED/FastLED/tree/master/examples/LuminescentGrand",
   "audio": false,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "dbfea32049e3902735e9936742babde2551dda8cb236524c195f5f436e7051c7"
  },
  {
@@ -3694,9 +3698,9 @@
   "title": "Sailboat",
   "path": "examples/Sailboat",
   "url": "https://github.com/FastLED/FastLED/tree/master/examples/Sailboat",
-  "audio": false,
+  "audio": true,
   "license": "Source",
-  "unsupported": true,
+  "nativePort": true,
   "sha256": "3cbee4bf54277c66a27292d4b0afbf05e1d7ea1b4b2ac6ae8747900f67f3d57b"
  },
  {

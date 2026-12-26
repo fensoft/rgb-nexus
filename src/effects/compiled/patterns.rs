@@ -43,6 +43,9 @@ impl<P: Program> Effect for Pattern<P> {
         self.tempo = controls[0];
         self.controls = Some(controls[1..].to_vec());
     }
+    fn tap(&mut self, now_ms: f64) {
+        self.program.runtime().tap(now_ms);
+    }
     fn set_calendar(&mut self, hour: u8, weekday: u8) {
         self.calendar = Some([hour, weekday]);
     }

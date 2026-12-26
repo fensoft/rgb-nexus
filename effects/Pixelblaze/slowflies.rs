@@ -23,7 +23,7 @@ pub const INFO: EffectInfo = EffectInfo {
     id: "pixelblaze:c291bdc1e27d63e5b04dbc57b2e0c9f34b37ee9d82c74191f5aa56d4c712f733",
     name: "slowflies",
     source: "Pixelblaze",
-    sha256: Some("a5222670e2650b26c7c7da822ed7d9a18a7b63b17e4a46b693281ef735a310f8"),
+    sha256: Some("f4f21b68d08713f4065a1aa05cf9d0c5aa8a8c2442f56cffac993d932fac3fde"),
     audio: false,
     clock: false,
     parameters: &[Parameter::new(
@@ -192,9 +192,9 @@ impl Kernel {
                 }
                 let _ = ({
                     let buf = self.v_decay_34_vector.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = max(
-                        (((self.v_decay_34_vector.clone()).get(v_l1554_ix))
+                        (((self.v_decay_34_vector.clone()).get(f64::trunc(v_l1554_ix)))
                             * ({
                                 let (__x, __y): (f64, f64) = (2.0, ((-(v_l1554_delta)) / (4000.0)));
                                 if __x.abs() == 1.0 && !__y.is_finite() {
@@ -203,7 +203,7 @@ impl Kernel {
                                     pow(__x, __y)
                                 }
                             })),
-                        (self.v_sum_28_vector.clone()).get(v_l1554_ix),
+                        (self.v_sum_28_vector.clone()).get(f64::trunc(v_l1554_ix)),
                     );
                     buf.set(key, val)
                 });
@@ -227,7 +227,7 @@ impl Kernel {
                 }
                 let _ = ({
                     let buf = self.v_pulser_14_vector.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = 0.0;
                     buf.set(key, val)
                 });
@@ -268,7 +268,8 @@ impl Kernel {
                         break;
                     }
                     if pb::truth(
-                        (if !pb::truth((self.v_pulser_14_live.clone()).get(v_l1554_px)) {
+                        (if !pb::truth((self.v_pulser_14_live.clone()).get(f64::trunc(v_l1554_px)))
+                        {
                             1.0
                         } else {
                             0.0
@@ -281,7 +282,7 @@ impl Kernel {
             if pb::truth((if (v_l1554_px) < (8.0) { 1.0 } else { 0.0 })) {
                 let _ = ({
                     let buf = self.v_pulser_14_live.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = 1.0;
                     buf.set(key, val)
                 });
@@ -290,7 +291,7 @@ impl Kernel {
                 self.v_randflat_20_val_diff = ((1.0) - (self.v_randflat_20_val_min));
                 let _ = ({
                     let buf = self.v_pulser_14_pos_randflat_20.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = (({
                         let (__arg0,) = (self.v_randflat_20_val_diff,);
                         self.pb.random(__arg0)
@@ -301,7 +302,7 @@ impl Kernel {
                 self.v_randflat_23_val_diff = ((-(0.02)) - (self.v_randflat_23_val_min));
                 let _ = ({
                     let buf = self.v_pulser_14_pos_randflat_23.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = (({
                         let (__arg0,) = (self.v_randflat_23_val_diff,);
                         self.pb.random(__arg0)
@@ -317,7 +318,7 @@ impl Kernel {
                     }) + (self.v_randflat_15_val_min)));
                 let _ = ({
                     let buf = self.v_pulser_14_birth.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = self.v_clock;
                     buf.set(key, val)
                 });
@@ -340,7 +341,7 @@ impl Kernel {
                     break;
                 }
                 if pb::truth(
-                    (if !pb::truth((self.v_pulser_14_live.clone()).get(v_l1554_px)) {
+                    (if !pb::truth((self.v_pulser_14_live.clone()).get(f64::trunc(v_l1554_px))) {
                         1.0
                     } else {
                         0.0
@@ -348,12 +349,13 @@ impl Kernel {
                 ) {
                     break;
                 }
-                self.v_age = ((self.v_clock) - ((self.v_pulser_14_birth.clone()).get(v_l1554_px)));
+                self.v_age = ((self.v_clock)
+                    - ((self.v_pulser_14_birth.clone()).get(f64::trunc(v_l1554_px))));
                 self.v_relage = ((self.v_age) / (3.0));
                 if pb::truth((if (self.v_relage) > (1.0) { 1.0 } else { 0.0 })) {
                     let _ = ({
                         let buf = self.v_pulser_14_live.clone();
-                        let key = v_l1554_px;
+                        let key = f64::trunc(v_l1554_px);
                         let val = 0.0;
                         buf.set(key, val)
                     });
@@ -361,9 +363,11 @@ impl Kernel {
                     continue;
                 }
                 self.v_timeval = pb::triangle(self.v_relage);
-                self.v_ppos = (((self.v_pulser_14_pos_randflat_20.clone()).get(v_l1554_px))
+                self.v_ppos = (((self.v_pulser_14_pos_randflat_20.clone())
+                    .get(f64::trunc(v_l1554_px)))
                     + ((self.v_age)
-                        * ((self.v_pulser_14_pos_randflat_23.clone()).get(v_l1554_px))));
+                        * ((self.v_pulser_14_pos_randflat_23.clone())
+                            .get(f64::trunc(v_l1554_px)))));
                 self.v_pwidth = 0.1;
                 if pb::truth(
                     (if ((self.v_ppos) + ((self.v_pwidth) / (2.0))) < (0.0) {
@@ -374,7 +378,7 @@ impl Kernel {
                 ) {
                     let _ = ({
                         let buf = self.v_pulser_14_live.clone();
-                        let key = v_l1554_px;
+                        let key = f64::trunc(v_l1554_px);
                         let val = 0.0;
                         buf.set(key, val)
                     });
@@ -414,7 +418,7 @@ impl Kernel {
                         self.v_spaceval = f64::sin(((self.v_relpos) * (PI)));
                         let _ = ({
                             let buf = self.v_pulser_14_vector.clone();
-                            let key = v_l1554_ix;
+                            let key = f64::trunc(v_l1554_ix);
                             let val = ((buf.get(key)) + ((self.v_timeval) * (self.v_spaceval)));
                             buf.set(key, val)
                         });
@@ -440,7 +444,7 @@ impl Kernel {
                 }
                 let _ = ({
                     let buf = self.v_pulser_0_vector.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = 0.0;
                     buf.set(key, val)
                 });
@@ -481,7 +485,7 @@ impl Kernel {
                         break;
                     }
                     if pb::truth(
-                        (if !pb::truth((self.v_pulser_0_live.clone()).get(v_l1554_px)) {
+                        (if !pb::truth((self.v_pulser_0_live.clone()).get(f64::trunc(v_l1554_px))) {
                             1.0
                         } else {
                             0.0
@@ -494,7 +498,7 @@ impl Kernel {
             if pb::truth((if (v_l1554_px) < (8.0) { 1.0 } else { 0.0 })) {
                 let _ = ({
                     let buf = self.v_pulser_0_live.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = 1.0;
                     buf.set(key, val)
                 });
@@ -503,7 +507,7 @@ impl Kernel {
                 self.v_randflat_6_val_diff = ((1.0) - (self.v_randflat_6_val_min));
                 let _ = ({
                     let buf = self.v_pulser_0_pos_randflat_6.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = (({
                         let (__arg0,) = (self.v_randflat_6_val_diff,);
                         self.pb.random(__arg0)
@@ -514,7 +518,7 @@ impl Kernel {
                 self.v_randflat_9_val_diff = ((0.04) - (self.v_randflat_9_val_min));
                 let _ = ({
                     let buf = self.v_pulser_0_pos_randflat_9.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = (({
                         let (__arg0,) = (self.v_randflat_9_val_diff,);
                         self.pb.random(__arg0)
@@ -530,7 +534,7 @@ impl Kernel {
                     }) + (self.v_randflat_1_val_min)));
                 let _ = ({
                     let buf = self.v_pulser_0_birth.clone();
-                    let key = v_l1554_px;
+                    let key = f64::trunc(v_l1554_px);
                     let val = self.v_clock;
                     buf.set(key, val)
                 });
@@ -553,7 +557,7 @@ impl Kernel {
                     break;
                 }
                 if pb::truth(
-                    (if !pb::truth((self.v_pulser_0_live.clone()).get(v_l1554_px)) {
+                    (if !pb::truth((self.v_pulser_0_live.clone()).get(f64::trunc(v_l1554_px))) {
                         1.0
                     } else {
                         0.0
@@ -561,12 +565,13 @@ impl Kernel {
                 ) {
                     break;
                 }
-                self.v_age = ((self.v_clock) - ((self.v_pulser_0_birth.clone()).get(v_l1554_px)));
+                self.v_age = ((self.v_clock)
+                    - ((self.v_pulser_0_birth.clone()).get(f64::trunc(v_l1554_px))));
                 self.v_relage = ((self.v_age) / (3.0));
                 if pb::truth((if (self.v_relage) > (1.0) { 1.0 } else { 0.0 })) {
                     let _ = ({
                         let buf = self.v_pulser_0_live.clone();
-                        let key = v_l1554_px;
+                        let key = f64::trunc(v_l1554_px);
                         let val = 0.0;
                         buf.set(key, val)
                     });
@@ -574,8 +579,10 @@ impl Kernel {
                     continue;
                 }
                 self.v_timeval = pb::triangle(self.v_relage);
-                self.v_ppos = (((self.v_pulser_0_pos_randflat_6.clone()).get(v_l1554_px))
-                    + ((self.v_age) * ((self.v_pulser_0_pos_randflat_9.clone()).get(v_l1554_px))));
+                self.v_ppos = (((self.v_pulser_0_pos_randflat_6.clone())
+                    .get(f64::trunc(v_l1554_px)))
+                    + ((self.v_age)
+                        * ((self.v_pulser_0_pos_randflat_9.clone()).get(f64::trunc(v_l1554_px)))));
                 self.v_pwidth = 0.1;
                 if pb::truth(
                     (if ((self.v_ppos) - ((self.v_pwidth) / (2.0))) > (1.0) {
@@ -586,7 +593,7 @@ impl Kernel {
                 ) {
                     let _ = ({
                         let buf = self.v_pulser_0_live.clone();
-                        let key = v_l1554_px;
+                        let key = f64::trunc(v_l1554_px);
                         let val = 0.0;
                         buf.set(key, val)
                     });
@@ -626,7 +633,7 @@ impl Kernel {
                         self.v_spaceval = f64::sin(((self.v_relpos) * (PI)));
                         let _ = ({
                             let buf = self.v_pulser_0_vector.clone();
-                            let key = v_l1554_ix;
+                            let key = f64::trunc(v_l1554_ix);
                             let val = ((buf.get(key)) + ((self.v_timeval) * (self.v_spaceval)));
                             buf.set(key, val)
                         });
@@ -652,9 +659,9 @@ impl Kernel {
                 }
                 let _ = ({
                     let buf = self.v_sum_28_vector.clone();
-                    let key = v_l1554_ix;
-                    let val = (((self.v_pulser_0_vector.clone()).get(v_l1554_ix))
-                        + ((self.v_pulser_14_vector.clone()).get(v_l1554_ix)));
+                    let key = f64::trunc(v_l1554_ix);
+                    let val = (((self.v_pulser_0_vector.clone()).get(f64::trunc(v_l1554_ix)))
+                        + ((self.v_pulser_14_vector.clone()).get(f64::trunc(v_l1554_ix))));
                     buf.set(key, val)
                 });
             }
@@ -675,11 +682,13 @@ impl Kernel {
                 if !pb::truth((if (v_l1554_ix) < (132.0) { 1.0 } else { 0.0 })) {
                     break;
                 }
-                v_l1554_mul_30_val_common = (self.v_sum_28_vector.clone()).get(v_l1554_ix);
-                v_l1554_mul_32_val_common = (self.v_decay_34_vector.clone()).get(v_l1554_ix);
+                v_l1554_mul_30_val_common =
+                    (self.v_sum_28_vector.clone()).get(f64::trunc(v_l1554_ix));
+                v_l1554_mul_32_val_common =
+                    (self.v_decay_34_vector.clone()).get(f64::trunc(v_l1554_ix));
                 let _ = ({
                     let buf = self.v_max_29_vector_r.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = max(
                         ((0.0) * (v_l1554_mul_30_val_common)),
                         ((0.0) * (v_l1554_mul_32_val_common)),
@@ -688,7 +697,7 @@ impl Kernel {
                 });
                 let _ = ({
                     let buf = self.v_max_29_vector_g.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = max(
                         ((1.0) * (v_l1554_mul_30_val_common)),
                         ((0.13333333333333333) * (v_l1554_mul_32_val_common)),
@@ -697,7 +706,7 @@ impl Kernel {
                 });
                 let _ = ({
                     let buf = self.v_max_29_vector_b.clone();
-                    let key = v_l1554_ix;
+                    let key = f64::trunc(v_l1554_ix);
                     let val = max(
                         ((0.0) * (v_l1554_mul_30_val_common)),
                         ((0.8) * (v_l1554_mul_32_val_common)),
@@ -708,18 +717,18 @@ impl Kernel {
         }
         f64::NAN
     }
-    fn f_render(&mut self, mut v_l5508_index: f64) -> f64 {
-        let mut v_l5508_valb: f64 = f64::NAN;
-        let mut v_l5508_valg: f64 = f64::NAN;
-        let mut v_l5508_valr: f64 = f64::NAN;
-        v_l5508_valr = (self.v_max_29_vector_r.clone()).get(v_l5508_index);
-        v_l5508_valg = (self.v_max_29_vector_g.clone()).get(v_l5508_index);
-        v_l5508_valb = (self.v_max_29_vector_b.clone()).get(v_l5508_index);
+    fn f_render(&mut self, mut v_l5952_index: f64) -> f64 {
+        let mut v_l5952_valb: f64 = f64::NAN;
+        let mut v_l5952_valg: f64 = f64::NAN;
+        let mut v_l5952_valr: f64 = f64::NAN;
+        v_l5952_valr = (self.v_max_29_vector_r.clone()).get(f64::trunc(v_l5952_index));
+        v_l5952_valg = (self.v_max_29_vector_g.clone()).get(f64::trunc(v_l5952_index));
+        v_l5952_valb = (self.v_max_29_vector_b.clone()).get(f64::trunc(v_l5952_index));
         let _ = ({
             self.pb.rgb(
-                ((v_l5508_valr) * (v_l5508_valr)),
-                ((v_l5508_valg) * (v_l5508_valg)),
-                ((v_l5508_valb) * (v_l5508_valb)),
+                ((v_l5952_valr) * (v_l5952_valr)),
+                ((v_l5952_valg) * (v_l5952_valg)),
+                ((v_l5952_valb) * (v_l5952_valb)),
             );
             f64::NAN
         });

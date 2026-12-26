@@ -61,9 +61,10 @@ pub fn smoothstep(a: f64, b: f64, x: f64) -> f64 {
 
 pub struct Runtime {
     last: Cell<f64>,
+    pressed_until: Cell<f64>,
     elapsed: Cell<f64>,
     matrix: Cell<[f64; 6]>,
-    z: Cell<f64>,
+    z: Cell<[f64; 3]>,
     color: Cell<Color>,
     palette: RefCell<Vec<f64>>,
     random: Cell<u32>,
@@ -75,9 +76,10 @@ impl Default for Runtime {
     fn default() -> Self {
         Self {
             last: Cell::new(0.),
+            pressed_until: Cell::new(0.),
             elapsed: Cell::new(0.),
             matrix: Cell::new(IDENTITY),
-            z: Cell::new(0.),
+            z: Cell::new([0.; 3]),
             color: Cell::new([0; 3]),
             palette: RefCell::default(),
             random: Cell::new(RandomState::new().hash_one(0u8) as u32),
@@ -98,6 +100,12 @@ impl Runtime {
         dt
     }
 
+    pub fn tap(&self, now_ms: f64) {
+        self.pressed_until.set(now_ms + 120.);
+    }
+    pub fn button_pressed(&self) -> f64 {
+        f64::from(self.last.get() < self.pressed_until.get())
+    }
     pub fn time(&self, n: f64) -> f64 {
         let period = 65536. * n;
         frac(self.elapsed.get() / if truth(period) { period } else { 1. })
@@ -106,12 +114,17 @@ impl Runtime {
     pub fn position(&self, index: usize) -> [f64; 3] {
         let p = &grid_points()[index];
         let [a, b, c, d, e, f] = self.matrix.get();
-        [a * p.x + c * p.y + e, b * p.x + d * p.y + f, self.z.get()]
+        let [u, v, w] = self.z.get();
+        [
+            a * p.x + c * p.y + e,
+            b * p.x + d * p.y + f,
+            u * p.x + v * p.y + w,
+        ]
     }
 
     pub fn reset_transform(&self) {
         self.matrix.set(IDENTITY);
-        self.z.set(0.);
+        self.z.set([0.; 3]);
     }
 
     pub fn translate(&self, x: f64, y: f64) {
@@ -137,14 +150,35 @@ impl Runtime {
         self.matrix.set(m);
     }
 
+    fn tilt(&self, axis: usize, angle: f64) {
+        let mut m = self.matrix.get();
+        let mut z = self.z.get();
+        let (sin, cos) = angle.sin_cos();
+        for (pair, depth) in m.chunks_exact_mut(2).zip(&mut z) {
+            let v = pair[axis];
+            pair[axis] = v * cos + *depth * sin;
+            *depth = *depth * cos - v * sin;
+        }
+        self.matrix.set(m);
+        self.z.set(z);
+    }
+    pub fn rotate_x(&self, angle: f64) {
+        self.tilt(1, -angle);
+    }
+    pub fn rotate_y(&self, angle: f64) {
+        self.tilt(0, angle);
+    }
+
     pub fn translate3d(&self, x: f64, y: f64, z: f64) {
         self.translate(x, y);
-        self.z.set(self.z.get() + z);
+        let mut depth = self.z.get();
+        depth[2] += z;
+        self.z.set(depth);
     }
 
     pub fn scale3d(&self, x: f64, y: f64, z: f64) {
         self.scale(x, y);
-        self.z.set(self.z.get() * z);
+        self.z.set(self.z.get().map(|q| q * z));
     }
 
     pub fn reset_color(&self) {
@@ -289,6 +323,16 @@ mod tests {
     }
 
     #[test]
+    fn button_pulses_expire_on_the_effect_timeline() {
+        let rt = Runtime::default();
+        assert_eq!(rt.button_pressed(), 0.);
+        rt.tap(10.);
+        rt.advance(129., 150.);
+        assert_eq!(rt.button_pressed(), 1.);
+        rt.advance(130., 150.);
+        assert_eq!(rt.button_pressed(), 0.);
+    }
+    #[test]
     fn time_clamps_the_frame_delta_before_scaling_tempo() {
         let rt = Runtime::default();
         assert_eq!(rt.advance(0., 150.), 1.5);
@@ -368,4 +412,18 @@ mod tests {
             0.4055267008364094,
         );
     }
+}
+
+#[test]
+fn rotations_preserve_depth_across_transforms_and_reset() {
+    let rt = Runtime::default();
+    let [x, y, _] = rt.position(37);
+    rt.translate3d(0., 0., 0.25);
+    rt.rotate_x(std::f64::consts::FRAC_PI_2);
+    rt.rotate_y(std::f64::consts::FRAC_PI_2);
+    for (a, b) in rt.position(37).into_iter().zip([y, -0.25, -x]) {
+        assert!((a - b).abs() < 1e-12);
+    }
+    rt.reset_transform();
+    assert_eq!(rt.position(37), [x, y, 0.]);
 }

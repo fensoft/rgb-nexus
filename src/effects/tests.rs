@@ -118,3 +118,25 @@ fn registered_rainbow_preserves_legacy_samples_and_pack_ids_are_unique() {
         );
     }
 }
+
+#[test]
+fn direct_catalog_port_accepts_its_own_controls() {
+    use serde_json::json;
+    let mask = compiled::REGISTRY
+        .iter()
+        .find(|info| info.id == "openrgb:mask")
+        .unwrap();
+    let points = [[159, 99], [1, 1]];
+    let run = |p| {
+        compiled::Instance::new(mask, &p)
+            .unwrap()
+            .frame(0., &json!(null), [0, 0], &points)
+    };
+    let ordinary = run(json!({}));
+    assert_ne!(ordinary[0], ordinary[1]);
+    assert_eq!(
+        run(json!({"invert_colors":true})),
+        [ordinary[1], ordinary[0]]
+    );
+    assert!(compiled::Instance::new(mask, &json!({"w":150})).is_none());
+}

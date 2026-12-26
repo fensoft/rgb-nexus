@@ -57,6 +57,18 @@ impl Layout {
 }
 
 impl App {
+    // Keep consent outside the picker: neither a double click on a card
+    // nor switching profiles can turn on a display reader.
+    fn screen_button(&self, p: &Profile) -> Option<i32> {
+        let base =
+            p.mode == 2 && screen_effects::is_screen(&p.script) && (p.solo || p.base_visible());
+        let layer = p.playback_mix().layers.iter().any(|layer| {
+            layer.visible && layer.opacity > 0
+                && matches!(&layer.source, compositor::Source::Script { id, .. } if screen_effects::is_screen(id))
+        });
+        (base || layer).then(|| self.layout.tab_tops(p.is_manual())[4] - 64)
+    }
+
     fn active_row(&self, p: &Profile) -> usize {
         if self.typing_active(p) {
             TYPING
@@ -105,7 +117,17 @@ impl App {
                 c.label(56, y + 5, 120, 17, ink, name);
             }
         }
-        if self.screen_enabled {
+        if let Some(top) = self.screen_button(p) {
+            let (action, ink) = if self.screen_enabled {
+                ("Désactiver", MINT)
+            } else {
+                ("Activer", WHITE)
+            };
+            c.rect(10, top, 170, 56, 12, 0x272d37);
+            c.text(14, top + 2, 162, 18, 14, ink, "Capture d’écran", true);
+            c.text(14, top + 19, 162, 15, 11, DIM, "Cette session", true);
+            c.text(14, top + 34, 162, 20, 13, MINT, action, true);
+        } else if self.screen_enabled {
             let top = tops[4] - 44;
             c.rect(24, top + 14, 6, 6, 6, MINT);
             c.text(37, top, 145, 34, 13, DIM, "Capture d’écran", false);
@@ -131,7 +153,14 @@ impl App {
         if !(10..180).contains(&x) {
             return;
         }
-        let manual = self.shared.lock().unwrap().p.is_manual();
+        let (manual, button) = {
+            let state = self.shared.lock().unwrap();
+            (state.p.is_manual(), self.screen_button(&state.p))
+        };
+        if button.is_some_and(|top| (top..top + 56).contains(&y)) {
+            self.screen_enabled = !self.screen_enabled;
+            return;
+        }
         let Some(row) = self
             .layout
             .tab_tops(manual)

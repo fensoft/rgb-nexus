@@ -156,6 +156,15 @@ impl<'a> Compiler<'a> {
         for &(name, val) in &assignments {
             if val.kind() == "identifier" && self.functions.contains_key(self.text(val)) {
                 refs.push((name, val));
+            } else if val.kind() == "ternary_expression" {
+                let yes = field(val, "consequence")?;
+                let no = field(val, "alternative")?;
+                if [yes, no]
+                    .iter()
+                    .all(|&v| v.kind() == "identifier" && self.functions.contains_key(self.text(v)))
+                {
+                    refs.extend([(name, yes), (name, no)]);
+                }
             }
         }
         for &n in &nodes {

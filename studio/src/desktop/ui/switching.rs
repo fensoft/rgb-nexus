@@ -4,13 +4,7 @@ use automation::Action;
 impl App {
     // A plug-in can be uninstalled while a profile or its other mode is inactive.
     pub(super) fn fallback_missing_base(&self, p: &mut Profile) -> bool {
-        if p.mode != 2
-            || self
-                .market
-                .rows
-                .iter()
-                .any(|r| r.variants().any(|v| v.local.as_ref() == Some(&p.script)))
-        {
+        if p.mode != 2 || self.market.rows.iter().any(|r| r.installed_as(&p.script)) {
             return false;
         }
         p.mode = 0;

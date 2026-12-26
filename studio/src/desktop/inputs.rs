@@ -87,6 +87,7 @@ type Loader = fn(&str) -> Result<String, String>;
 
 #[derive(Clone, Default)]
 struct Control {
+    screen: screen_effects::Input,
     layout: Option<Arc<ScriptLayout>>,
     tap: Option<[u16; 2]>,
     values: Arc<Value>,
@@ -103,6 +104,27 @@ struct Control {
 }
 
 impl Control {
+    fn set_screen(&mut self, id: &str, input: &screen_effects::Input) {
+        use screen_effects::Input;
+        if !screen_effects::is_screen(id) {
+            return;
+        }
+        // A new frame must not invalidate an in-flight render. Revocation,
+        // pause and capture failure must, even if the script was asleep.
+        if std::mem::discriminant(&self.screen) != std::mem::discriminant(input) {
+            // A worker can miss an entire revoke/re-enable cycle.
+            self.invalid
+                .store(true, std::sync::atomic::Ordering::Release);
+            self.invalid = Default::default();
+            self.generation = self.generation.wrapping_add(1);
+            self.error = None;
+            if !matches!(input, Input::Paused) {
+                self.latest = None;
+            }
+        }
+        self.screen = input.clone();
+    }
+
     fn configure(
         &mut self,
         values: &Value,
@@ -168,6 +190,14 @@ impl Control {
     }
 }
 
+impl Drop for Feed {
+    fn drop(&mut self) {
+        if let Ok(c) = self.control.lock() {
+            c.invalid.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+}
+
 impl Feed {
     pub fn tap(&self, point: [u16; 2]) {
         self.control.lock().unwrap().interact(point);
@@ -187,8 +217,10 @@ impl Feed {
         paused: bool,
         layout: Option<Arc<ScriptLayout>>,
         revision: u64,
+        screen: &screen_effects::Input,
     ) -> Option<String> {
         let mut c = self.control.lock().unwrap();
+        c.set_screen(&p.script, screen);
         c.fps = playback_fps(p);
         c.configure(
             &p.params[&p.script],
@@ -211,13 +243,14 @@ impl Feed {
         }
     }
     pub fn open(mode: usize, script: &str) -> io::Result<Self> {
-        Self::configured(mode, script, Value::Null, None)
+        Self::configured(mode, script, Value::Null, None, false)
     }
     pub fn configured(
         mode: usize,
         script: &str,
         values: Value,
         layout: Option<Arc<ScriptLayout>>,
+        paused: bool,
     ) -> io::Result<Self> {
         if mode != 2 {
             return Self::listen(std::net::UdpSocket::bind("127.0.0.1:21324")?);
@@ -227,6 +260,7 @@ impl Feed {
             store::load,
             Control {
                 values: Arc::new(values),
+                paused,
                 layout,
                 speed: 100,
                 ..Control::default()

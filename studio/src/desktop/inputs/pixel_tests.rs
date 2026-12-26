@@ -125,6 +125,7 @@ fn compare(
         // Distinct odd percentages ensure none silently keep the 50% default.
         changed[p.key] = json!(13 + 2 * ((i * 23) % 41));
     }
+    let mut lit = false;
     let mut different = 0;
     for values in [json!({}), changed] {
         let js = native::Renderer::load_at(&html, &values, Some(points))?;
@@ -136,8 +137,13 @@ fn compare(
                 .copied()
                 .unwrap_or_else(|| 1000. + (n + 1 - TIMES.len()) as f64 * 1000. / 30.);
             let audio = audio_at(info, signals, n);
+            let tap =
+                store::button_pattern(info.id.trim_start_matches("pixelblaze:")) && n % 14 == 2;
+            if tap {
+                rust.tap(t);
+            }
             let expected = js
-                .tick_at(t, audio, None, points)
+                .tick_at(t, audio, tap.then_some([160, 100]), points)
                 .map_err(|e| format!("QuickJS controls={values} frame={n} t={t}: {e}"))?;
             if !info.audio && js.audio.get() {
                 return Err("installed script reads audio but Rust declares no audio input".into());
@@ -151,6 +157,7 @@ fn compare(
                 ));
             }
             for ((site, got), want) in points.iter().zip(actual).zip(expected) {
+                lit |= want != [0; 3] && got != [0; 3];
                 if got != want {
                     if got.iter().zip(want).any(|(&a, b)| a.abs_diff(b) > 1) {
                         return Err(format!("controls={values} frame={n} t={t} site={site:?} Rust={got:?} QuickJS={want:?}"));
@@ -159,6 +166,9 @@ fn compare(
                 }
             }
         }
+    }
+    if !lit && frames >= 20 {
+        return Err("no visible output in either configuration".into());
     }
     Ok(different)
 }

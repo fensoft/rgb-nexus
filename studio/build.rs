@@ -3,13 +3,27 @@ fn main() {
     println!("cargo:rustc-env=SLINT_STYLE=fluent-dark");
     windows_resource();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
-        cc::Build::new()
-            .file("mac.m")
+        let mut mac = cc::Build::new();
+        mac.file("mac.m")
             .file("src/desktop/audio.m")
             .file("src/desktop/capture/mac.m")
             .flag("-fblocks")
             .flag("-fobjc-arc")
             .compile("studio_mac");
+        // Objective-C @available checks need compiler-rt, omitted by rustc's -nodefaultlibs.
+        let runtime = mac
+            .get_compiler()
+            .to_command()
+            .arg("--print-libgcc-file-name")
+            .output()
+            .expect("query Clang for the macOS runtime");
+        assert!(
+            runtime.status.success(),
+            "cannot locate the macOS runtime: {}",
+            String::from_utf8_lossy(&runtime.stderr)
+        );
+        let path = String::from_utf8(runtime.stdout).expect("invalid Clang runtime path");
+        println!("cargo:rustc-link-arg={}", path.trim());
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=Carbon");
         for framework in ["CoreGraphics", "ColorSync", "CoreMedia", "CoreVideo"] {

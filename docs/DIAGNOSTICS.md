@@ -40,9 +40,27 @@ The test output samples every 16 ms and suppresses duplicate frames. Write FPS e
 
 ## Native Rust pack rendering
 
-The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Studio still verifies the installed HTML revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).
+The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Built-ins resolve offline by catalog ID. External HTML must match the verified revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).
 
-The supported pack catalog has 349 rows (PS Attractor appears twice), 348 unique SHA-256 revisions and 243 distinct kernels. The remaining 105 modules alias equivalent kernels. The registry includes 212 WLED, 53 LedFx, 52 OpenRGB and 31 FastLED pack revisions. Only installed effects are shown as playable.
+The recipe-based subset of the pack catalog has 349 rows (PS Attractor appears twice), 348 unique SHA-256 revisions and 243 distinct kernels. The remaining 105 modules alias equivalent kernels. Studio shows only the primary name and source in filters, search and badges, while saved alias IDs remain valid for profiles, favorites and layers. The recipe registry includes 212 WLED, 53 LedFx, 52 OpenRGB and 31 FastLED pack revisions. Built-ins are playable without a Marketplace installation.
+
+### Previously incompatible revisions
+
+Of 98 distinct unavailable revisions, 84 have native adaptations on macOS and one more on Windows. The 105 compatibility aliases are not counted as separate effects. See the [catalog test](../studio/src/desktop/market.rs) for the application-side count.
+
+| Source | New playable revisions | Scope |
+|---|---:|---|
+| Pixelblaze | 60 | 22 × 6 adapter, including keyboard-preview switches and the author's automatic rebound mode for Bouncing Balls 2D |
+| WLED, LedFx, FastLED, OpenRGB | 16 | Handwritten renderers, not recipe aliases. Selected modes only, e.g. six Animartrix visualizers, ten single-pass OpenRGB shaders, clock mode for Number, demo mode for LuminescentGrand |
+| Screen | 4 | OpenRGB Ambient and three Lightscripts; explicit session consent, primary display, 160 × 100 BGRA input |
+| Media | 4 | Local PNG, JPEG and GIF. Content ID checked on load; 8 MiB input, 4096 per side, 12 MP per frame, 48 MP per animation, 1024 frames. Only one decode at a time; playback keeps small LED matrices or a thumbnail. |
+| iRacing | 1 on Windows | Read-only telemetry, with synthetic records in the automated tests |
+
+The remaining entries are four accelerometer patterns, three Pixelblaze sequencers with unsupported dynamic dispatch, a performance test without LED output, WLED Copy Segment (no source segment buffer), WLED Akemi (sprite not bundled), LedFx Demand (audio helper), Butterchurn SRGB (external renderer) and Complementary Colors (SignalRGB Vision). They are not mapped to lookalike effects. The iRacing adapter is unavailable on macOS.
+
+The 60 new Pixelblaze adaptations ran at 1,000 timestamps with each of two configurations: **79,200,000 RGB comparisons, no differences** against the verified, adapted QuickJS programs. This tests the Studio adapter, not physical Pixelblaze hardware. A comparison must also see a nonblack sample; two equally dark backends are insufficient. The other native ports have separate tests and are not included in this pixel-equivalence total.
+
+This check also caught three previously registered effects, **fireblobs**, **scrolls** and **slowflies**, writing fractional array properties rather than integer LED indices. Their regenerated modules and previews are fixes, not additions. The final cross-check covered all 298 Pixelblaze revisions at 64 timestamps per configuration: 38,144 frames and 25,175,040 exact RGB matches.
 
 ### Native equivalence and timings (macOS, release)
 
@@ -62,7 +80,7 @@ These are rendering costs only, not whole-app CPU reductions. No preview drawing
 
 ### Local Pixelblaze modules
 
-The [local Pixelblaze pipeline](../tools/transpiler/README.md#pixelblaze-local-generation-and-promotion) checked all 238 installed revisions against their source digests and generated Rust files. The other 69 entries in the catalog did not have local sources and are not part of this test. Each candidate ran at 1,000 timestamps with each of two parameter sets, for 476,000 frames. **All 314,160,000 RGB samples matched exactly** on this Mac, including overlapping columns and fractional row edges. The standard acceptance threshold is at most one unit per channel.
+The original benchmark of the [local Pixelblaze pipeline](../tools/transpiler/README.md#pixelblaze-local-generation-and-promotion) checked all 238 installed revisions against their source digests and generated Rust files. That run preceded the additional adaptations above. Each candidate ran at 1,000 timestamps with each of two parameter sets, for 476,000 frames. **All 314,160,000 RGB samples matched exactly** on this Mac, including overlapping columns and fractional row edges. The standard acceptance threshold is at most one unit per channel.
 
 Release renderer benchmark on this Mac, 238 patterns, 132 output points, 8 warm-up and 120 timed frames per backend per pattern: **881.35 µs/frame in direct QuickJS vs 7.47 µs/frame in Rust** (ratio of means: 118×). This excludes hardware, UI and real audio capture; it is not a comparison with replay of a cached loop.
 
@@ -150,7 +168,7 @@ cargo test --locked --release -p nexus-studio -- --ignored --nocapture --test-th
 
 The first test writes [the per-effect audit](../target/quickjs-cache-audit.tsv) locally, including the catalog and loaded-source digests. It rejects unresolved decisions and tests that appending whitespace removes each manual override. The second verifies category metadata against the installed scripts. The third renders the admitted revisions at default settings in isolated QuickJS using the simulated clock at 0, 34, 68, 1050, 15000 and 301000 ms, without opening system audio or sending RGB. It checks the sample count, audio-read signal and global tap callback. This is a smoke test, not a ten-minute run or a guarantee of periodicity.
 
-Local sample: 669 installed Marketplace revisions, not including the bundled effect or personal imports. The [author folders and manifests](../tools/transpiler/README.md#sources-and-layout) determine which optional renderers are compiled. The table compares registry configurations; the current tree includes both generated families.
+Historical sample before adding the new ports: 669 installed Marketplace revisions, not including the bundled effect or personal imports. The [author folders and manifests](../tools/transpiler/README.md#sources-and-layout) determine which optional renderers are compiled. The table compares registry configurations; the current tree includes both generated families.
 
 | Decision | Packs only | With Pixelblaze | With Pixelblaze and Lightscripts |
 |---|---:|---:|---:|

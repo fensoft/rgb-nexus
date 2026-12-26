@@ -774,3 +774,62 @@ fn native_catalog_effects_are_available_in_the_layer_picker_without_installation
         matches!(&app.shared.lock().unwrap().p.mix.layers[0].source,Source::Script{id:chosen,..} if chosen==&id)
     );
 }
+
+#[test]
+fn layer_search_does_not_expose_colorpalette_alias() {
+    let mut app = editor();
+    let picker = &mut app.layers.picker;
+    picker.filter = Filter::Native;
+    picker.query = "ColorPalette".into();
+    picker.update_search();
+    assert!(!picker
+        .choices(&app.market)
+        .any(|x| matches!(x, Choice::Installed(_))));
+    picker.query = "wled rainbow".into();
+    picker.update_search();
+    assert!(picker
+        .choices(&app.market)
+        .any(|x| matches!(x,Choice::Installed(i) if app.market.rows[i].title=="Rainbow")));
+}
+
+#[test]
+fn reselecting_rainbow_preserves_a_legacy_colorpalette_layer() {
+    let mut app = editor();
+    let alias = "market:3ad92829a35a852113d39b736d9d37c2de88055171b273e91fbbfa27fba7f06d";
+    let index = app
+        .market
+        .rows
+        .iter()
+        .position(|row| row.installed_as(alias))
+        .unwrap();
+    let saved = Source::Script {
+        id: alias.into(),
+        params: json!({"tempo":175}),
+        instance: 33,
+    };
+    Arc::make_mut(&mut app.shared.lock().unwrap().p.mix).layers[0].source = saved.clone();
+    app.choose_layer_effect(Choice::Installed(index));
+    assert_eq!(app.shared.lock().unwrap().p.mix.layers[0].source, saved);
+}
+
+#[test]
+fn screen_effect_selection_needs_a_separate_session_toggle() {
+    let mut app = editor();
+    let top = app.layout.tab_tops(false)[4] - 64;
+    app.click(89, top + 28, false);
+    assert!(!app.screen_enabled);
+    {
+        let mut state = app.shared.lock().unwrap();
+        state.p.mode = 2;
+        state.p.script =
+            "market:0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb".into();
+    }
+    app.sync_fields();
+    assert!(!app.screen_enabled);
+    let before = app.shared.lock().unwrap().p.encode();
+    app.click(89, top + 28, false);
+    assert!(app.screen_enabled);
+    app.click(89, top + 28, false);
+    assert!(!app.screen_enabled);
+    assert_eq!(before, app.shared.lock().unwrap().p.encode());
+}

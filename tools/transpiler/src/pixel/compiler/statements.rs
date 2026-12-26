@@ -42,7 +42,11 @@ impl<'a> Compiler<'a> {
             let obj = field(lhs, "object")?;
             let ty = self.infer(obj);
             if ty == Ty::Num || (ty == Ty::Grid && op != "=") {
-                return Err("unknown indexed assignment".into());
+                return Err(format!(
+                    "unknown indexed assignment in {}: {} {op}",
+                    self.current,
+                    self.text(lhs)
+                ));
             }
             let buf = self.expr(obj, ty)?;
             let key = field(lhs, "index")?;

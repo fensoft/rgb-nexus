@@ -17,6 +17,9 @@ pub(super) fn kernels() -> &'static Path {
 }
 
 fn cache() -> PathBuf {
+    if let Some(dir) = env::var_os("RGB_EFFECT_FIXTURES") {
+        return PathBuf::from(dir);
+    }
     #[cfg(target_os = "macos")]
     let base = PathBuf::from(env::var_os("HOME").unwrap()).join("Library/Application Support");
     #[cfg(not(target_os = "macos"))]

@@ -14,6 +14,7 @@ pub(super) struct Active {
 }
 
 pub(in super::super) struct LayerFeeds {
+    pub(in super::super) screen: screen_effects::Input,
     pub(super) feeds: HashMap<u64, Active>,
     pub(super) load: Loader,
     pub(crate) fps: u64,
@@ -22,6 +23,7 @@ pub(in super::super) struct LayerFeeds {
 impl Default for LayerFeeds {
     fn default() -> Self {
         Self {
+            screen: Default::default(),
             feeds: HashMap::new(),
             load: store::load_installed,
             fps: 30,
@@ -105,11 +107,18 @@ impl LayerFeeds {
                         revision
                     };
                     c.configure(params, Some(layout), paused, layer.speed, revision);
+                    c.set_screen(id, &self.screen);
                     c.fps = self.fps;
                     if let Some(point) = tap {
                         c.interact(point);
                     }
-                    frames.colors[index] = c.latest.clone();
+                    // Like Source::Screen, an inactive display layer is
+                    // transparent: do not cover the rest of the mix in black.
+                    if !screen_effects::is_screen(id)
+                        || !matches!(c.screen, screen_effects::Input::Off)
+                    {
+                        frames.colors[index] = c.latest.clone();
+                    }
                     frames.errors[index] = c.error.clone();
                 }
                 Err(error) => frames.errors[index] = Some(error.clone()),

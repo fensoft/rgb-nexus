@@ -53,7 +53,7 @@
   "audio": true,
   "sha256": "5a8a8b6bacdc6f2d5cdc63fe11559d61b0c72b0ef9eee03336d64c0b95dd5f8a",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -73,7 +73,8 @@
   "audio": false,
   "sha256": "035373c800f321f70a9fb603a9ca38a77a420d870c823ffd15cb6487d4fd0124",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ZRanger1",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -121,6 +122,7 @@
   "sha256": "180c3054454cebf9f49b93d12cb745b537c5caa0767e3d124dd34f189b1054fe",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Séquenceur audio Pixelblaze non pris en charge",
   "helpers": true
  },
  {
@@ -232,6 +234,7 @@
   "sha256": "629fff9a2cb47d7ce201f44854f5e487b4d5a4a0874862738363927b9bb55503",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Séquenceur audio Pixelblaze non pris en charge",
   "helpers": true
  },
  {
@@ -251,7 +254,7 @@
   "audio": false,
   "sha256": "3d68e41b70b7488616e6f72e3d33d4502f1a51880d7b5465b11e65cc41bbf0af",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -294,7 +297,7 @@
   "audio": false,
   "sha256": "0d5394d25ec5a68920524db1fdb8f2a2a86d04714525857fdb0026d9ade57436",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -374,7 +377,7 @@
   "audio": false,
   "sha256": "97aa797f6eeaa5743f15cf6fd738522a3cacb48aea39684b8dc1ccaa299fcf2a",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -426,7 +429,7 @@
   "audio": true,
   "sha256": "d0ecc6175b4e02521d18924db08d1d1f16355dd8a903f1c5fdb225ac572f9d41",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -455,7 +458,7 @@
   "audio": false,
   "sha256": "976e25681287e0a4916afe942047396d8fcf5c1945e3d508fb492edfcf1df9fa",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -512,7 +515,7 @@
   "audio": false,
   "sha256": "1b6ce9d6a60fbfe9eeea76c9d58dd99a07b2b2ba47f937eadb26fa3f0f894806",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -654,7 +657,7 @@
   "audio": false,
   "sha256": "4bb3ce6adb5c55d7b60450c9b46bea1ec10d255acfd61da3d8c497b6124da4b5",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -674,7 +677,7 @@
   "audio": false,
   "sha256": "93602beacf06339ed0a7949a0d4351212247dda2d88a9540251bf31725909551",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -703,7 +706,7 @@
   "audio": false,
   "sha256": "991290e056ed5f1b10cddbbe60b14a2d485970f3e0ed7d31060c1d13ffd7c1a8",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -714,7 +717,8 @@
   "audio": false,
   "sha256": "1bc7246e5fc5214258961bc5a5e549a39d41390e52d62f16b658245b5b25aa50",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "HedgeHawk",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -726,6 +730,7 @@
   "sha256": "8f19742c15222fbca3efcc5dd060dda477f33a680792d52011931b2520825879",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Accéléromètre Pixelblaze requis",
   "helpers": true
  },
  {
@@ -736,7 +741,8 @@
   "audio": true,
   "sha256": "b06c574a7cac0da7f54f5a824ebd3a3471fc99b896330d3d4c1274718f7ef06e",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "jborcha",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -765,7 +771,7 @@
   "audio": false,
   "sha256": "3f1dde260feef9c72570c9099f83b4d23fea67e2d989bc5268a3de3817163ec6",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -794,7 +800,7 @@
   "audio": false,
   "sha256": "b76c8dab2c809d6b569cdf42d0af96d3c5264f052461e853898fabdba821ba8b",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -805,7 +811,7 @@
   "audio": false,
   "sha256": "976e25681287e0a4916afe942047396d8fcf5c1945e3d508fb492edfcf1df9fa",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -852,7 +858,8 @@
   "audio": false,
   "sha256": "4e2777c6edb2ef5e618ad0caee862ccec132c153d1bb755758a7fca619494e42",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Drew Macrae",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -881,7 +888,7 @@
   "audio": false,
   "sha256": "01d02159ed11043787ad2c51ea2d1ad7a9a2e0e42783e90ad0f324c6822d2f43",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -947,7 +954,7 @@
   "audio": false,
   "sha256": "ce9ef073f3b663aba1e46f460dfe821ee028e4a2354fb4e7e977823712c791ae",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -958,7 +965,8 @@
   "audio": false,
   "sha256": "daabd3c29a2d9f9af559e5d0fecac3373ccb75162ac21a1c46aea590725811bc",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ZRanger1",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -969,7 +977,7 @@
   "audio": false,
   "sha256": "e911af21b6d0bf094c3a3b22fe3abfa36a31eac97e6b919c22c0fcce740f7daa",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -980,7 +988,8 @@
   "audio": true,
   "sha256": "cc852a7cfdcdb4c3a49c3c6476914eeeac242ab8079fc013ba2ab0594881d2af",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Chris Miller (ChrisNZ)",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1019,7 +1028,7 @@
   "audio": false,
   "sha256": "7dc59bcef655dd85d3a5c0b0f7ed40c412d0e80ff80ade45af97fd7db037a55a",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1064,9 +1073,11 @@
   "path": "y6HuinPz2cQzFykDG",
   "url": "https://patterns.electromage.com/pattern/y6HuinPz2cQzFykDG",
   "audio": false,
+  "interactive": true,
   "sha256": "52a190c90ef9d2ca0615fbfc1f1490c03fb0e1726931fc3c3645d4cc30c1603b",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Accéléromètre Pixelblaze requis",
   "helpers": true
  },
  {
@@ -1151,7 +1162,7 @@
   "audio": false,
   "sha256": "5d7c841d58ecf866c33d7f5402accf34a50df385f8182dc1d0d16bf79ef479b8",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1207,7 +1218,7 @@
   "audio": false,
   "sha256": "3be13b75620016c9a1b4e9320ba825b29ebbe6c46715e98d34fd785f416915f5",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1288,9 +1299,10 @@
   "path": "cGFZd6F5W8m7jqYT4",
   "url": "https://patterns.electromage.com/pattern/cGFZd6F5W8m7jqYT4",
   "audio": false,
+  "interactive": true,
   "sha256": "28eb3adffb14b7feabc34e1da2558f77e5c1bbf0ddff5709aeaf14c6d85eb790",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1338,7 +1350,7 @@
   "audio": true,
   "sha256": "999a1837567a9b388a07aef6f6c45fdfc171f668a73a9f7842471bedaa505f14",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1376,7 +1388,8 @@
   "audio": true,
   "sha256": "3ebd1d3f53e6e7b3c19a4cf2611cba546b0741326c8cd6e69987547d243d8827",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "jborcha",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1406,6 +1419,7 @@
   "sha256": "ef0161ed8294d2218332271bea230bd4a9d46f4e93b2f77c8e44ca23b1894bab",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Séquenceur audio Pixelblaze non pris en charge",
   "helpers": true
  },
  {
@@ -1416,7 +1430,7 @@
   "audio": false,
   "sha256": "9b20aaab8cbc236c55091dcb2463077f0eac7117eba5b08862f447266ae88e54",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1576,7 +1590,8 @@
   "audio": false,
   "sha256": "2f3a0062e9e18a6b81563324fded709bfd0174ca021d6eb2f0b3cb624c654b0b",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Drew Macrae",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1587,7 +1602,7 @@
   "audio": true,
   "sha256": "1815639a2d3ced03b50fac5751ba94355d787c996ba95388342fc7d008118a2b",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1608,7 +1623,7 @@
   "audio": false,
   "sha256": "912cf8373465fcfcfa2aa161866f8cb82afaed0e7ca075789a1be9d84172192c",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1650,7 +1665,8 @@
   "audio": false,
   "sha256": "88c35b110e852af595de6f1fd3ed3b68a84b0b0eb931a79d3142bc4be7dd29ec",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ZRanger1",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1711,7 +1727,8 @@
   "audio": false,
   "sha256": "e931b84f9bae2f9593bdad3ccba293781a91df8b624cfd862f732cf7098a5a97",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ZRanger1",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1723,6 +1740,7 @@
   "sha256": "32a3973ebd8f0edd274c7a5e9635e04443a5dacdc6007549b0ea0c2aa6c0f910",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Test de performances sans rendu LED",
   "helpers": true
  },
  {
@@ -1811,7 +1829,7 @@
   "audio": true,
   "sha256": "6151cd70149755ed565dada0e324e378b99460dbed9b337b4eedc78237bd5240",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1867,7 +1885,7 @@
   "audio": false,
   "sha256": "dda44aac5d7ed8d20b9057d2bf92bb5057a69ed3c9b16be21f6f65f3b43983e9",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1889,7 +1907,7 @@
   "audio": false,
   "sha256": "458627e9376c9d62686ee0a970c24607697e879096491e197c15945ef19ee781",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1919,7 +1937,7 @@
   "audio": true,
   "sha256": "ca4f4d2a95919079817e70d3c610ac08fcc15ddcf067a3a5958b7766b6e732aa",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -1928,9 +1946,11 @@
   "path": "dd32bgunSTTqNRzvQ",
   "url": "https://patterns.electromage.com/pattern/dd32bgunSTTqNRzvQ",
   "audio": false,
+  "interactive": true,
   "sha256": "c991c18d3a4fe85fd2f68f77fcc4f4c2c780d2ad7b98bd933bc2369c7a52d118",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Accéléromètre Pixelblaze requis",
   "helpers": true
  },
  {
@@ -1986,7 +2006,7 @@
   "audio": false,
   "sha256": "6f95bf5bb4561576094b9dd9917b02e2c79cf7db276b1036cea5e04b231ae9dd",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2132,6 +2152,7 @@
   "audio": false,
   "sha256": "12b434d63bba72c18dc19226292c5d8851ceef287776bb81de33fe7459d1f1dc",
   "license": "Pixelblaze JS",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2160,7 +2181,7 @@
   "audio": true,
   "sha256": "6061b9899e5961c4bd9af04ae5ce8c3f99310d6598f6c830fa52ec6711489089",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2179,9 +2200,11 @@
   "path": "pMMer2SYzSjZyi6mZ",
   "url": "https://patterns.electromage.com/pattern/pMMer2SYzSjZyi6mZ",
   "audio": false,
+  "interactive": true,
   "sha256": "af6683b180d4ad48abbfde6bfaf1aebf3729857bd9bf7ff93ece713b61c5a588",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Jeff Vyduna",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2210,7 +2233,7 @@
   "audio": false,
   "sha256": "224eaec3d13a2e1a8bd39da5eb2d913adda011a74700475f14e0391776d62c4a",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2241,7 +2264,8 @@
   "audio": false,
   "sha256": "2bbb95044541beb5a8b75e6c81e446f76e0216ee46bd1f5a449215d785609d47",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Jeff",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2252,7 +2276,7 @@
   "audio": false,
   "sha256": "9c4abaea1a2ba031b76bbc488766ec7c8a3718f519a324820d9eb9bb1b82ad87",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2328,7 +2352,7 @@
   "audio": false,
   "sha256": "41b23f955396fcc4271b44dc05a0dd9fe24315d87d00d581fbafd2d0822bd1fc",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2534,7 +2558,7 @@
   "audio": false,
   "sha256": "290f03515c64d21e724c30e647af9e91474a98a76bfc59ff205ec098e8ec191e",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2565,7 +2589,7 @@
   "audio": false,
   "sha256": "a80f410386c2f7e25f9773f145d1a1d83989e40c29f1df2b6bb885ec0bd6770c",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2576,6 +2600,7 @@
   "audio": false,
   "sha256": "c291bdc1e27d63e5b04dbc57b2e0c9f34b37ee9d82c74191f5aa56d4c712f733",
   "license": "Pixelblaze JS",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2614,7 +2639,7 @@
   "audio": true,
   "sha256": "2ca5f38c6135e673ad10232e748c5b5b813bded8c6026342db4fd6553a79da56",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2647,7 +2672,8 @@
   "audio": false,
   "sha256": "64be23540e65800a102ad0dfe645caa8ef54b7db19d5e5b2b970a84a53d28c38",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ChrisNZ",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2707,7 +2733,8 @@
   "audio": false,
   "sha256": "6456de580f140a7253f6147d7dd9a0f6afa70d756957a1338a5b601dc1579020",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "ZRanger1",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2745,7 +2772,7 @@
   "audio": false,
   "sha256": "e10fc8121c820e7df79a99e35d6de697267200097d28bb74f96bb440391004d1",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2802,6 +2829,7 @@
   "sha256": "aae25782a34e0a793cccfcae63651d28059592dda6ba5374b4c80f5d45e66692",
   "license": "Pixelblaze JS",
   "unsupported": true,
+  "incompatibleReason": "Accéléromètre Pixelblaze requis",
   "helpers": true
  },
  {
@@ -2831,7 +2859,8 @@
   "audio": false,
   "sha256": "332c246adac1978cfa9be1637ba24420d98ee16bb26ef9cf33025239f3f60516",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "patternAuthor": "Drew Macrae",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2842,7 +2871,7 @@
   "audio": false,
   "sha256": "30a6a14aa6475bfef1a382abbd870c5c665bc6725198e74f0c71493a2942b532",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2863,7 +2892,7 @@
   "audio": false,
   "sha256": "bc46f15b9bde3b95772b7511f45d2d2ca088ecd6afc23a98b2e29719e84347c0",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2874,7 +2903,7 @@
   "audio": false,
   "sha256": "5a61de733472f5a01d1dc61b030927854bde9ee31230bc71d0892dedbdb785d2",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2885,7 +2914,7 @@
   "audio": false,
   "sha256": "5c3bca5fbcd2adc20f1e78e3fb5e1562266da277eab3b9517cfbed999814e701",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2896,6 +2925,7 @@
   "audio": false,
   "sha256": "dbe78d6b405e1767fd58125398922f344c9542e8be8cbf23fb9ddcc5147a76ed",
   "license": "Pixelblaze JS",
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2906,7 +2936,7 @@
   "audio": false,
   "sha256": "157da79c39ab5efea058bd47947a6e8c2269d6713987cf32a177fb463866b980",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2926,7 +2956,7 @@
   "audio": false,
   "sha256": "42cc34470142375792d766c5712c173aa8f971fa960b682038909b20a4f8fc8f",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2951,7 +2981,7 @@
   "audio": false,
   "sha256": "05f381bce2da55ca37551c082847f6aa7b67bb12af001f0a87a35085208e5ca8",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2962,7 +2992,7 @@
   "audio": false,
   "sha256": "febff1695aff445f45df4e1db34435bfb4fd1072e117db9aeb2fbc3a4a306844",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {
@@ -2991,7 +3021,7 @@
   "audio": false,
   "sha256": "8136c3aa34e05efdf704ca31486d2d8c2cd9c8e4196a99355a339d31e259b873",
   "license": "Pixelblaze JS",
-  "unsupported": true,
+  "pixelCompat": true,
   "helpers": true
  },
  {

@@ -13,10 +13,23 @@ use std::path::Path;
 type Result<T> = std::result::Result<T, String>;
 const HEADER: &str = "// Generated locally by RGB Nexus from a verified Pixelblaze revision.";
 fn translate(row: &Value, raw: Vec<u8>) -> Result<String> {
+    if row["unsupported"] == true {
+        return Err(row["incompatibleReason"]
+            .as_str()
+            .unwrap_or("unsupported pattern")
+            .into());
+    }
     let key = row["sha256"].as_str().ok_or("missing digest")?;
     let title = row["title"].as_str().ok_or("missing name")?;
     let pattern = row["path"].as_str().ok_or("missing pattern id")?;
     let wrapper = std::str::from_utf8(&raw).map_err(|_| "invalid UTF-8")?;
+    let adjusted;
+    let wrapper = if row["pixelCompat"] == true {
+        adjusted = checked_source::pixel_controls(wrapper, key);
+        adjusted.as_str()
+    } else {
+        wrapper
+    };
     let (meta, js) = wrapper.split_once("<script>\n").ok_or("unknown wrapper")?;
     let template = include_str!("../../../../studio/runtime/pixelblaze.js")
         .replace("\r\n", "\n")
@@ -42,7 +55,16 @@ fn translate(row: &Value, raw: Vec<u8>) -> Result<String> {
         let (min, max, default) = if i == 0 && name == "hubTempo" {
             (1, 300, 100)
         } else if i > 0 && name == format!("pb{}", i - 1) {
-            (0, 100, 50)
+            if key.starts_with("febff169") && i == 1 {
+                (0, 131, 0)
+            } else if key.starts_with("332c246a") && i >= 4 {
+                let (_, min, max, default, _) = *checked_source::SUNRISE_TIMES
+                    .get(i - 4)
+                    .ok_or("unexpected schedule control")?;
+                (min, max, default)
+            } else {
+                (0, 100, 50)
+            }
         } else {
             return Err("unexpected control".into());
         };
@@ -50,6 +72,11 @@ fn translate(row: &Value, raw: Vec<u8>) -> Result<String> {
             &format!("Parameter::new({name:?},{label:?},\"number\",{min},{max},{default}),\n");
     }
     let html = checked_source::checked(row, raw)?;
+    let source = if row["pixelCompat"] == true {
+        checked_source::normalize_pixel(&source, key)?
+    } else {
+        source
+    };
     let digest = format!("{:x}", Sha256::digest(html.as_bytes()));
     let audio = row["audio"] == true;
     let (body, clock) = compiler::compile(&source, audio, row["helpers"] == true)?;

@@ -1,0 +1,2 @@
+<meta property="saturationBoost" label="Saturation boost" type="number" min="0" max="100" default="40"/>
+<meta property="smoothing" label="Smoothing" type="number" min="0" max="95" default="70"/>

@@ -10,6 +10,8 @@ pub use pixel_raster::sample as pixel_sample;
 mod ascii;
 mod buffers;
 pub mod patterns;
+mod text;
+mod upstream_wled;
 pub mod prelude {
     pub use super::super::math::*;
     pub use super::{
@@ -41,6 +43,8 @@ pub fn for_source(html: &str) -> Option<&'static EffectInfo> {
 }
 
 pub trait Effect {
+    fn tap(&mut self, _now_ms: f64) {}
+    fn set_text(&mut self, _text: &str) {}
     fn configure_pattern(&mut self, _values: &[f64], _seed: Option<u32>) {}
     fn set_calendar(&mut self, _hour: u8, _weekday: u8) {}
     fn configure(&mut self, _params: &Parameters) {}
@@ -48,6 +52,7 @@ pub trait Effect {
     fn render(&self, point: Point) -> Color;
 }
 
+#[derive(PartialEq, Eq)]
 pub struct Parameter {
     pub key: &'static str,
     pub label: &'static str,
@@ -245,18 +250,33 @@ impl Instance {
     pub fn new_seeded(info: &'static EffectInfo, values: &Value, seed: u32) -> Option<Self> {
         Self::create(info, values, Some(seed))
     }
+    pub fn tap(&mut self, now_ms: f64) {
+        self.effect.tap(now_ms);
+    }
     pub fn set_calendar(&mut self, hour: u8, weekday: u8) {
         self.effect.set_calendar(hour, weekday);
     }
     fn create(info: &'static EffectInfo, values: &Value, seed: Option<u32>) -> Option<Self> {
         let mut effect = (info.create)();
-        if info.source == "Pixelblaze" {
+        if info.parameters != PACK_PARAMETERS {
+            if let Some(value) = values
+                .get("text")
+                .filter(|_| info.parameters.iter().any(|p| p.kind == "text"))
+            {
+                let text = value.as_str()?;
+                if text.chars().count() > 256 {
+                    return None;
+                }
+                effect.set_text(text);
+            }
             let controls = info
                 .parameters
                 .iter()
+                .filter(|p| p.kind != "text")
                 .map(|p| {
                     let v = match values.get(p.key) {
                         None => f64::from(p.default),
+                        Some(Value::Bool(v)) if p.kind == "boolean" => f64::from(*v),
                         Some(v) => v.as_f64()?,
                     };
                     (v >= f64::from(p.min) && v <= f64::from(p.max)).then_some(v)

@@ -94,7 +94,9 @@ impl App {
         } else if id == EFFECTS.len() {
             Source::Solid([(p.fixed >> 16) as u8, (p.fixed >> 8) as u8, p.fixed as u8])
         } else {
-            let script = self.code(id);
+            let script = self.market.rows[id - EFFECTS.len() - 1]
+                .playback_id(p)
+                .unwrap_or_default();
             if script.is_empty() {
                 return;
             }
@@ -259,7 +261,9 @@ impl App {
         match p.mode {
             0 => i == p.effect,
             1 => i == EFFECTS.len(),
-            _ => i > EFFECTS.len() && self.code(i) == p.script,
+            _ => {
+                i > EFFECTS.len() && self.market.rows[i - EFFECTS.len() - 1].installed_as(&p.script)
+            }
         }
     }
     pub(super) fn choose(&self, p: &mut Profile, i: usize) {
@@ -273,7 +277,9 @@ impl App {
             p.mode = 1;
         } else {
             p.mode = 2;
-            p.script = self.code(i).into();
+            if let Some(id) = self.market.rows[i - EFFECTS.len() - 1].playback_id(p) {
+                p.script = id.into();
+            }
         }
     }
     pub(super) fn thumbnail(&self, i: usize, time: Option<f32>, fixed: u32) -> (String, Frame) {
@@ -393,4 +399,32 @@ fn audio_and_sensor_tabs_are_disjoint_and_favorites_remain_independent() {
     app.click(app.layout.filter_bounds(7).0 + 10, y, false);
     assert!(app.only_favs);
     assert_eq!(app.filter, 5);
+}
+
+#[test]
+fn legacy_colorpalette_profile_shows_only_the_primary_implementation() {
+    let mut profile = Profile::default();
+    let alias = "market:3ad92829a35a852113d39b736d9d37c2de88055171b273e91fbbfa27fba7f06d";
+    profile.mode = 2;
+    profile.script = alias.into();
+    profile.params[alias] = json!({"gain": 53});
+    profile.extra_favs.push(alias.into());
+    let mut app = App::with_state(initial(profile.clone()));
+    let id = app
+        .ids(&profile)
+        .into_iter()
+        .find(|&i| app.selected_id(&profile, i))
+        .unwrap();
+    assert_eq!(app.thumbnail(id, None, 0).0, "Rainbow");
+    assert_eq!(app.origin(id), 3);
+    assert!(app.favorite(&profile, id));
+    app.origin_filter = 6;
+    assert!(!app.ids(&profile).contains(&id));
+    app.origin_filter = 3;
+    assert!(app.ids(&profile).contains(&id));
+    app.choose(&mut profile, id);
+    assert_eq!(profile.script, alias);
+    assert_eq!(profile.params[&profile.script]["gain"], 53);
+    app.toggle_star(&mut profile, id);
+    assert!(!app.favorite(&profile, id));
 }

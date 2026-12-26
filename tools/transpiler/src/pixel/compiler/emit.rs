@@ -83,7 +83,7 @@ impl<'a> Compiler<'a> {
                 .collect::<Vec<_>>()
                 .join(",");
             methods += &format!("fn f_{name}(&mut self,{params})->{}{{\n", ret.rust());
-            if name == "subdivide" {
+            if matches!(name.as_str(), "subdivide" | "fractal" | "emix") {
                 methods+="if self.depth>=16 || self.fuel==0{return f64::NAN;}self.fuel-=1;self.depth+=1;let value=(||{";
             }
             for var in vars {
@@ -99,15 +99,17 @@ impl<'a> Compiler<'a> {
             } else {
                 methods += &self.expr(body, ret)?;
             }
-            if name == "subdivide" {
+            if matches!(name.as_str(), "subdivide" | "fractal" | "emix") {
                 methods += "})();self.depth-=1;value";
             }
             methods += "\n}\n";
         }
         // Recursive subdivision has a separately enforced depth limit.
         let mut graph = self.calls.clone();
-        if let Some(calls) = graph.get_mut("subdivide") {
-            calls.remove("subdivide");
+        for name in ["subdivide", "fractal", "emix"] {
+            if let Some(calls) = graph.get_mut(name) {
+                calls.remove(name);
+            }
         }
         while !graph.is_empty() {
             let count = graph.len();

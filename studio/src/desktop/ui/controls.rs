@@ -148,7 +148,7 @@ impl App {
             .market
             .rows
             .iter()
-            .find(|r| r.local.as_deref() == Some(id))
+            .find(|r| r.installed_as(id))
             .map_or(tr("Effet absent"), |r| r.title.as_str());
         c.text(x + 9, 131, 240, 28, 17, WHITE, name, false);
         c.text(
@@ -245,6 +245,14 @@ impl App {
                 Value::Number(n) => format!("{}", n.as_f64().unwrap_or_default()),
                 _ => format!("{}  ▾", v.as_str().unwrap_or("")),
             };
+            if kind(f) == "media" {
+                label = if v.as_str().unwrap_or("").is_empty() {
+                    "Choisir un fichier…"
+                } else {
+                    "Changer de fichier…"
+                }
+                .into();
+            }
             if kind(f) == "sensor" {
                 label = v.as_str().unwrap_or("—").into();
             }

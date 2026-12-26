@@ -64,6 +64,13 @@ Return to **Effects** and select the source, then the effect card. For example, 
 
 A **purple rocket** beside an active effect means Studio is rendering its exact revision in native Rust. This works for the supplied WLED, LedFx, OpenRGB and FastLED pack adaptations, including audio effects. It skips QuickJS and loop precomputation. Locally validated Pixelblaze and Lightscript modules also bypass QuickJS. Audio, clicks and clock inputs stay live where supported. Existing installations, favorites, parameters and layer IDs still work. See the [native pack generator](tools/transpiler/README.md) for the developer workflow.
 
+Some built-in effects have a live input or need a file:
+
+- **Screen Ambience**, **Better SignalRGB Screen Capture** and **OpenRGB Ambient** use the primary display. Select the effect and explicitly enable screen capture in the sidebar for this session. A profile cannot grant access. Thumbnails use a color chart, not your screen.
+- **WLED Image**, **OpenRGB GifPlayer**, **LedFx Gifplayer** and **ImageSpin** have an image picker. Choose a local PNG, JPEG or GIF (up to 8 MiB). Studio keeps a private copy; a profile stores only its content ID. Reselect the file on another computer. ImageSpin takes the first frame and uses audio unless Album art is enabled.
+- **Bouncing Balls 2D** uses the author's automatic rebound mode. For **Example – Button w/ debounce** and **Lightbulb – Crank Hue to Complete**, click the keyboard preview instead of connecting a switch.
+- **iRacing Shift Lights** reads live iRacing telemetry on Windows. The simulator must be running; no companion server is needed.
+
 ![Rainbow selected in the WLED library, with its script controls on the right](docs/screenshots/rainbow.png)
 
 To remove a downloaded effect, open **Marketplace → Installed** and click **Uninstall**. Removing the active script switches back to a built-in effect.

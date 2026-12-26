@@ -1,0 +1,7 @@
+<meta property="mode" label="Mode" type="combobox" values="Scaled average,Screen copy" default="Scaled average" />
+<meta property="smoothness" label="Smoothness" type="number" min="0" max="99" default="80" />
+<meta property="left" label="Left" type="number" min="0" max="159" default="0" />
+<meta property="top" label="Top" type="number" min="0" max="99" default="0" />
+<meta property="width" label="Width" type="number" min="0" max="160" default="160" />
+<meta property="height" label="Height" type="number" min="0" max="100" default="100" />
+<meta property="reverse" label="Reverse screen copy" type="boolean" default="false" />

@@ -622,7 +622,7 @@ impl App {
                     .market
                     .rows
                     .iter()
-                    .find(|r| r.local.as_deref() == Some(&p.script))
+                    .find(|r| r.installed_as(&p.script))
                     .map_or("Lightscript", |r| {
                         r.variant(self.origin_filter).title.as_str()
                     }),
@@ -986,7 +986,7 @@ impl App {
                     self.market
                         .rows
                         .iter()
-                        .find(|r| r.local.as_deref() == Some(&p.script))
+                        .find(|r| r.installed_as(&p.script))
                         .map_or("Lightscripts", |r| {
                             r.variant(self.origin_filter).title.as_str()
                         })
@@ -1095,7 +1095,7 @@ impl App {
                             .market
                             .rows
                             .iter()
-                            .any(|r| r.variants().any(|v| v.local.as_ref() == Some(id)))
+                            .any(|r| r.installed_as(id))
                         {
                             s.removed_scripts.insert(id.clone());
                         }

@@ -22,6 +22,7 @@ pub(in crate::desktop) struct Plan {
     pub(in crate::desktop) reactions: Vec<(usize, compositor::Reaction, u16)>,
     pub(in crate::desktop) screens: Vec<(usize, compositor::Screen)>,
     pub(in crate::desktop) needs_base: bool,
+    pub(in crate::desktop) screen_base_active: bool,
 }
 
 impl Plan {
@@ -52,7 +53,6 @@ impl Plan {
                 self.keyboard_preview = Some(Program::new(&keyboard));
                 self.animated = true;
             }
-            return;
         }
         let eligible = |i: usize, led: usize| {
             tiles.get(i).is_some_and(|tile| {
@@ -69,10 +69,37 @@ impl Plan {
                 .get(zone)
                 .is_some_and(|set| set.iter().any(|&(i, k)| eligible(i, k))),
         };
+        // A configured zone isn't necessarily visible: keep the display
+        // reader off unless a base layer can reach a live or previewed site.
+        // Legacy keyboard packets and previews don't have a scene tile.
+        let legacy = !scene.enabled && self.ends[0] > 0;
+        self.screen_base_active = mix
+            .layers
+            .iter()
+            .enumerate()
+            .rev()
+            .filter(|(_, l)| l.visible && l.opacity > 0)
+            .take_while(|(_, l)| {
+                matches!(l.source, Source::Base)
+                    || l.zone.is_some()
+                    || l.opacity < 100
+                    || l.blend != compositor::Blend::Normal
+            })
+            .any(|(slot, l)| {
+                matches!(l.source, Source::Base) && (used(slot) || legacy && l.zone.is_none())
+            });
         self.reactions.retain(|(slot, _, _)| {
             used(*slot) || (preview && scene.items.is_empty() && mix.layers[*slot].zone.is_none())
         });
         self.screens.retain(|(slot, _)| used(*slot));
+        if let Some(scripts) = &mut self.scripts {
+            for (slot, layer) in scripts.layers.iter_mut().enumerate() {
+                if matches!(&layer.source, Source::Script { id, .. } if screen_effects::is_screen(id))
+                {
+                    layer.visible &= used(slot);
+                }
+            }
+        }
     }
 
     pub(in crate::desktop) fn new(
@@ -169,6 +196,7 @@ impl Plan {
             screens,
             scripts,
             needs_base,
+            screen_base_active: false,
             ends: [legacy, canvas_end, count],
             program,
             keyboard_preview: None,

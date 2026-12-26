@@ -138,12 +138,7 @@ pub(super) fn prepare_import(
     let mut msg = String::from(
         "Replace current RGB Nexus settings? Device connection details will stay unchanged.",
     );
-    let installed = |id: &str| {
-        market
-            .rows
-            .iter()
-            .any(|r| r.variants().any(|v| v.local.as_deref() == Some(id)))
-    };
+    let installed = |id: &str| market.rows.iter().any(|r| r.installed_as(id));
     let mut missing_base = false;
     let mut missing_layer = false;
     let mut check_scripts = |mode: &mut usize, script: &mut String, mix: &compositor::Mix| {

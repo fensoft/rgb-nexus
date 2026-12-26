@@ -153,7 +153,7 @@ impl Picker {
                 }
                 (query.is_empty()
                     || id.eq_ignore_ascii_case(query)
-                    || row.variants().any(|r| r.search.contains(query)))
+                    || row.visible_variants().any(|r| r.search.contains(query)))
                 .then_some(Choice::Installed(i))
             })
         };
@@ -232,7 +232,16 @@ impl App {
     pub(super) fn choose_layer_effect(&mut self, choice: Choice) {
         match choice {
             Choice::Installed(row) => {
-                if let Some(id) = self.market.rows[row].local.clone() {
+                let id = {
+                    let state = self.shared.lock().unwrap();
+                    let p = &state.p;
+                    let row = &self.market.rows[row];
+                    match &p.mix.layers[self.layers.index(p)].source {
+                        Source::Script { id, .. } if row.installed_as(id) => Some(id.clone()),
+                        _ => row.playback_id(p).map(str::to_owned),
+                    }
+                };
+                if let Some(id) = id {
                     self.assign_script(id);
                 }
             }

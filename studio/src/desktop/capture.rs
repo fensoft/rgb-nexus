@@ -5,7 +5,7 @@ use rgb_hub::compositor::Screen;
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
-    sync::{mpsc, Arc, Mutex},
+    sync::{mpsc, Arc, Mutex, Weak},
     thread,
     time::{Duration, Instant},
 };
@@ -24,10 +24,16 @@ const MISSING: &str = "Écran déconnecté";
 const FAILED: &str = "Capture indisponible";
 #[cfg(any(test, target_os = "macos"))]
 const DENIED: &str = "Accès à l’écran refusé";
-const WIDTH: usize = 160;
-const HEIGHT: usize = 100;
+pub(super) const WIDTH: usize = 160;
+pub(super) const HEIGHT: usize = 100;
 type Image = Vec<[u8; 4]>;
-type Capture = Result<Option<Image>, &'static str>;
+enum Update {
+    Pixels(Image),
+    #[cfg(any(test, target_os = "macos"))]
+    Idle,
+    Waiting,
+}
+type Capture = Result<Update, &'static str>;
 
 // Keep OS device paths and hardware identifiers out of portable profiles.
 fn display_id(raw: &[u8]) -> String {
@@ -67,6 +73,8 @@ fn smooth(old: u8, new: u8, amount: u8) -> u8 {
 #[derive(Default, Clone)]
 struct Latest {
     generation: u64,
+    stream: u64,
+    reset_image: bool,
     result: Option<Result<Arc<Image>, &'static str>>,
 }
 
@@ -74,22 +82,63 @@ impl Latest {
     fn publish(&mut self, capture: Capture) {
         self.generation = self.generation.wrapping_add(1);
         match capture {
-            Ok(Some(image)) => self.result = Some(Ok(Arc::new(image))),
+            Ok(Update::Pixels(image)) => self.result = Some(Ok(Arc::new(image))),
             // ScreenCaptureKit can skip unchanged frames. Continue smoothing
             // at capture cadence even when there are no new pixels.
-            Ok(None) => (),
-            Err(error) => self.result = Some(Err(error)),
+            #[cfg(any(test, target_os = "macos"))]
+            Ok(Update::Idle) => (),
+            Ok(Update::Waiting) | Err(_) => {
+                if matches!(self.result, Some(Ok(_))) {
+                    self.stream = self.stream.wrapping_add(1);
+                    self.reset_image = true;
+                }
+                self.result = capture.err().map(Err);
+            }
         }
     }
 }
 
-struct Worker {
+pub(super) struct Worker {
     // Disconnect wakes recv_timeout immediately, even during error backoff.
     _stop: mpsc::Sender<()>,
     latest: Arc<Mutex<Latest>>,
 }
 
 impl Worker {
+    pub(super) fn image(&self) -> Result<Option<Arc<Image>>, &'static str> {
+        let mut latest = self.latest.lock().unwrap();
+        // Even if the engine skipped the entire startup interval, the raw
+        // screen-effect consumer must discard its previous display history.
+        if std::mem::take(&mut latest.reset_image) && matches!(latest.result, Some(Ok(_))) {
+            return Ok(None);
+        }
+        latest.result.clone().transpose()
+    }
+
+    // Both the layer pool and native display effects can request primary
+    // at 30 Hz. A weak slot cannot keep a reader alive after either opts out.
+    pub(super) fn subscribe(display: &str, fps: u8) -> Result<Arc<Self>, &'static str> {
+        static PRIMARY: Mutex<Weak<Worker>> = Mutex::new(Weak::new());
+        if display.is_empty() && fps == 30 {
+            Self::share(&PRIMARY, || Self::start(display, fps))
+        } else {
+            Self::start(display, fps).map(Arc::new)
+        }
+    }
+
+    fn share(
+        slot: &Mutex<Weak<Self>>,
+        start: impl FnOnce() -> Result<Self, &'static str>,
+    ) -> Result<Arc<Self>, &'static str> {
+        let mut slot = slot.lock().unwrap();
+        if let Some(reader) = slot.upgrade() {
+            return Ok(reader);
+        }
+        let reader = Arc::new(start()?);
+        *slot = Arc::downgrade(&reader);
+        Ok(reader)
+    }
+
     fn start(display: &str, fps: u8) -> Result<Self, &'static str> {
         let display = display.to_owned();
         let (stop, signal) = mpsc::channel();
@@ -134,6 +183,7 @@ fn run(
 }
 
 struct Output {
+    stream: u64,
     screen: Screen,
     sites: Arc<models::Points>,
     offsets: Vec<usize>,
@@ -171,7 +221,7 @@ impl Output {
 
 #[derive(Default)]
 pub(super) struct Pool {
-    workers: Vec<(String, u8, Worker)>,
+    workers: Vec<(String, u8, Arc<Worker>)>,
     outputs: HashMap<usize, Output>,
 }
 
@@ -182,7 +232,7 @@ impl Pool {
         points: &Arc<models::Points>,
         frames: &mut LayerFrames,
     ) {
-        self.update_with(requests, points, frames, Worker::start);
+        self.update_with(requests, points, frames, Worker::subscribe);
     }
 
     fn update_with(
@@ -190,7 +240,7 @@ impl Pool {
         requests: &[(usize, Screen)],
         points: &Arc<models::Points>,
         frames: &mut LayerFrames,
-        mut start: impl FnMut(&str, u8) -> Result<Worker, &'static str>,
+        mut start: impl FnMut(&str, u8) -> Result<Arc<Worker>, &'static str>,
     ) {
         self.workers.retain(|(id, fps, _)| {
             requests
@@ -226,6 +276,7 @@ impl Pool {
             match latest.result {
                 Some(Ok(image)) => {
                     let output = self.outputs.entry(*i).or_insert_with(|| Output {
+                        stream: latest.stream,
                         screen: screen.clone(),
                         sites: points.clone(),
                         offsets: points
@@ -235,13 +286,19 @@ impl Pool {
                         generation: 0,
                         colors: None,
                     });
+                    if output.stream != latest.stream {
+                        output.stream = latest.stream;
+                        output.colors = None;
+                    }
                     frames.colors[*i] = Some(output.sample(latest.generation, &image));
                 }
                 Some(Err(error)) => {
                     self.outputs.remove(i);
                     frames.errors[*i] = Some(error.into());
                 }
-                None => (),
+                None => {
+                    self.outputs.remove(i);
+                }
             }
         }
     }

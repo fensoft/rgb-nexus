@@ -190,3 +190,75 @@ fn base_effect_change_and_interruption_use_the_last_displayed_color() {
     p.level = 0;
     assert_eq!(at(1115, &p, 255, false), 0);
 }
+
+#[test]
+fn hidden_screen_script_targets_do_not_start_capture_for_unrelated_outputs() {
+    let mut scene = Arc::new(Scene::default());
+    let live = [fixture("aura", 3, 1), fixture("kone", 3, 1)];
+    reconcile(&mut scene, &live);
+    let s = Arc::make_mut(&mut scene);
+    s.enabled = true;
+    s.items[0].hidden = true;
+    s.zones.named.insert("offline".into(), [(0, 1)].into());
+    let mut mix = Mix::default();
+    mix.layers.push(Layer {
+        source: Source::Script {
+            id: "market:0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb".into(),
+            params: json!({}),
+            instance: 1,
+        },
+        zone: Some("offline".into()),
+        ..Default::default()
+    });
+    let enabled = |devices: &[Surface]| {
+        let mut points = vec![];
+        let mut tiles = compile(s, devices, &[], &mut points);
+        let mut plan = Plan::new(&mix, s, &mut tiles, 0, points.len());
+        plan.retain_active(&mix, s, &tiles, true);
+        plan.scripts
+            .as_ref()
+            .is_some_and(|workers| workers.layers[1].visible)
+    };
+    assert!(!enabled(&live[1..]));
+    assert!(enabled(&live));
+}
+
+#[test]
+fn screen_base_requires_a_lit_connected_or_previewed_member_of_its_zone() {
+    let mut scene = Arc::new(Scene::default());
+    let mut devices = [fixture("aura", 3, 1), fixture("kone", 2, 2)];
+    reconcile(&mut scene, &devices);
+    let s = Arc::make_mut(&mut scene);
+    s.enabled = true;
+    s.zones.named.insert("masked".into(), [(0, 1)].into());
+    let mut mix = Mix::default();
+    mix.layers[0].zone = Some("masked".into());
+    let active = |scene: &Scene, live: &[Surface], preview: bool| {
+        let mut points = vec![[5, 5]; 87];
+        let mut tiles = compile(scene, live, &[], &mut points);
+        let mut plan = Plan::new(&mix, scene, &mut tiles, 87, points.len());
+        plan.retain_active(&mix, scene, &tiles, preview);
+        plan.screen_base_active
+    };
+    assert!(!active(s, &devices[1..], false));
+    assert!(active(s, &devices[1..], true));
+    s.items[0].hidden = true;
+    assert!(!active(s, &devices[1..], true));
+    assert!(active(s, &devices, false));
+    devices[0].gain = 0;
+    assert!(!active(s, &devices, true));
+    s.items[0].hidden = false;
+    s.items[0].brightness = 0;
+    assert!(!active(s, &devices[1..], true));
+}
+
+#[test]
+fn screen_base_still_supports_the_legacy_keyboard_without_scene_tiles() {
+    let scene = Scene::default();
+    let mix = Mix::default();
+    for preview in [false, true] {
+        let mut plan = Plan::new(&mix, &scene, &mut [], 87, 87);
+        plan.retain_active(&mix, &scene, &[], preview);
+        assert!(plan.screen_base_active);
+    }
+}
