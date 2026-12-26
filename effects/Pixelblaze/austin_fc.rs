@@ -1,0 +1,258 @@
+// Generated locally by RGB Nexus from a verified Pixelblaze revision.
+// Pixelblaze pattern: https://patterns.electromage.com/pattern/hxBrWSZMjftfaTaoW
+// Git repository (catalog only): https://github.com/fensoft/rgb-nexus
+// Git commit (catalog only): 4714e636ac8b9c3d18c8bdf736ec0a20b151bb4e
+// Source SHA-256: 54e2eb54afe6017378f7e7f17885fa7519a7910e25c5c4dcef0236ecba7e6aed
+#![allow(
+    unused_imports,
+    unused_parens,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    dead_code,
+    unreachable_code
+)]
+use crate::compiled::{
+    patterns::{self, Buffer, Grid, Pattern, Program, Tensor, Volume},
+    pixel as pb,
+    prelude::*,
+    Parameter,
+};
+pub const INFO: EffectInfo = EffectInfo {
+    id: "pixelblaze:54e2eb54afe6017378f7e7f17885fa7519a7910e25c5c4dcef0236ecba7e6aed",
+    name: "Austin FC",
+    source: "Pixelblaze",
+    sha256: Some("54e2eb54afe6017378f7e7f17885fa7519a7910e25c5c4dcef0236ecba7e6aed"),
+    audio: false,
+    clock: false,
+    parameters: &[Parameter::new(
+        "hubTempo",
+        "Tempo (%)",
+        "number",
+        1,
+        300,
+        100,
+    )],
+    create: || Box::new(Pattern::<Kernel>::new(false)),
+};
+
+#[derive(Default)]
+struct Kernel {
+    pb: pb::Runtime,
+    palette: Option<Buffer>,
+    clock: [f64; 4],
+    fuel: u32,
+    depth: u8,
+    v_decay: f64,
+    v_i: f64,
+    v_maxSpeed: f64,
+    v_newThreshhold: f64,
+    v_numSparks: f64,
+    v_pixels: Buffer,
+    v_sparkHue: f64,
+    v_sparkSaturation: f64,
+    v_sparkX: Buffer,
+    v_sparks: Buffer,
+    v_v: f64,
+}
+impl Program for Kernel {
+    fn runtime(&self) -> &pb::Runtime {
+        &self.pb
+    }
+    fn initialize(&mut self, controls: &[f64], clock: [f64; 4]) {
+        self.clock = clock;
+        self.fuel = 1000000;
+        self.v_decay = f64::NAN;
+        self.v_i = f64::NAN;
+        self.v_maxSpeed = f64::NAN;
+        self.v_newThreshhold = f64::NAN;
+        self.v_numSparks = f64::NAN;
+        self.v_sparkHue = f64::NAN;
+        self.v_sparkSaturation = f64::NAN;
+        self.v_v = f64::NAN;
+        self.v_sparkHue = 0.3;
+        self.v_sparkSaturation = 1.0;
+        self.v_numSparks = ((1.0) + ((132.0) / (10.0)));
+        self.v_decay = 0.99;
+        self.v_maxSpeed = 0.4;
+        self.v_newThreshhold = 0.04;
+        self.v_sparks = Buffer::zeros(self.v_numSparks);
+        self.v_sparkX = Buffer::zeros(self.v_numSparks);
+        self.v_pixels = Buffer::zeros(132.0);
+    }
+    fn advance(&mut self, dt: f64, ctx: &Context, clock: [f64; 4]) {
+        self.fuel = 1000000;
+        self.clock = clock;
+        ({
+            let arg_0: f64 = dt;
+            self.f_beforeRender(arg_0)
+        });
+        if let Some(p) = &self.palette {
+            p.palette(&self.pb);
+        }
+    }
+    fn draw(&mut self, index: f64, x: f64, y: f64, z: f64) {
+        ({
+            let arg_0: f64 = index;
+            self.f_render(arg_0)
+        });
+    }
+}
+impl Kernel {
+    fn f_beforeRender(&mut self, mut v_l364_delta: f64) -> f64 {
+        v_l364_delta = ((v_l364_delta) * (0.1));
+        let _ = ({
+            self.v_i = 0.0;
+            self.v_i
+        });
+        {
+            let mut initial = true;
+            while self.fuel > 0 {
+                self.fuel -= 1;
+                if !initial {
+                    let _ = ({
+                        let old = self.v_i;
+                        self.v_i += 1.0;
+                        old
+                    });
+                }
+                initial = false;
+                if !pb::truth((if (self.v_i) < (132.0) { 1.0 } else { 0.0 })) {
+                    break;
+                }
+                let _ = ({
+                    let buf = self.v_pixels.clone();
+                    let key = self.v_i;
+                    let val = (((self.v_pixels.clone()).get(self.v_i)) * (0.9));
+                    buf.set(key, val)
+                });
+            }
+        }
+        let _ = ({
+            self.v_i = 0.0;
+            self.v_i
+        });
+        {
+            let mut initial = true;
+            while self.fuel > 0 {
+                self.fuel -= 1;
+                if !initial {
+                    let _ = ({
+                        let old = self.v_i;
+                        self.v_i += 1.0;
+                        old
+                    });
+                }
+                initial = false;
+                if !pb::truth(
+                    (if (self.v_i) < (self.v_numSparks) {
+                        1.0
+                    } else {
+                        0.0
+                    }),
+                ) {
+                    break;
+                }
+                if pb::truth(
+                    ({
+                        let __lhs = (if ((self.v_sparks.clone()).get(self.v_i))
+                            >= (-(self.v_newThreshhold))
+                        {
+                            1.0
+                        } else {
+                            0.0
+                        });
+                        if pb::truth(__lhs) {
+                            (if ((self.v_sparks.clone()).get(self.v_i)) <= (self.v_newThreshhold) {
+                                1.0
+                            } else {
+                                0.0
+                            })
+                        } else {
+                            __lhs
+                        }
+                    }),
+                ) {
+                    let _ = ({
+                        let buf = self.v_sparks.clone();
+                        let key = self.v_i;
+                        let val = (((self.v_maxSpeed) / (2.0))
+                            - ({
+                                let (__arg0,) = (self.v_maxSpeed,);
+                                self.pb.random(__arg0)
+                            }));
+                        buf.set(key, val)
+                    });
+                    let _ = ({
+                        let buf = self.v_sparkX.clone();
+                        let key = self.v_i;
+                        let val = self.pb.random(132.0);
+                        buf.set(key, val)
+                    });
+                }
+                let _ = ({
+                    let buf = self.v_sparks.clone();
+                    let key = self.v_i;
+                    let val = ((buf.get(key)) * (self.v_decay));
+                    buf.set(key, val)
+                });
+                let _ = ({
+                    let buf = self.v_sparkX.clone();
+                    let key = self.v_i;
+                    let val = ((buf.get(key))
+                        + (((self.v_sparks.clone()).get(self.v_i)) * (v_l364_delta)));
+                    buf.set(key, val)
+                });
+                if pb::truth(
+                    (if ((self.v_sparkX.clone()).get(self.v_i)) >= (132.0) {
+                        1.0
+                    } else {
+                        0.0
+                    }),
+                ) {
+                    let _ = ({
+                        let buf = self.v_sparkX.clone();
+                        let key = self.v_i;
+                        let val = 0.0;
+                        buf.set(key, val)
+                    });
+                }
+                if pb::truth(
+                    (if ((self.v_sparkX.clone()).get(self.v_i)) < (0.0) {
+                        1.0
+                    } else {
+                        0.0
+                    }),
+                ) {
+                    let _ = ({
+                        let buf = self.v_sparkX.clone();
+                        let key = self.v_i;
+                        let val = ((132.0) - (1.0));
+                        buf.set(key, val)
+                    });
+                }
+                let _ = ({
+                    let buf = self.v_pixels.clone();
+                    let key = f64::floor((self.v_sparkX.clone()).get(self.v_i));
+                    let val = ((buf.get(key)) + ((self.v_sparks.clone()).get(self.v_i)));
+                    buf.set(key, val)
+                });
+            }
+        }
+        f64::NAN
+    }
+    fn f_render(&mut self, mut v_l942_index: f64) -> f64 {
+        self.v_v = (self.v_pixels.clone()).get(v_l942_index);
+        let _ = ({
+            let (__arg0, __arg1, __arg2) = (
+                self.v_sparkHue,
+                self.v_sparkSaturation,
+                (((self.v_v) * (self.v_v)) * (10.0)),
+            );
+            self.pb.hsv(__arg0, __arg1, __arg2);
+            f64::NAN
+        });
+        f64::NAN
+    }
+}

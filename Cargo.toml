@@ -11,6 +11,8 @@ path = "src/bin/bridge.rs"
 required-features = ["windows-bridge"]
 
 [dependencies]
+sha2 = "0.10"
+chrono = {version = "0.4", default-features = false, features = ["clock"]}
 rustls={version="0.23",default-features=false,features=["ring","std","tls12"]}
 webpki-roots="1"
 hidapi = "2.6"
@@ -28,7 +30,7 @@ io-kit-sys = "0.4"
 tiny_http = { version = "0.12", optional = true }
 win={optional=true,package="windows-sys",version="0.61",features=["Win32_Foundation","Win32_System_Pipes","Win32_System_IO","Win32_Security_Authorization","Win32_Storage_FileSystem","Win32_System_RemoteDesktop","Win32_System_Console","Win32_System_Diagnostics_ToolHelp","Win32_System_Power","Win32_System_Registry","Win32_System_SystemInformation","Win32_UI_Input","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging"]}
 [workspace]
-members = ["studio"]
+members = ["studio", "tools/transpiler"]
 default-members = ["studio"]
 resolver = "2"
 [profile.release]
@@ -36,3 +38,6 @@ strip=true
 opt-level="s"
 lto="thin"
 codegen-units=1
+
+[build-dependencies]
+sha2 = "0.10"

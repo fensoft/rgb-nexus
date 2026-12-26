@@ -3,6 +3,7 @@ use inputs::loops::{Phase, Status};
 
 fn indicator(phase: Phase) -> (&'static str, u32, &'static str) {
     match phase {
+        Phase::Native => ("🚀", 0xba8cff, "Rendu natif Rust"),
         Phase::Direct => ("🐢", 0xff9958, "Calcul en temps réel · CPU sollicité"),
         Phase::Capture => ("⏳", 0xffd469, "Capture de la boucle"),
         Phase::Checking => ("⏳", 0xffd469, "Vérification de la boucle"),
@@ -44,9 +45,13 @@ impl App {
         };
         let (_, color, title) = indicator(s.phase);
         let x = x.clamp(196, self.layout.w - 396);
-        let y = if y > 180 { y - 169 } else { y + 28 };
-        c.rect(x, y, 386, 163, 12, 0x414f63);
-        c.rect(x + 1, y + 1, 384, 161, 11, 0x111921);
+        if s.phase == Phase::Native {
+            let lines = [
+                format!("{} · {:.1} FPS", tr(title), s.calculated),
+                tr("Sans QuickJS, précalcul ni cache de boucle").to_owned(),
+            ];
+            return draw_tip(c, x, y, color, &lines);
+        }
         let lines = [
             tr(title).to_owned(),
             format!(
@@ -90,27 +95,38 @@ impl App {
                 }
             ),
         ];
-        for (i, line) in lines.iter().enumerate() {
-            c.text(
-                x + 13,
-                y + 7 + 25 * i as i32,
-                360,
-                24,
-                if i == 0 { 15 } else { 13 },
-                if i == 0 { color } else { WHITE },
-                line,
-                false,
-            );
-        }
+        draw_tip(c, x, y, color, &lines);
     }
 }
+
+fn draw_tip(c: &Canvas, x: i32, y: i32, color: u32, lines: &[String]) {
+    let height = 13 + 25 * lines.len() as i32;
+    let y = if y > 180 { y - height - 6 } else { y + 28 };
+    c.rect(x, y, 386, height, 12, 0x414f63);
+    c.rect(x + 1, y + 1, 384, height - 2, 11, 0x111921);
+    for (i, line) in lines.iter().enumerate() {
+        c.text(
+            x + 13,
+            y + 7 + 25 * i as i32,
+            360,
+            24,
+            if i == 0 { 15 } else { 13 },
+            if i == 0 { color } else { WHITE },
+            line,
+            false,
+        );
+    }
+}
+
 #[test]
 fn status_icons_distinguish_approximate_and_verified() {
+    assert_eq!(indicator(Phase::Native).0, "🚀");
     assert_ne!(
         indicator(Phase::Verified).1,
         indicator(Phase::Approximate).1
     );
     for phase in [
+        Phase::Native,
         Phase::Direct,
         Phase::Capture,
         Phase::Checking,

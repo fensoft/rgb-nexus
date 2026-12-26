@@ -1,5 +1,5 @@
 pub(super) use super::native::Category;
-use super::{store::imports, Value};
+use super::store::imports;
 use std::{
     fs,
     path::PathBuf,
@@ -26,6 +26,7 @@ pub struct Listing {
     pub origins: Vec<usize>,
     pub source: usize,
     unsupported: bool,
+    pub native: bool,
     pub title: String,
     pub repo: String,
     pub url: String,
@@ -77,6 +78,7 @@ impl Listing {
             origins: vec![source],
             source,
             unsupported: false,
+            native: false,
             search: format!("{} lightscript local", script.title.to_lowercase()),
             title: script.title,
             repo: "Lightscript".into(),
@@ -92,7 +94,7 @@ impl Listing {
     }
 
     pub fn downloadable(&self) -> bool {
-        self.local.is_none() && self.missing_api().is_none()
+        !self.native && self.local.is_none() && self.missing_api().is_none()
     }
     pub fn variants(&self) -> impl Iterator<Item = &Self> {
         std::iter::once(self).chain(self.aliases.iter())
@@ -164,6 +166,11 @@ impl Listing {
     }
 
     fn refresh(&mut self) {
+        if self.native {
+            self.local = Some(format!("market:{}", self.key));
+            self.preview = super::builtin::by_key(&self.key).map(|card| card.preview);
+            return;
+        }
         self.preview = fs::read(cache().join(format!("{}.rgb", self.key)))
             .ok()
             .filter(|v| v.len() == 261)
@@ -229,6 +236,9 @@ impl Market {
             .rows
             .iter()
             .position(|r| r.local.as_ref() == Some(&name))?;
+        if self.rows[index].native {
+            return None;
+        }
         if name.starts_with("user:") {
             if imports::remove(&name).is_err() {
                 self.rows[index].reason = "Désinstallation impossible".into();
@@ -387,22 +397,18 @@ impl Market {
         Self::for_profile(&super::Profile::parse("{}"))
     }
     pub fn for_profile(profile: &super::Profile) -> Self {
-        let data: Value =
-            serde_json::from_str(include_str!("../../../assets/catalogs/lightscripts.json"))
-                .expect("catalogue JSON");
-        let pixels: Vec<Value> =
-            serde_json::from_str(include_str!("../../../assets/catalogs/pixelblaze.json")).unwrap();
-        let packs: Vec<Value> =
-            serde_json::from_str(include_str!("../../../assets/catalogs/packs.json")).unwrap();
+        Self::catalog(profile, |key| super::builtin::by_key(key).is_some())
+    }
+    #[cfg(test)]
+    pub(crate) fn without_native_modules() -> Self {
+        Self::catalog(&super::Profile::default(), |_| false)
+    }
+    fn catalog(profile: &super::Profile, is_native: impl Fn(&str) -> bool) -> Self {
         let mut seen = std::collections::HashSet::new();
         let mut rows: Vec<Listing> = Vec::new();
-        let mut groups = std::collections::HashMap::<(&str, Category), usize>::new();
-        for r in data["effects"]
-            .as_array()
-            .unwrap()
+        let mut groups = std::collections::HashMap::<(&str, Category, bool), usize>::new();
+        for r in super::store::catalog()
             .iter()
-            .chain(&pixels)
-            .chain(&packs)
             .filter(|r| seen.insert(r["sha256"].as_str().unwrap()))
         {
             let field = |k: &str| r[k].as_str().unwrap_or_default().to_owned();
@@ -414,6 +420,7 @@ impl Market {
                 aliases: vec![],
                 origins: vec![source],
                 source,
+                native: is_native(r["sha256"].as_str().unwrap()),
                 unsupported: r["unsupported"] == true,
                 key: field("sha256"),
                 reason: String::new(),
@@ -435,7 +442,7 @@ impl Market {
             };
             row.refresh();
             if let Some(recipe) = r["recipe"].as_str() {
-                let id = (recipe, row.category);
+                let id = (recipe, row.category, row.native);
                 if let Some(&j) = groups.get(&id) {
                     rows[j].merge(row, profile);
                     continue;
@@ -468,10 +475,12 @@ impl Market {
         }
         row.variant(self.source)
     }
+    pub fn marketplace_rows(&self) -> impl Iterator<Item = &Listing> {
+        self.rows.iter().filter(|row| !row.native)
+    }
     pub fn matches(&self) -> Vec<&Listing> {
         let q = self.query.to_lowercase();
-        self.rows
-            .iter()
+        self.marketplace_rows()
             .filter(|r| self.source == 0 || r.origins.contains(&self.source))
             .filter(|r| match self.filter {
                 1 => r.category == Category::Audio,
@@ -557,7 +566,8 @@ mod tests {
         assert!(store::load(&format!("user:{}", id[5..].to_uppercase())).is_err());
         assert!(store::load(&format!("market:{}", &id[5..])).is_err());
         let copy = cache().join("imports").join(format!("{}.json", &id[5..]));
-        let mut data: Value = serde_json::from_slice(&fs::read(&copy).unwrap()).unwrap();
+        let mut data: serde_json::Value =
+            serde_json::from_slice(&fs::read(&copy).unwrap()).unwrap();
         data["html"] = "modified".into();
         fs::write(&copy, data.to_string()).unwrap();
         assert!(store::load(&id).is_err());
@@ -630,7 +640,7 @@ mod tests {
     #[test]
     #[ignore = "requires network and marketplace cache"]
     fn install_from_market() {
-        let mut m = Market::new();
+        let mut m = Market::without_native_modules();
         let key = m
             .rows
             .iter()
@@ -651,7 +661,7 @@ mod tests {
     use super::*;
     #[test]
     fn recipe_groups() {
-        let mut m = Market::new();
+        let mut m = Market::without_native_modules();
         let groups: Vec<_> = m
             .rows
             .iter()
@@ -680,7 +690,7 @@ mod tests {
     }
     #[test]
     fn filters() {
-        let mut m = Market::new();
+        let mut m = Market::without_native_modules();
         let total = m.rows.len();
         assert!(total > 100);
         assert!(m.rows.iter().all(|r| r.url.starts_with("https://")
@@ -712,7 +722,7 @@ mod tests {
 
 #[test]
 fn category_filters_separate_visual_and_reactive_scripts() {
-    let mut m = Market::new();
+    let mut m = Market::without_native_modules();
     m.filter = 4;
     let hits = m.matches();
     for title in ["Foudre", "Hardware Monitor", "Carte de chaleur", "Sonar"] {
@@ -746,4 +756,41 @@ fn imported_categories_use_the_script_not_comments_or_listener_order() {
         });
         assert_eq!(listing.category, want);
     }
+}
+
+#[test]
+fn rust_revisions_are_library_only_even_for_aliases() {
+    let mut m = Market::new();
+    let available = m.matches();
+    assert!(available.iter().all(|r| !r.native));
+    assert_eq!(
+        available.len() + m.rows.iter().filter(|r| r.native).count(),
+        m.rows.len()
+    );
+    assert!(available.iter().any(|r| r.title == "Random Pack"));
+    let row = m
+        .rows
+        .iter()
+        .find(|r| {
+            r.variants()
+                .any(|v| v.title == "Gravimeter" && v.repo == "WLED")
+        })
+        .unwrap();
+    let id = format!("market:{}", row.key);
+    let key = row.key.clone();
+    assert_eq!(row.local.as_ref(), Some(&id));
+    assert!(row
+        .variants()
+        .all(|v| v.local.is_some() && !v.downloadable()));
+    for filter in 0..=4 {
+        m.filter = filter;
+        for (src, title) in [(0, ""), (3, "Gravimeter"), (4, "Magnitude")] {
+            m.source = src;
+            m.query = title.into();
+            assert!(!m.matches().iter().any(|r| r.owns(&id)));
+        }
+    }
+    m.install(key);
+    assert!(m.pending.is_none());
+    assert!(m.uninstall(id).is_none());
 }

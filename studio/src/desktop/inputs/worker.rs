@@ -10,8 +10,8 @@ pub(super) fn elapsed_ms(delta: Duration, paused: bool, speed: u16) -> f64 {
     }
 }
 
-// Each worker owns a QuickJS context and clock. A parameter edit replaces the
-// context, never the thread; only an installation revision reopens the file.
+// A worker owns one native instance or one live QuickJS context. A parameter
+// edit replaces the instance, not the thread; a remap only changes sampling.
 #[derive(Default)]
 pub(super) struct Script {
     pub(super) cache: loops::Cache,
@@ -22,11 +22,99 @@ pub(super) struct Script {
     eligibility: Option<Result<&'static str, &'static str>>,
     source: Option<(u64, Result<Arc<str>, String>)>,
     renderer: Option<(Arc<Value>, native::Renderer)>,
+    light: Option<(Arc<Value>, lights::Instance)>,
+    compiled: Option<(Arc<Value>, compiled::Instance)>,
     capture: Option<Arc<audio::Capture>>,
     pub(super) t: f64,
 }
 
+fn audio_input(capture: &mut Option<Arc<audio::Capture>>, needed: bool) -> Value {
+    if !needed {
+        *capture = None;
+        return Value::Null;
+    }
+    if capture.is_none() {
+        *capture = audio::Capture::open();
+    }
+    capture
+        .as_ref()
+        .map_or_else(audio::silence, |a| a.snapshot())
+}
+
 impl Script {
+    #[cfg(test)]
+    pub(super) fn is_native_only(&self) -> bool {
+        (self.compiled.is_some() || self.light.is_some())
+            && self.renderer.is_none()
+            && self.job.is_none()
+            && self.eligibility.is_none()
+    }
+
+    fn reuses_native(&self, values: &Arc<Value>) -> bool {
+        self.light
+            .as_ref()
+            .is_some_and(|(v, _)| Arc::ptr_eq(v, values))
+            || self
+                .compiled
+                .as_ref()
+                .is_some_and(|(v, _)| Arc::ptr_eq(v, values))
+    }
+
+    // Resolve immutable, compiled catalog revisions before touching the
+    // Marketplace cache. Imported scripts and unsupported parameter sets
+    // still require a verified source and the regular admission checks.
+    fn resolve(&mut self, id: &str, load: Loader, c: &Control) -> Result<(), String> {
+        if let Some(card) = builtin::by_id(id) {
+            self.compiled = None;
+            self.light = None;
+            match card.renderer {
+                builtin::Renderer::Compiled(info) => {
+                    self.compiled =
+                        compiled::Instance::new(info, &c.values).map(|fx| (c.values.clone(), fx));
+                }
+                builtin::Renderer::Canvas(info) => {
+                    self.light = lights::Instance::from_fields(info, &card.fields, &c.values)
+                        .map(|fx| (c.values.clone(), fx));
+                }
+            }
+            if self.compiled.is_some() || self.light.is_some() {
+                self.source = None;
+                return Ok(());
+            }
+        }
+        if self
+            .source
+            .as_ref()
+            .is_none_or(|(rev, _)| *rev != c.revision)
+        {
+            let source = load(id).map(Arc::<str>::from);
+            if self.source.as_ref().is_some_and(|(_, old)| *old != source) {
+                self.renderer = None;
+                self.compiled = None;
+                self.light = None;
+                self.t = 0.;
+            }
+            self.eligibility = None;
+            self.source = Some((c.revision, source));
+        }
+        let source = self
+            .source
+            .as_ref()
+            .unwrap()
+            .1
+            .as_ref()
+            .map_err(Clone::clone)?;
+        // An unrelated catalog change need not restart an unchanged import.
+        if self.reuses_native(&c.values) {
+            return Ok(());
+        }
+        self.compiled = compiled::for_source(source)
+            .and_then(|info| compiled::Instance::new(info, &c.values))
+            .map(|fx| (c.values.clone(), fx));
+        self.light = lights::Instance::new(source, &c.values).map(|fx| (c.values.clone(), fx));
+        Ok(())
+    }
+
     pub(super) fn frame(
         &mut self,
         id: &str,
@@ -39,27 +127,8 @@ impl Script {
             .source
             .as_ref()
             .is_some_and(|(rev, _)| *rev != c.revision);
-        if self
-            .source
-            .as_ref()
-            .is_none_or(|(rev, _)| *rev != c.revision)
-        {
-            let source = load(id).map(Arc::<str>::from);
-            if self.source.as_ref().is_some_and(|(_, old)| *old != source) {
-                self.renderer = None;
-                self.t = 0.;
-            }
-            self.eligibility = source.as_deref().ok().map(native::admission);
-            self.source = Some((c.revision, source));
-        }
-        let source = self
-            .source
-            .as_ref()
-            .unwrap()
-            .1
-            .as_ref()
-            .map_err(Clone::clone)?;
         let output = c.layout.as_ref().map(|l| &l.output);
+        let reuse_native = self.reuses_native(&c.values);
         if self
             .token
             .as_ref()
@@ -82,20 +151,76 @@ impl Script {
                 "Points LED modifiés"
             };
             self.job = None;
-            self.cache = match self.eligibility {
-                Some(Ok(admission)) => {
-                    let mut cache = loops::Cache::new(output.map_or(87, Vec::len), loops::LIMIT);
-                    if cache.status.reason.is_empty() {
-                        cache.status.reason = if reason.is_empty() { admission } else { reason };
+            if !reuse_native || revised {
+                self.resolve(id, load, c)?;
+            }
+            if self.compiled.is_some() || self.light.is_some() {
+                self.renderer = None;
+                self.eligibility = None;
+                self.cache = loops::Cache::default();
+                self.cache.status.phase = loops::Phase::Native;
+                self.cache.status.accepts_taps =
+                    self.light.as_ref().is_some_and(|(_, l)| l.info.taps);
+                self.started = None;
+            } else {
+                let source = self
+                    .source
+                    .as_ref()
+                    .unwrap()
+                    .1
+                    .as_ref()
+                    .map_err(Clone::clone)?;
+                self.cache = match *self
+                    .eligibility
+                    .get_or_insert_with(|| native::admission(source))
+                {
+                    Ok(admission) => {
+                        let mut cache =
+                            loops::Cache::new(output.map_or(87, Vec::len), loops::LIMIT);
+                        if cache.status.reason.is_empty() {
+                            cache.status.reason =
+                                if reason.is_empty() { admission } else { reason };
+                        }
+                        cache
                     }
-                    cache
-                }
-                Some(Err(reason)) => loops::Cache::direct(reason),
-                None => loops::Cache::direct("Script indisponible"),
-            };
-            self.started =
-                (!c.paused && self.cache.searching()).then(|| precompute::Start::new(self.t));
+                    Err(reason) => loops::Cache::direct(reason),
+                };
+                self.started =
+                    (!c.paused && self.cache.searching()).then(|| precompute::Start::new(self.t));
+            }
             self.token = Some(c.invalid.clone());
+        }
+        if let Some((_, effect)) = &mut self.light {
+            let audio = audio_input(&mut self.capture, effect.needs_audio());
+            return Ok(if let Some(l) = &c.layout {
+                let points = if effect.info.dense {
+                    &l.output
+                } else {
+                    &l.points
+                };
+                l.expand(effect.frame(self.t, &audio, c.tap, points, c.paused))
+            } else {
+                let points = models::centers(&layout(), &Profile::default());
+                models::expand(
+                    effect.frame(self.t, &audio, c.tap, &points, c.paused)[..87]
+                        .try_into()
+                        .unwrap(),
+                )
+            });
+        }
+        if let Some((_, effect)) = &mut self.compiled {
+            let default_points;
+            let points = if let Some(layout) = &c.layout {
+                layout.points.as_slice()
+            } else {
+                default_points = models::centers(&layout(), &Profile::default());
+                &default_points[..87]
+            };
+            if c.paused && reuse_native {
+                return Ok(effect.sample(points));
+            }
+            let audio = audio_input(&mut self.capture, effect.info.audio);
+            return Ok(effect.frame(self.t, &audio, native::pack_clock(effect.info), points));
         }
         if self
             .job
@@ -112,6 +237,13 @@ impl Script {
                 None => frame.to_vec(),
             });
         }
+        let source = self
+            .source
+            .as_ref()
+            .unwrap()
+            .1
+            .as_ref()
+            .map_err(Clone::clone)?;
         let reload = self.renderer.as_ref().is_none_or(|(values, render)| {
             !Arc::ptr_eq(values, &c.values) || output.is_some_and(|p| render.needs_reload(p))
         });
@@ -136,17 +268,7 @@ impl Script {
                 return Ok(layout.expand(render.resample(layout.sites(render))));
             }
         }
-        if render.audio.get() && self.capture.is_none() {
-            self.capture = audio::Capture::open();
-        }
-        let audio = if render.audio.get() {
-            self.capture
-                .as_ref()
-                .map_or_else(audio::silence, |a| a.snapshot())
-        } else {
-            self.capture = None;
-            Value::Null
-        };
+        let audio = audio_input(&mut self.capture, render.audio.get());
         let colors = match &c.layout {
             Some(l) => l.expand(render.tick_at(self.t, &audio, c.tap, l.sites(render))?),
             None => models::expand(render.tick(self.t, &audio, c.tap)?),

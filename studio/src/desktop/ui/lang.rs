@@ -46,6 +46,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Rendu natif Rust","Native Rust rendering"),("Sans QuickJS, précalcul ni cache de boucle","No QuickJS, precomputation or loop cache"),
  ("Précalcul","Precomputation"),("simulées","simulated"),("Précalcul en attente","Precomputation queued"),("Précalcul interrompu","Precomputation interrupted"),("Précalcul indisponible","Precomputation unavailable"),
  ("Tableaux locaux vérifiés","Reviewed local arrays"),("Matrices locales vérifiées","Reviewed local grids"),("Fonctions locales vérifiées","Reviewed local functions"),("Paramètres locaux vérifiés","Reviewed local parameters"),("Objets locaux vérifiés","Reviewed local objects"),("Écouteur jamais activé","Unused event listener"),("Animation autonome","Autonomous animation"),("Interaction et horloge","Interaction and clock"),
  ("Accès moteur non vérifié","Unverified engine access"),

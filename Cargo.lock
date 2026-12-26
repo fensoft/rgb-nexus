@@ -2583,6 +2583,7 @@ version = "1.1.0"
 dependencies = [
  "base64",
  "cc",
+ "chrono",
  "cpal",
  "csscolorparser",
  "fontdue",
@@ -3548,6 +3549,7 @@ name = "rgb-hub"
 version = "1.1.0"
 dependencies = [
  "base64",
+ "chrono",
  "core-foundation-sys",
  "crc32fast",
  "hidapi",
@@ -3556,6 +3558,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serialport",
+ "sha2",
  "tiny_http",
  "tungstenite",
  "ureq",
@@ -4527,6 +4530,18 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "transpiler"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tree-sitter",
+ "tree-sitter-javascript",
+]
 
 [[package]]
 name = "transpose"

@@ -13,6 +13,7 @@ type Rgb = [u8; 3];
 pub(crate) enum Phase {
     #[default]
     Direct,
+    Native,
     Capture,
     Checking,
     Verified,
@@ -21,6 +22,7 @@ pub(crate) enum Phase {
 #[derive(Default, Clone, Copy, Debug)]
 pub(crate) struct Status {
     pub phase: Phase,
+    pub accepts_taps: bool,
     pub elapsed_ms: f64,
     pub captured_ms: f64,
     pub loop_ms: f64,

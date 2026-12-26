@@ -4,3 +4,8 @@ assets/**/*.html -text
 *.bin binary
 *.ico binary
 *.sh text eol=lf
+
+# Local Rust source manifests are byte-exact on Windows too.
+effects/**/*.rs text eol=lf
+effects/*.sha256 text eol=lf
+src/effects/compiled/ascii.rs text eol=lf

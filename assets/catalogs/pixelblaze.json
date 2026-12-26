@@ -33,6 +33,7 @@
   "url": "https://patterns.electromage.com/pattern/zsKxPZHLmNkpjqWvL",
   "audio": false,
   "sha256": "6f3245e50ee3f586cee050615ac6443fcac37033ea7c4fb566be8b02222a1ed3",
+  "patternAuthor": "Jeff Vyduna",
   "license": "Pixelblaze JS"
  },
  {
@@ -167,6 +168,10 @@
   "url": "https://patterns.electromage.com/pattern/b6QB2wwGTmxrDJMBd",
   "audio": false,
   "sha256": "5dccbd1d0ed23d32e476b49f96b604c30a63a5e8416343c007dbe0c4f691fcda",
+  "gitAuthor": "zranger1",
+  "gitCommit": "7bc93b37ceca33ba5c575a201e93210d3dd21d1c",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/linedancer2D.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -214,6 +219,7 @@
   "url": "https://patterns.electromage.com/pattern/WqPXx7uBwDsYwwJmx",
   "audio": false,
   "sha256": "084e2d99bf48af4733db999f3b6f8bc6013f9d19deb55c4ca19f7caf76c5056c",
+  "patternAuthor": "David Kindred",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -255,6 +261,10 @@
   "url": "https://patterns.electromage.com/pattern/bEdTMdnYZvoHonkmm",
   "audio": false,
   "sha256": "f885527a946c142e62bbbf0a4274de2bd29c4f8e369a7c62dac3e589967746e6",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "c16cfdc174fca081d84a31d674bb9c0e7737a74a",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "LuxLavalier/perlin-kaleidoscope-2d.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -312,6 +322,10 @@
   "url": "https://patterns.electromage.com/pattern/RKuhMbPBfavML737t",
   "audio": false,
   "sha256": "01e0f7660d0ab00a2539208e019905d695ebc6c964908033749d12851a8828d9",
+  "gitAuthor": "zranger1",
+  "gitCommit": "a8241e6af43d13c072717bcdd1e84499f86d0683",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "voronoimix2D.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -397,6 +411,10 @@
   "url": "https://patterns.electromage.com/pattern/EhA8fr9WHBPTf92rZ",
   "audio": false,
   "sha256": "cc1008527fc6f7048bab3e1a79b7e9c3aa6b85402a13f98a29aea9fbe5f0ebd8",
+  "gitAuthor": "zranger1",
+  "gitCommit": "b04e4a27c6de0cbcd488c247876a3bca8885a69d",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "bouncer3D.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -456,6 +474,10 @@
   "url": "https://patterns.electromage.com/pattern/gHXWPveywRt8Eo2fF",
   "audio": false,
   "sha256": "028111058fee4bab06687d5de839ebacb7e93806089248777ce206ce096e6ec3",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "037ca0c886975ddf10c1c6682987df739fa944bd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "Experimental/perlin-fire-wind-tunnel.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -466,6 +488,10 @@
   "url": "https://patterns.electromage.com/pattern/jp7dq47XpcYq2JztT",
   "audio": false,
   "sha256": "a360ddf81d79d07ea31b9500bd3857184e340de94b642691a04c027bfea0cca7",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "92ef59cf45a37ffbe0a86d415b50dd9bd1b05e6b",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/palette-blending-demo.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -496,6 +522,10 @@
   "url": "https://patterns.electromage.com/pattern/w2BcxzPJYEmuwoimz",
   "audio": false,
   "sha256": "babb236ea92b28e445d2de137e16b20cb6c6f572e4e2ebca2ff8d0b1705630f4",
+  "gitAuthor": "zranger1",
+  "gitCommit": "6592eeaf4e4d9e269b7cd570bc64d9a6fe731cfd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/icefloes2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -505,6 +535,10 @@
   "url": "https://patterns.electromage.com/pattern/yfyrMr8XribsGinBf",
   "audio": false,
   "sha256": "adabb0536acdffb678b1e42a5567e46fc0659a9efd988594cd189354dca71df3",
+  "gitAuthor": "zranger1",
+  "gitCommit": "c8f3a1a191b746098caad5ca8f4860767e75f8e2",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "multisegmentdemo.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -532,6 +566,7 @@
   "url": "https://patterns.electromage.com/pattern/hRKrNtdnFHfEpLAyp",
   "audio": false,
   "sha256": "019b0f0e6adfaf12173ac76d283d619a1b791d7907e80020b1cf6b64451d6c6d",
+  "patternAuthor": "Scott Balay",
   "license": "Pixelblaze JS"
  },
  {
@@ -541,6 +576,7 @@
   "url": "https://patterns.electromage.com/pattern/2n93mJRCoquZQddnB",
   "audio": false,
   "sha256": "aeba8d2e541f8e4ae4a9b9c87a619690dac4b4fa61367ddde508c466f8c90122",
+  "patternAuthor": "Mark Greenway",
   "license": "Pixelblaze JS"
  },
  {
@@ -568,6 +604,10 @@
   "url": "https://patterns.electromage.com/pattern/zt7EPKbLDtvowhLcT",
   "audio": false,
   "sha256": "ce547e5db73ef29546938f4581903898c38418c1b5609bb06fe984e7da3f01bc",
+  "gitAuthor": "zranger1",
+  "gitCommit": "6592eeaf4e4d9e269b7cd570bc64d9a6fe731cfd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/mandelbrot2D.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -851,6 +891,10 @@
   "url": "https://patterns.electromage.com/pattern/9RaWKrtdaqsTMN8to",
   "audio": false,
   "sha256": "02064e18b527b8ec616367a294f76d01ea91275e704b518a34ab01df76fda19b",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "1e035748b9d72fd96a6189e289fc995a9adb5d15",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/blue-holiday-candle2d.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -871,6 +915,10 @@
   "url": "https://patterns.electromage.com/pattern/qQbHfjbMeCXZCx7Cg",
   "audio": false,
   "sha256": "9bc052d4148aa5d760c9cc7137b3e3518571a8c739cf6ce2462a25cd95dd9b0a",
+  "gitAuthor": "zranger1",
+  "gitCommit": "d875999a6d3b53c002d534c836d55612aa25d5c5",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/stairmaster2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -951,6 +999,7 @@
   "url": "https://patterns.electromage.com/pattern/TWpdYdkQyqTLoZyaK",
   "audio": false,
   "sha256": "c1033a829715100634b3ee34d1d98bf60b9eee9e63905d9bf243c0f92da7e52a",
+  "patternAuthor": "Parker Holley",
   "license": "Pixelblaze JS"
  },
  {
@@ -1037,6 +1086,10 @@
   "url": "https://patterns.electromage.com/pattern/88jB89jqQojktXgc4",
   "audio": false,
   "sha256": "3e7b48b617b79cca3dd910bf13ccbb7c0f399975aa231df487c8432b4fef32f9",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "c259deb07daac45e9e62de14aff1bce1fda1ec00",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "Experimental/bubble-column.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -1055,6 +1108,10 @@
   "url": "https://patterns.electromage.com/pattern/Pdvxh3xzAtvmanwLf",
   "audio": false,
   "sha256": "45b16fbe4ced5587d1a4bd7fceb1f075eb3f19c18bff68c4f0b5f4e23c96721c",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "60d533daee434ab169ebd45d8735f52a0c4a3367",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/crawling-spider-2d.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -1369,6 +1426,10 @@
   "url": "https://patterns.electromage.com/pattern/RQp3pFEYDuRvwanPk",
   "audio": false,
   "sha256": "124c504cae7556627ed9be8373fb4eb0161b74fcea9e394f51472a75af88424c",
+  "gitAuthor": "zranger1",
+  "gitCommit": "0dd297a4beae7069f68d50932f7e74b96bcd95c3",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "raindrops2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -1557,6 +1618,10 @@
   "url": "https://patterns.electromage.com/pattern/SCwdLkm9BfNxFncaq",
   "audio": false,
   "sha256": "19b3f0f1ec5616ed37cd0a750e38c7e7af16a28d532eef85609976e07e271b42",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "3d909ee7561d50ff30cd53555596292436db208e",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/blue-holiday-star2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -1632,6 +1697,10 @@
   "url": "https://patterns.electromage.com/pattern/WFPiYhECcWdrBng6z",
   "audio": false,
   "sha256": "44da2bd544c10ed61c380493d1f61260b96479e8b4d34ddd876d57bab669a70e",
+  "gitAuthor": "zranger1",
+  "gitCommit": "6592eeaf4e4d9e269b7cd570bc64d9a6fe731cfd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/infinityflower.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -1681,6 +1750,10 @@
   "url": "https://patterns.electromage.com/pattern/gyf6DBnqCp2v83LDi",
   "audio": false,
   "sha256": "eefa375e30507efc0db3874eb2e05a694e1b8b4864da2079ba49a90eba4e4480",
+  "gitAuthor": "zranger1",
+  "gitCommit": "6592eeaf4e4d9e269b7cd570bc64d9a6fe731cfd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "1D/cellularautomata1D.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -1690,6 +1763,7 @@
   "url": "https://patterns.electromage.com/pattern/t92mezvhbR55x8Xvj",
   "audio": false,
   "sha256": "9a64b1d7e8c21c03ffbceb579c2f69c1f8519786a6c8c92023ce75ca380cea84",
+  "patternAuthor": "Christopher Masto",
   "license": "Pixelblaze JS"
  },
  {
@@ -1803,6 +1877,7 @@
   "url": "https://patterns.electromage.com/pattern/9LtYRa82vwe8H3K5R",
   "audio": false,
   "sha256": "9061d624080f5afde236aed483f4c268f5650261939811609f1f620b343cb268",
+  "patternAuthor": "Drew Macrae",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -2444,6 +2519,10 @@
   "url": "https://patterns.electromage.com/pattern/3RHd7JN2E9Se8nSB8",
   "audio": false,
   "sha256": "a331c3ab36ced0f8c24ced036785bc2fa95c73bb374c09990d38c6ee129ea933",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "93403acae765bc876e8db21426d6631a169fc43d",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/rainstorm2d.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },
@@ -2554,6 +2633,10 @@
   "url": "https://patterns.electromage.com/pattern/7M63KwCJafiLoMWFQ",
   "audio": false,
   "sha256": "277a8265ab6e30594d0820b4a2862c7abce820e494fb58c245b2115822a9870d",
+  "gitAuthor": "zranger1",
+  "gitCommit": "6592eeaf4e4d9e269b7cd570bc64d9a6fe731cfd",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/matrixgreenwaterfall2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -2574,6 +2657,10 @@
   "url": "https://patterns.electromage.com/pattern/BLoNqhSoqdumsvibM",
   "audio": false,
   "sha256": "8402a3e977420076f97d82ea51cf2e3ab34655582d08c91c16584ed7d1ceae02",
+  "gitAuthor": "zranger1",
+  "gitCommit": "837c8818ef09ef8080c0f9705a17c7880581dd90",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "spinwheel2d.js",
   "license": "Pixelblaze JS"
  },
  {
@@ -2849,6 +2936,10 @@
   "url": "https://patterns.electromage.com/pattern/7bqSEZdvPK42pCNyA",
   "audio": false,
   "sha256": "bf3f435c54173663065ab2f653c417eef37cfb1ff606a7c2f878968313022883",
+  "gitAuthor": "ZRanger1",
+  "gitCommit": "2b2443d47f90eb48e8a87e5fa6921dbc76937fff",
+  "gitRepo": "zranger1/PixelblazePatterns",
+  "gitPath": "2D_and_3D/dire-spider-2d.js",
   "license": "Pixelblaze JS",
   "helpers": true
  },

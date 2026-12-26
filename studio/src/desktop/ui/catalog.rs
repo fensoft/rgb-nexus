@@ -168,8 +168,10 @@ impl Market {
                 "{} {}   /   {}     ·     {} {}",
                 hits.len(),
                 tr("résultats"),
-                self.rows.len(),
-                self.rows.iter().filter(|r| r.local.is_some()).count(),
+                self.marketplace_rows().count(),
+                self.marketplace_rows()
+                    .filter(|r| r.local.is_some())
+                    .count(),
                 tr("installés")
             )
         };

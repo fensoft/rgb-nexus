@@ -8,6 +8,10 @@ pub(super) mod reactive;
 mod worker;
 
 #[cfg(test)]
+mod pack_tests;
+#[cfg(test)]
+mod pixel_tests;
+#[cfg(test)]
 mod tests;
 
 pub(super) struct ScriptLayout {
@@ -127,6 +131,7 @@ impl Control {
             if changed {
                 self.values = Arc::new(values.clone());
             }
+            self.tap = None;
             self.revision = revision;
             self.layout = layout.cloned();
             self.latest = None;
@@ -139,7 +144,7 @@ impl Control {
     fn interact(&mut self, point: [u16; 2]) {
         // Preview taps are broadcast to all layers. Only live scripts can
         // register a handler; never evict their autonomous neighbours.
-        if self.status.phase != loops::Phase::Direct {
+        if self.status.phase != loops::Phase::Direct && !self.status.accepts_taps {
             return;
         }
         self.tap = Some(point);

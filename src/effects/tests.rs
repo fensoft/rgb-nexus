@@ -89,3 +89,32 @@ fn new_effects_have_contrast_in_thumbnails_and_motion_on_strips() {
         );
     }
 }
+
+#[test]
+fn registered_rainbow_preserves_legacy_samples_and_pack_ids_are_unique() {
+    let mut ids = HashSet::new();
+    let mut hashes = HashSet::new();
+    for info in compiled::REGISTRY {
+        assert!(ids.insert(info.id), "duplicate {}", info.id);
+        if let Some(hash) = info.sha256 {
+            assert!(hashes.insert(hash), "duplicate {hash}");
+            assert_eq!(hash.len(), 64);
+        }
+    }
+    let info = compiled::REGISTRY
+        .iter()
+        .find(|i| i.id == "rainbow")
+        .unwrap();
+    let mut rainbow = (info.create)();
+    rainbow.update(&compiled::Context {
+        now_ms: 2500.,
+        audio: &serde_json::Value::Null,
+        clock: [0, 0],
+    });
+    for p in compiled::grid_points() {
+        assert_eq!(
+            rainbow.render(*p),
+            EFFECTS[0].at(2.5, p.i as usize, p.x as f32, p.y as f32)
+        );
+    }
+}

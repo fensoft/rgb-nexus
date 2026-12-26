@@ -341,18 +341,71 @@ pub fn has_script(src: &str) -> bool {
         .captures_iter(src)
         .any(|cap| !cap[1].trim().is_empty())
 }
+pub(super) fn pack_fields(info: &compiled::EffectInfo) -> Vec<Value> {
+    info.parameters.iter().map(|p|{
+        let mut field=json!({"property":p.key,"type":p.kind,"label":p.label,"default":p.default.to_string()});
+        if p.kind=="boolean"{
+            field["default"]=json!((p.default!=0).to_string());
+            field["initial"]=json!(p.default!=0);
+        }else{
+            field["initial"]=json!(f64::from(p.default));
+            field["min"]=json!(p.min.to_string());
+            field["max"]=json!(p.max.to_string());
+        }
+        field
+    }).collect()
+}
+pub(super) fn pack_clock(info: &compiled::EffectInfo) -> [u8; 2] {
+    if !info.clock {
+        return [0, 0];
+    }
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    [
+        (seconds % 60) as u8,
+        (crate::platform::local_minute() % 60) as u8,
+    ]
+}
+
 pub fn probe(src: &str) -> Result<Frame, String> {
-    let r = Renderer::load(src, &Value::Null)?;
+    // Previews during installation use exactly the same backend as playback.
+    let mut effect =
+        compiled::for_source(src).and_then(|info| compiled::Instance::new(info, &Value::Null));
+    let mut light = lights::Instance::new(src, &Value::Null);
+    let js = if effect.is_none() && light.is_none() {
+        Some(Renderer::load(src, &Value::Null)?)
+    } else {
+        None
+    };
+    let points = models::centers(&layout(), &Profile::default());
     let signal =
         json!({"freq":(0..200).map(|i|50+i%170).collect::<Vec<_>>(),"level":-12,"density":0.55});
     let mut best = [[0; 3]; 87];
     let mut score = 0;
     for i in 0..12 {
-        let f = r.tick(
-            16. + i as f64 * 50.,
-            &signal,
-            (i == 1).then_some([160, 100]),
-        )?;
+        let time = 16. + i as f64 * 50.;
+        let f: Frame = if let Some(native) = &mut effect {
+            native
+                .frame(time, &signal, pack_clock(native.info), &points[..87])
+                .try_into()
+                .unwrap()
+        } else if let Some(light) = &mut light {
+            light.frame(
+                time,
+                &signal,
+                (i == 1).then_some([160, 100]),
+                &points,
+                false,
+            )[..87]
+                .try_into()
+                .unwrap()
+        } else {
+            js.as_ref()
+                .unwrap()
+                .tick(time, &signal, (i == 1).then_some([160, 100]))?
+        };
         let n = f.iter().flatten().map(|&x| x as usize).sum::<usize>();
         if n > score {
             score = n;
@@ -574,7 +627,7 @@ mod tests {
     #[test]
     #[ignore = "local installed catalog"]
     fn audit() {
-        let m = market::Market::new();
+        let m = market::Market::without_native_modules();
         let report = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/native-audit.tsv");
         fs::create_dir_all(report.parent().unwrap()).unwrap();
         let mut n = 0;
@@ -637,7 +690,7 @@ fn smoke_test_installed_loop_candidates() {
         }
         Ok(())
     }
-    let m = market::Market::new();
+    let m = market::Market::without_native_modules();
     let mut failures = vec![];
     let mut tested = 0;
     let points = models::centers(&layout(), &Profile::default());
@@ -646,7 +699,10 @@ fn smoke_test_installed_loop_candidates() {
             continue;
         };
         let html = store::load_installed(id).unwrap();
-        if admission(&html).is_err() {
+        if compiled::for_source(&html).is_some()
+            || lights::for_source(&html).is_some()
+            || admission(&html).is_err()
+        {
             continue;
         }
         tested += 1;
@@ -683,4 +739,35 @@ fn simulated_clock_preserves_epoch_and_runs_timers_in_effect_time() {
             )
             .unwrap())
     });
+}
+
+#[test]
+fn pixelblaze_sort_direction_matches_quickjs() {
+    let renderer = Renderer::load(
+        "<script>const items=[60,19,68]; items.sort((a,b)=>a<b?-1:0);</script>",
+        &Value::Null,
+    )
+    .unwrap();
+    let result = renderer
+        .ctx
+        .with(|ctx| ctx.eval::<Vec<u32>, _>("items").unwrap());
+    let buf = compiled::patterns::Buffer::from_vec(vec![60., 19., 68.]);
+    buf.sort_by(|x, y| if x < y { -1. } else { 0. });
+    assert_eq!(
+        result,
+        (0..3).map(|i| buf.get(i as f64) as u32).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+#[ignore = "requires installed and promoted Lightscripts"]
+fn native_lightscript_install_preview_never_evaluates_javascript() {
+    let source =
+        store::load("market:b745446be6ac5d34b8babf13ae43b41a48e4dba62fe041051a07208e2dafb99c")
+            .unwrap();
+    let before = EVAL_CALLS.with(|calls| calls.get());
+    assert_eq!(probe(&source).unwrap(), [[255, 0, 0]; 87]);
+    assert_eq!(EVAL_CALLS.with(|calls| calls.get()), before);
+    probe(&(source + " ")).unwrap();
+    assert!(EVAL_CALLS.with(|calls| calls.get()) > before);
 }

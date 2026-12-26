@@ -27,7 +27,7 @@ Choose the [Studio download](https://github.com/fensoft/rgb-nexus/releases/lates
 
 **Layers → Auto** is the default. Choose a background in **Effects** and an optional keyboard reaction in **Typing**. Open **Layers → Manual** to use a custom stack instead. In Manual, the two shortcuts disappear and **Layers** becomes the editor. [Switching modes](docs/STUDIO.md#effects-layers-and-typing) keeps both setups for each profile.
 
-Click an effect card to apply it. The selected card has a green outline. Hover over a built-in **Rust** effect to preview it in its thumbnail without changing the active effect.
+Click an effect card to apply it. The selected card has a green outline. The **Rust** filter includes the bundled catalog effects. Their controls and thumbnails are available offline, without a Marketplace installation. Hover over a legacy preset for an animated thumbnail.
 
 | To… | Use… |
 | --- | --- |
@@ -46,40 +46,29 @@ Click an effect card to apply it. The selected card has a green outline. Hover o
 
 ## Marketplace
 
-Search by effect name or repository. The top row filters by **All**, **Audio**, **No audio** or **Installed**. The second row filters by source. Use **Source** to inspect an effect's origin or **Install** to add just one.
+Studio keeps bundled Rust effects in **Effects** and the **Native** layer picker. They are excluded from Marketplace results, counts, downloads and uninstall actions. Existing favorites, profiles and layers retain their IDs. Your downloaded scripts and personal imports are not deleted.
+
+Search by effect name or repository. The top row filters by **All**, **Audio**, **Visual**, **Interaction/sensor** or **Installed**. The second row filters by source. Use **Source** to inspect an effect's origin or **Install** to add just one.
 
 ### Download all matching effects
 
-1. Open **Marketplace**. For the example below, type `rain` and select **WLED**.
-2. Check **Download all (N)** at the bottom. **N counts compatible, uninstalled matches across every page**, not just the visible rows. Here, seven rows are visible, but all 12 matches on both pages are eligible.
-3. Click **Download all (12)** once. You can change pages or filters while it runs. The batch keeps the selection you started with.
-
-![Marketplace showing the search rain, the WLED source, page 1 of 2 and Download all (12)](docs/screenshots/marketplace.png)
+1. Open **Marketplace**, then select a source or enter a search term.
+2. **Download all (N)** counts compatible, uninstalled matches across every page, not just the visible rows.
+3. Start the download. You can change pages or filters while it runs. The batch keeps the selection you started with.
 
 Studio checks and tests each effect before installation. **Cancel** stops the batch after the current effect finishes. Completed installs stay in your library. If one fails, the rest continue. Use **Retry** on the failed row.
 
-<details>
-<summary>See a batch in progress and the finished result</summary>
-
-The footer shows **Downloading 3 / 12**. The first three rows now offer **Uninstall**, and the fourth is being tested.
-
-![Three effects installed, Rainbow testing, and Cancel available in the footer](docs/screenshots/downloading.png)
-
-**Finished 12 / 12 · 0 failed** means all 12 succeeded. **Download all (0)** is disabled because nothing eligible remains under these filters.
-
-![Finished batch with zero failures and no remaining downloads](docs/screenshots/downloaded.png)
-
-</details>
-
-### Play an installed effect
+### Play an effect
 
 Return to **Effects** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
 
+A **purple rocket** beside an active effect means Studio is rendering its exact revision in native Rust. This works for the supplied WLED, LedFx, OpenRGB and FastLED pack adaptations, including audio effects. It skips QuickJS and loop precomputation. Locally validated Pixelblaze and Lightscript modules also bypass QuickJS. Audio, clicks and clock inputs stay live where supported. Existing installations, favorites, parameters and layer IDs still work. See the [native pack generator](tools/transpiler/README.md) for the developer workflow.
+
 ![Rainbow selected in the WLED library, with its script controls on the right](docs/screenshots/rainbow.png)
 
-To remove an effect, open **Marketplace → Installed** and click **Uninstall**. Removing the active script switches back to a built-in effect.
+To remove a downloaded effect, open **Marketplace → Installed** and click **Uninstall**. Removing the active script switches back to a built-in effect.
 
-> **WLED has three different uses.** In Marketplace it is an effect collection. In [Output](#send-lighting-to-a-wled-controller) it is a device you send colors to. In [Inputs / Games](#receive-wled-data) it lets another program send colors to Studio. You do not need a WLED device to use the effects.
+> **WLED has three different uses.** In Effects it is an effect collection. In [Output](#send-lighting-to-a-wled-controller) it is a device you send colors to. In [Inputs / Games](#receive-wled-data) it lets another program send colors to Studio. You do not need a WLED device to use the effects.
 
 ## Layout
 

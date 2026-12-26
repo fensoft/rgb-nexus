@@ -64,6 +64,7 @@ fn color(value: u32) -> Color {
 // Do not rely on Segoe symbol glyphs or platform emoji substitution.
 pub(super) fn symbol(s: &str) -> &'static str {
     match s {
+        "🚀"=>"M7 12 Q11 3 22 2 Q21 13 12 17 Z M9 9 H6 L2 13 L7 12 M15 15 V18 L11 22 L12 17 M17 9 A2 2 0 1 1 13 9 A2 2 0 1 1 17 9 Z M7 16 Q4 16 3 21 Q8 20 8 17",
         "🐢"=>"M2 15 Q3 5 10 5 Q16 5 18 15 Z M17 12 Q22 6 23 12 Q23 16 18 15 M5 15 L4 19 H7 L9 15 M13 15 L14 19 H17 L16 15 M6 7 L8 11 H12 L14 7 M8 11 L6 15 M12 11 L14 15",
         "⏳"=>"M4 3 H20 M4 21 H20 M6 3 Q6 9 12 12 Q18 15 18 21 M18 3 Q18 9 12 12 Q6 15 6 21 M8 7 H16 M9 18 H15",
         "⚡"=>"M14 2 L4 14 H11 L10 22 L20 10 H13 Z",

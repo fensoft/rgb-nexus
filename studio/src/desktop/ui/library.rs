@@ -245,6 +245,10 @@ impl App {
             })
             .filter(|&i| match self.filter {
                 0 => true,
+                1 => {
+                    i < EFFECTS.len()
+                        || (i > EFFECTS.len() && self.market.rows[i - EFFECTS.len() - 1].native)
+                }
                 6 => NEW_EFFECTS.contains(&i),
                 kind => kind == self.group(i),
             })

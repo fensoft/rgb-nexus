@@ -336,16 +336,14 @@ fn offline_workflows() {
         app.tab = 4;
         app.market.query = "Gravimeter".into();
         app.market.source = 3;
-        let key = app.market.matches()[0].key.clone();
-        app.click(950, 200, false);
-        assert!(app.market.pending.is_some());
-        let start = Instant::now();
-        while app.market.pending.is_some() {
-            assert!(start.elapsed() < Duration::from_secs(10));
-            app.market.poll();
-            thread::sleep(Duration::from_millis(10));
-        }
-        let script = format!("market:{key}");
+        assert!(app.market.matches().is_empty());
+        let row=app.market.rows.iter().find(|row|row.title=="Gravimeter").unwrap();
+        let script=row.local.clone().unwrap();
+        assert!(row.native && row.preview.is_some());
+        assert!(store::load(&script).is_err(),"no Marketplace file should be needed");
+        app.click(950,200,false);
+        assert!(app.market.pending.is_none());
+        app.filter=1; // Rust
         let mut p = Profile::default();
         let id = app
             .ids(&p)
@@ -359,7 +357,7 @@ fn offline_workflows() {
         app.toggle_star(&mut p, id);
         assert!(app.favorite(&p, id));
         assert_eq!(p.script, script);
-        let source = store::load(&script).unwrap();
+        let source = store::test_pack("WLED","Gravimeter");
         assert!(!native::metadata(&source, &Value::Null).0.is_empty());
         assert!(native::probe(&source)
             .unwrap()
@@ -371,13 +369,13 @@ fn offline_workflows() {
         let path = root.join("studio-backup.json");
         backup::export(&path, &app.shared.lock().unwrap().p).unwrap();
         app.click(950, 200, false);
-        assert_eq!(app.shared.lock().unwrap().p.mode, 0);
+        assert_eq!(app.shared.lock().unwrap().p.mode, 2);
         assert!(store::load(&script).is_err());
         let (p, _) = backup::prepare_import(&path, &app.market).unwrap();
         backup::restore(&mut app, p).unwrap();
         assert_eq!(
-            Profile::parse(&fs::read_to_string(Profile::path()).unwrap()).mode,
-            0
+            Profile::parse(&fs::read_to_string(Profile::path()).unwrap()).script,
+            script
         );
         let fields = output_form::load("mqtt").unwrap();
         let mut values: Vec<_> = fields.iter().map(|f| f.value.clone()).collect();
@@ -480,7 +478,8 @@ fn download_button_counts_all_pages_in_english() {
 }
 
 fn filtered_downloads(root: &std::path::Path) {
-    let mut m = market::Market::new();
+    // Exercise the downloader in a build without native modules.
+    let mut m = market::Market::without_native_modules();
     // Keep a small set of real local recipes, plus unrelated and unsupported rows.
     let mut kept = 0;
     m.rows.retain(|r| {
@@ -829,9 +828,19 @@ fn live_script_thumbnail_gets_its_own_dynamic_layer() {
     let mut profile = Profile::default();
     profile.mode = 2;
     profile.script = "AudioSpectrum.html".into();
+    let script = profile.script.clone();
     let shared = initial(profile);
     shared.lock().unwrap().receiving = true;
-    let mut session = Session::new(&ui, App::with_state(shared.clone()));
+    let mut app = App::with_state(shared.clone());
+    // The user's installation may have disabled the bundled audio script.
+    // Only the in-memory fixture needs it for this thumbnail test.
+    app.market
+        .rows
+        .iter_mut()
+        .find(|row| row.title == "Aurore sonore")
+        .unwrap()
+        .local = Some(script);
+    let mut session = Session::new(&ui, app);
     session.use_layers = true;
     let position = {
         let state = shared.lock().unwrap();
@@ -1010,4 +1019,57 @@ fn quickjs_status_badges_render_and_reveal_diagnostics_on_hover() {
     session.app.layers.open = true;
     session.draw(&ui);
     assert_eq!(session.app.badges.borrow().len(),1);
+}
+
+#[test]
+fn native_badge_shows_render_fps_instead_of_loop_progress_on_hover() {
+    use inputs::loops::{Phase, Status};
+    let (_adapter, ui) = headless_window().unwrap();
+    for (language, expected) in [
+        (
+            "fr",
+            ["natif Rust", "Sans QuickJS", "précalcul", "cache de boucle"],
+        ),
+        (
+            "en",
+            ["Native Rust", "No QuickJS", "precomputation", "loop cache"],
+        ),
+    ] {
+        let profile = Profile {
+            mode: 2,
+            script: "AudioSpectrum.html".into(),
+            language: language.into(),
+            ..Profile::default()
+        };
+        let shared = initial(profile);
+        shared.lock().unwrap().base_cache = Some((
+            "AudioSpectrum.html".into(),
+            Status {
+                phase: Phase::Native,
+                calculated: 29.8,
+                ..Default::default()
+            },
+        ));
+        let mut session = Session::new(&ui, App::with_state(shared));
+        session.draw(&ui);
+        let (x, y, _) = session.app.badges.borrow()[0];
+        let count = session.model.row_count();
+        assert!(session.app.move_badge(x + 10, y + 10));
+        session.draw(&ui);
+        let tip = session
+            .model
+            .iter()
+            .skip(count)
+            .map(|node| node.label.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        for part in expected {
+            assert!(tip.contains(part), "{tip}");
+        }
+        assert!(tip.contains("29.8 FPS"), "{tip}");
+        assert!(!tip.contains('%') && !tip.contains("MiB"), "{tip}");
+        assert!(session.app.move_badge(-1, -1));
+        session.draw(&ui);
+        assert_eq!(session.model.row_count(), count);
+    }
 }

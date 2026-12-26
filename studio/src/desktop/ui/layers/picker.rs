@@ -135,23 +135,28 @@ impl Picker {
         let filter = self.filter;
         let query = self.needle.as_str();
         let native_query = self.native_needle.as_str();
-        let rows = if filter == Filter::Native {
-            &[][..]
-        } else {
-            market.rows.as_slice()
+        let scripts = |builtin: bool| {
+            market.rows.iter().enumerate().filter_map(move |(i, row)| {
+                if row.native != builtin {
+                    return None;
+                }
+                if (filter == Filter::Native && !row.native)
+                    || (filter == Filter::Installed && row.native)
+                {
+                    return None;
+                }
+                let id = row.local.as_deref().filter(|id| !id.is_empty())?;
+                if (filter == Filter::Audio && row.category != market::Category::Audio)
+                    || (filter == Filter::Reactive && row.category != market::Category::Reactive)
+                {
+                    return None;
+                }
+                (query.is_empty()
+                    || id.eq_ignore_ascii_case(query)
+                    || row.variants().any(|r| r.search.contains(query)))
+                .then_some(Choice::Installed(i))
+            })
         };
-        let installed = rows.iter().enumerate().filter_map(move |(i, row)| {
-            let id = row.local.as_deref().filter(|id| !id.is_empty())?;
-            if (filter == Filter::Audio && row.category != market::Category::Audio)
-                || (filter == Filter::Reactive && row.category != market::Category::Reactive)
-            {
-                return None;
-            }
-            (query.is_empty()
-                || id.eq_ignore_ascii_case(query)
-                || row.variants().any(|r| r.search.contains(query)))
-            .then_some(Choice::Installed(i))
-        });
         let native = EFFECTS.iter().enumerate().filter_map(move |(i, fx)| {
             (matches!(filter, Filter::All | Filter::Native) && fx.id.contains(native_query))
                 .then_some(Choice::Native(i))
@@ -200,8 +205,9 @@ impl Picker {
         let searching = !query.is_empty();
         interactive
             .chain(more.clone().take(if searching { usize::MAX } else { 0 }))
-            .chain(installed)
+            .chain(scripts(false))
             .chain(native)
+            .chain(scripts(true))
             .chain(more.take(if searching { 0 } else { usize::MAX }))
     }
 }

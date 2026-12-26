@@ -444,6 +444,8 @@ fn picker_only_assigns_installed_rows_including_market_and_imports() {
     let key = format!("market:{}", app.market.rows[1].key);
     app.market.rows.truncate(2);
     app.market.rows[0].local = None;
+    // A downloadable script, not a built-in catalog revision.
+    app.market.rows[1].native = false;
     app.market.rows[1].local = Some(key.clone());
     app.layers_click(964, 186, false);
     app.layers_click(456, app.layout.bar() + 18, false);
@@ -751,4 +753,24 @@ fn layer_browser_can_limit_scripts_to_audio_or_interaction() {
         assert!(titles.clone().any(|t| t == wanted));
         assert!(!titles.any(|t| t == other));
     }
+}
+
+#[test]
+fn native_catalog_effects_are_available_in_the_layer_picker_without_installation() {
+    let mut app = editor();
+    let picker = &mut app.layers.picker;
+    picker.query = "Gravimeter".into();
+    picker.update_search();
+    picker.filter = Filter::Installed;
+    assert_eq!(picker.choices(&app.market).count(), 0);
+    picker.filter = Filter::Native;
+    let choice = picker.choices(&app.market).next().unwrap();
+    let Choice::Installed(i) = choice else {
+        panic!("missing built-in catalog effect")
+    };
+    let id = app.market.rows[i].local.clone().unwrap();
+    app.choose_layer_effect(choice);
+    assert!(
+        matches!(&app.shared.lock().unwrap().p.mix.layers[0].source,Source::Script{id:chosen,..} if chosen==&id)
+    );
 }

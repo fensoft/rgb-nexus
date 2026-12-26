@@ -1,3 +1,5 @@
+pub mod compiled;
+mod math;
 use super::{Frame, CELLS};
 use std::f32::consts::TAU;
 #[cfg(test)]
@@ -94,8 +96,8 @@ pub const NEW_EFFECTS: std::ops::Range<usize> = 72..102;
 
 pub static EFFECTS: &[Effect] = &[
     Effect {
-        id: "rainbow",
-        pixel: |Point { x, t, .. }| hsv(x - t / 8., 1.),
+        id: compiled::native_rainbow::INFO.id,
+        pixel: compiled::native_rainbow::legacy,
     },
     Effect {
         id: "breath",

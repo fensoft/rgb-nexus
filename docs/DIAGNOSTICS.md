@@ -38,9 +38,49 @@ Without `-Concurrent` the script runs each case separately to minimize schedulin
 
 The test output samples every 16 ms and suppresses duplicate frames. Write FPS excludes startup, so a fixed color sent once can legitimately read zero. The visible cases use headless software drawing and are **not** estimates of normal desktop CPU use. No real device latency, tray cost, hardware discovery, HTTP polling by Studio or driver overhead is modeled here. Match the concurrency mode when repeating measurements.
 
+## Native Rust pack rendering
+
+The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Studio still verifies the installed HTML revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).
+
+The supported pack catalog has 349 rows (PS Attractor appears twice), 348 unique SHA-256 revisions and 243 distinct kernels. The remaining 105 modules alias equivalent kernels. The registry includes 212 WLED, 53 LedFx, 52 OpenRGB and 31 FastLED pack revisions. Only installed effects are shown as playable.
+
+### Native equivalence and timings (macOS, release)
+
+`RGB_PACK_FRAMES=1000 cargo run --locked -p transpiler -- validate` compared both parameter sets on all 348 digests. The 696,000 frames covered 459,360,000 RGB samples, with **zero differences**. This includes the 132 centers and 528 corners in the adapter grid, deterministic time, changing spectrum data, history shifts, and reverse mapping. It is not a proof for every possible parameter value.
+
+`cargo run --locked -p transpiler -- benchmark`: medians of three independent runs after 8 warm-up frames, 120 timed frames each. Same 132 sites, synthetic audio, ordinary QuickJS canvas rendering (not loop playback) versus Rust. The ratio column is the median of the individual run ratios.
+
+| Effect | QuickJS µs/frame | Rust µs/frame | Speedup |
+|---|---:|---:|---:|
+| WLED / Fire 2012 | 1112.26 | 6.68 | 168.6× |
+| WLED / PS Attractor | 592.18 | 2.19 | 270.4× |
+| LedFx / Scroll | 574.15 | 1.83 | 314.4× |
+| OpenRGB / Clock | 626.69 | 1.69 | 364.4× |
+| FastLED / Audio | 587.03 | 2.29 | 253.3× |
+
+These are rendering costs only, not whole-app CPU reductions. No preview drawing, device writes or system audio capture were timed. In particular these numbers do not estimate the cost of replaying an already built loop.
+
+### Local Pixelblaze modules
+
+The [local Pixelblaze pipeline](../tools/transpiler/README.md#pixelblaze-local-generation-and-promotion) checked all 238 installed revisions against their source digests and generated Rust files. The other 69 entries in the catalog did not have local sources and are not part of this test. Each candidate ran at 1,000 timestamps with each of two parameter sets, for 476,000 frames. **All 314,160,000 RGB samples matched exactly** on this Mac, including overlapping columns and fractional row edges. The standard acceptance threshold is at most one unit per channel.
+
+Release renderer benchmark on this Mac, 238 patterns, 132 output points, 8 warm-up and 120 timed frames per backend per pattern: **881.35 µs/frame in direct QuickJS vs 7.47 µs/frame in Rust** (ratio of means: 118×). This excludes hardware, UI and real audio capture; it is not a comparison with replay of a cached loop.
+
+The harness fixes the initial random seed, controls the clock, supplies repeatable spectrum data, and exercises delta clamping, history, sliders and resolution of callback tables. Identical samples do not imply identical random runs on separate launches or exhaustive coverage of every slider combination. The normal worker test checks KITT with a paused remap and duplicate positions. Native patterns run independently of both the QuickJS loop cache and the live JavaScript renderer.
+
+### Local Lightscript modules
+
+The [Canvas pipeline](../tools/transpiler/README.md#lightscripts-native-canvas-modules) produced 178 native candidates out of 188 installed source revisions: 122 visual, 42 audio and 14 interaction/sensor revisions. Eight further catalog revisions were not installed. These figures are for default settings. A revision can still fall back on individual unsupported choices: for example, Flags of the World renders 23 geometric flags natively and leaves its 13 image-backed options to QuickJS.
+
+All 178 passed: **9,043,968 matching RGB samples** from 32,768 frames. The sum of measured render times on this Mac was **190.184 s for QuickJS vs 48.959 s for Rust (3.88×)**. This measures the same frame and input sequence in both backends, not application CPU usage, startup cost, hardware throughput or cached playback. The ratio is heavily influenced by Flags of the World (61.25 s vs 0.023 s); Music Studio, which still rasterizes many of the same paths, took 8.65 s vs 7.67 s. A separate four-frame check with independent audio subscriptions passed for every revision (565,248 samples).
+
+The release comparison uses 276 LED sites (including edges and duplicates), 64 frames per configuration, seeded randomness, simulated time, synthetic spectra and repeated taps. It varies controls and also exercises the separate modes of Key Pack, Static Pack, Audio Pack and the supported multi-scene effects. Each RGB sample must match exactly. The reference is Studio's QuickJS host: neither backend supplies hardware sensors that this host does not expose.
+
+Custom Color Cycle is intentionally stepped at default settings. Speed 12 selects 1,000 ms and the original transition test is strictly greater than that duration. With interpolation enabled, red to orange reaches RGB (255, 64, 0) halfway through. The native worker uses scaled layer time, so pausing or changing playback speed does not require the JS loop recorder.
+
 ## QuickJS loop cache — 26 December 2026
 
-Hover over the badge next to the active effect in the Effects panel or a layer row. The orange turtle means live rendering, not a measured slowdown. The yellow hourglass distinguishes recording and checking in its tooltip. A green lightning bolt means two complete matching passes; a blue one means an approximate seam. The tooltip shows capture length, simulated search time out of 600 seconds, measured precompute duration and throughput, period in effect time, retained memory, reason and the two rolling rates. Publication by the compositor and hardware write FPS are separate.
+Hover over the badge next to the active effect in the Effects panel or a layer row. The purple rocket means native rendering. The orange turtle means live rendering, not a measured slowdown. The yellow hourglass distinguishes recording and checking in its tooltip. A green lightning bolt means two complete matching passes; a blue one means an approximate seam. The tooltip shows capture length, simulated search time out of 600 seconds, measured precompute duration and throughput, period in effect time, retained memory, reason and the two rolling rates. Publication by the compositor and hardware write FPS are separate.
 
 - The worker analyzes the script bodies with Tree-sitter before caching. Local numeric indices, static object fields, class constructors and direct Date.now() calls are eligible. Wall time sets the initial animation phase; replay repeats recorded frames rather than resynchronizing with wall time. No recording survives a restart. Unverified keys and global access, dynamic evaluation, reactions, audio, sensors and calendar reads stay live. Diagnostics prefer identifiable live inputs over ambiguous index operations. The host also notices indirect reads of the audio property. An unused local clock fraction inserted by some generators is allowed only if its binding is never referenced. Randomness alone does not disqualify an animation.
 - Each worker stores RGB samples in output order, including duplicates, and timestamps, not the canvas or preview-only pixels. The 16 MiB per-instance ceiling covers reserved sample records and RGB payload, not allocator overhead, the VM or temporary rendering buffers. Storage stops at 9,000 samples, 300 simulated seconds or capacity. Verification can continue for another 300 simulated seconds. The wall-clock safety limits remain in force. Pause freezes layer time and suspends the precomputation, releasing its slot, but does not extend the wall deadline. If too few frames exist for a seam, the worker stays live.
@@ -110,16 +150,17 @@ cargo test --locked --release -p nexus-studio -- --ignored --nocapture --test-th
 
 The first test writes [the per-effect audit](../target/quickjs-cache-audit.tsv) locally, including the catalog and loaded-source digests. It rejects unresolved decisions and tests that appending whitespace removes each manual override. The second verifies category metadata against the installed scripts. The third renders the admitted revisions at default settings in isolated QuickJS using the simulated clock at 0, 34, 68, 1050, 15000 and 301000 ms, without opening system audio or sending RGB. It checks the sample count, audio-read signal and global tap callback. This is a smoke test, not a ten-minute run or a guarantee of periodicity.
 
-Local sample, 669 installed Marketplace revisions (not the bundled effect or personal imports):
+Local sample: 669 installed Marketplace revisions, not including the bundled effect or personal imports. The [author folders and manifests](../tools/transpiler/README.md#sources-and-layout) determine which optional renderers are compiled. The table compares registry configurations; the current tree includes both generated families.
 
-| Decision | Count | Reason |
-|---|---:|---|
-| Eligible | 400 | Static analysis |
-| Eligible | 124 | Exact reviewed revisions |
-| Direct | 121 | Audio, including mixed audio effects |
-| Direct | 10 | Interactions |
-| Direct | 1 | Interactions and clock |
-| Direct | 5 | Sensors |
-| Direct | 8 | Calendar or time of day |
+| Decision | Packs only | With Pixelblaze | With Pixelblaze and Lightscripts |
+|---|---:|---:|---:|
+| Native Rust | 243 | 481 | 659 |
+| Cache eligible: static analysis | 224 | 88 | 1 |
+| Cache eligible: reviewed exception | 123 | 36 | 3 |
+| Direct: audio | 56 | 46 | 4 |
+| Direct: interaction | 10 | 10 | 1 |
+| Direct: interaction and clock | 1 | 1 | 1 |
+| Direct: sensors | 5 | 5 | 0 |
+| Direct: time of day | 7 | 2 | 0 |
 
-All 524 eligible revisions rendered in the smoke test. All 145 direct revisions have a specific input reason. An eligible effect may still need an approximate seam.
+With both local families, four effects can start a QuickJS capture and six keep direct QuickJS rendering. Cache eligibility does not guarantee a verified periodic loop. The installation audit lists each decision and its exact source revision.

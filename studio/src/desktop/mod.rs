@@ -12,11 +12,13 @@ const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
 mod audio;
 mod automation;
 mod bindings;
+mod builtin;
 mod canvas;
 mod capture;
 mod composition_modes;
 mod inputs;
 mod interaction;
+mod lights;
 mod native;
 mod store;
 #[cfg(test)]
@@ -1104,7 +1106,10 @@ fn start_engine(
                 }
                 g.plan = plan.clone();
                 g.layer_frames = layer_frames;
-                g.base_cache = feed.as_ref().filter(|_| mode == 2).map(|f| (script.clone(), f.status()));
+                g.base_cache = feed
+                    .as_ref()
+                    .filter(|_| mode == 2)
+                    .map(|f| (script.clone(), f.status()));
                 g.layer_caches = layer_feeds.statuses();
                 g.fading = playback.active();
                 g.frame = f;

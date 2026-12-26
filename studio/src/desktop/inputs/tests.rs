@@ -486,6 +486,9 @@ fn local_autonomy_coverage() {
             .to_string_lossy()
             .into_owned();
         let html = store::load(&format!("market:{key}")).unwrap();
+        if compiled::for_source(&html).is_some() || lights::for_source(&html).is_some() {
+            continue;
+        }
         let result = native::autonomy(&html);
         if result.is_ok() {
             assert!(!html.contains("onCanvasTapped") && !html.contains("engine.audio"));
@@ -696,7 +699,7 @@ fn numeric_keys_survive_unrelated_destructuring_but_not_overrides() {
 #[test]
 #[ignore = "compares installed Marketplace files with their published categories"]
 fn installed_marketplace_categories() {
-    let market = market::Market::new();
+    let market = market::Market::without_native_modules();
     let mut totals = [0; 3];
     for row in market.rows.iter().flat_map(|r| r.variants()) {
         let Some(id) = row.local.as_ref().filter(|id| id.starts_with("market:")) else {
@@ -721,13 +724,26 @@ fn installed_loop_decisions() {
     let mut unresolved = vec![];
     let mut rows = Vec::new();
     let mut totals = std::collections::BTreeMap::new();
-    let market = market::Market::new();
+    let market = market::Market::without_native_modules();
     for row in market.rows.iter().flat_map(|r| r.variants()) {
         let Some(id) = row.local.as_ref().filter(|id| id.starts_with("market:")) else {
             continue;
         };
         let html = store::load_installed(id).unwrap();
-        let policy = native::admission(&html);
+        let policy = if let Some(audio) = compiled::for_source(&html)
+            .map(|i| i.audio)
+            .or_else(|| lights::for_source(&html).map(|i| i.audio))
+        {
+            assert_eq!(
+                audio,
+                row.category == market::Category::Audio,
+                "{}",
+                row.title
+            );
+            Err("Rendu natif Rust")
+        } else {
+            native::admission(&html)
+        };
         let decision = policy.map(|_| ());
         let category = match row.category {
             market::Category::Visual => "Visuel",
@@ -758,7 +774,8 @@ fn installed_loop_decisions() {
         ));
         *totals.entry(decision).or_insert(0) += 1;
         match (row.category, decision) {
-            (market::Category::Visual, Ok(()) | Err("Horloge externe"))
+            (_, Err("Rendu natif Rust"))
+            | (market::Category::Visual, Ok(()) | Err("Horloge externe"))
             | (market::Category::Audio, Err("Audio"))
             | (
                 market::Category::Reactive,
@@ -902,6 +919,145 @@ fn accelerated_hidden_precompute() {
             assert!(start.elapsed() < Duration::from_secs(90), "{:?}", c.status);
             drop(c);
             thread::sleep(Duration::from_millis(4));
+        }
+    }
+}
+
+#[test]
+fn exact_native_pack_bypasses_quickjs_and_cache() {
+    fn load(_: &str) -> Result<String, String> {
+        Ok(store::test_pack("WLED", "Gravimeter"))
+    }
+    // Avoid opening system audio in this test: use a visual sibling.
+    fn visual(_: &str) -> Result<String, String> {
+        Ok(store::test_pack("WLED", "Blink"))
+    }
+    let mut s = worker::Script::default();
+    let mut c = Control::default();
+    let points = layout();
+    c.configure(&Value::Null, Some(&points), false, 100, 0);
+    s.frame("pack", visual, &c).unwrap();
+    assert_eq!(s.cache.status.phase, loops::Phase::Native);
+    assert_eq!(s.cache.status.bytes, 0);
+    assert!(!s.cache.searching());
+    assert!(s.is_native_only());
+    let info = compiled::for_source(&load("").unwrap()).unwrap();
+    assert!(info.audio);
+    c.configure(&json!({"gain":0}), Some(&points), true, 100, 0);
+    assert_eq!(s.frame("pack", visual, &c).unwrap()[0], [0; 3]);
+    c.configure(&Value::Null, Some(&points), false, 100, 1);
+    s.frame("pack", |_| Ok(format!("{} ", visual("")?)), &c)
+        .unwrap();
+    assert!(!s.is_native_only());
+    assert_ne!(s.cache.status.phase, loops::Phase::Native);
+}
+
+#[test]
+fn paused_native_pack_resamples_without_advancing_or_recreating_state() {
+    fn visual(_: &str) -> Result<String, String> {
+        Ok(store::test_pack("WLED", "Blink"))
+    }
+    let mut s = worker::Script::default();
+    let mut c = Control::default();
+    c.configure(&Value::Null, Some(&layout()), false, 100, 0);
+    let first = s.frame("pack", visual, &c).unwrap();
+    assert_ne!(first[0], [0; 3]);
+    // A resample must not run update(), even if an external clock has advanced.
+    s.t = 1550.;
+    let points = vec![[44, 12], [5, 6]];
+    let sites = Arc::new(ScriptLayout::new(Arc::new(points.clone()), points));
+    c.configure(&Value::Null, Some(&sites), true, 100, 1);
+    assert_eq!(s.frame("pack", visual, &c).unwrap(), [first[0]; 2]);
+    c.paused = false;
+    assert_eq!(s.frame("pack", visual, &c).unwrap(), [[0; 3]; 2]);
+}
+
+#[test]
+#[ignore = "requires local Lightscript modules"]
+fn native_lightscript_handles_pause_controls_remap_taps_and_modified_source() {
+    fn cycle(_: &str) -> Result<String, String> {
+        store::load("market:b745446be6ac5d34b8babf13ae43b41a48e4dba62fe041051a07208e2dafb99c")
+    }
+    fn shockwave(_: &str) -> Result<String, String> {
+        store::load("market:667efbf01b524ef03d8727fcbd1ac138c0ac9b733f149ebca640ee4d6d2221bd")
+    }
+    let mut script = worker::Script::default();
+    let mut c = Control::default();
+    let first = layout();
+    c.configure(&Value::Null, Some(&first), false, 100, 0);
+    assert_eq!(script.frame("", cycle, &c).unwrap(), [[255, 0, 0]]);
+    assert!(script.is_native_only());
+    assert_eq!(script.cache.status.bytes, 0);
+    assert!(!script.cache.searching());
+    c.status = script.cache.status;
+    c.interact([10, 10]);
+    assert!(c.tap.is_none());
+    let p = vec![[5, 6], [319, 199], [5, 6]];
+    let second = Arc::new(ScriptLayout::new(Arc::new(p.clone()), p));
+    c.configure(&Value::Null, Some(&second), true, 200, 0);
+    assert_eq!(script.frame("", cycle, &c).unwrap(), [[255, 0, 0]; 3]);
+    c.configure(&json!({"color1":"#0102ab"}), Some(&second), true, 200, 0);
+    assert_eq!(script.frame("", cycle, &c).unwrap(), [[1, 2, 171]; 3]);
+    c.configure(&Value::Null, Some(&second), false, 100, 1);
+    script.frame("", shockwave, &c).unwrap();
+    c.status = script.cache.status;
+    c.interact([5, 6]);
+    assert_eq!(c.tap, Some([5, 6]));
+    script.frame("", shockwave, &c).unwrap();
+    assert!(script.is_native_only());
+    c.tap = None;
+    c.configure(&Value::Null, Some(&second), false, 100, 2);
+    script.frame("", |id| Ok(shockwave(id)? + " "), &c).unwrap();
+    assert!(!script.is_native_only());
+    assert_eq!(script.cache.status.phase, loops::Phase::Direct);
+}
+
+#[test]
+fn remap_drops_a_tap_addressed_to_the_previous_layout() {
+    let mut slot = Control::default();
+    slot.status.phase = loops::Phase::Native;
+    slot.status.accepts_taps = true;
+    slot.interact([1, 1]);
+    assert!(slot.tap.is_some());
+    slot.configure(&Value::Null, Some(&layout()), false, 100, 0);
+    assert!(slot.tap.is_none());
+}
+
+#[test]
+fn builtins_render_without_loading_any_marketplace_files() {
+    fn no_file(_: &str) -> Result<String, String> {
+        panic!("attempted to load a built-in from disk")
+    }
+    let market = market::Market::new();
+    let points = layout();
+    for (repo, title) in [
+        ("WLED", "Blink"),
+        ("Pixelblaze", "KITT"),
+        ("Derek4aty1/signalrgb-extras", "Custom Color Cycle"),
+    ] {
+        let row = market
+            .rows
+            .iter()
+            .flat_map(|r| r.variants())
+            .find(|r| r.repo == repo && r.title == title)
+            .unwrap();
+        if !row.native {
+            assert!(builtin::by_key(&row.key).is_none());
+            continue;
+        }
+        let id = row.local.as_deref().unwrap();
+        assert!(row.preview.is_some());
+        assert!(!builtin::by_id(id).unwrap().fields.is_empty());
+        let mut script = worker::Script::default();
+        let mut c = Control::default();
+        c.configure(&Value::Null, Some(&points), false, 100, 0);
+        let frame = script.frame(id, no_file, &c).unwrap();
+        assert!(script.is_native_only());
+        assert_eq!(script.cache.status.phase, loops::Phase::Native);
+        assert_eq!(frame.len(), 1);
+        if title == "Custom Color Cycle" {
+            c.configure(&json!({"color1":"#123456"}), Some(&points), true, 100, 1);
+            assert_eq!(script.frame(id, no_file, &c).unwrap(), [[18, 52, 86]]);
         }
     }
 }

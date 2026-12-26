@@ -17,7 +17,13 @@ fn sparse_gradient_tiles_match_full_raster() {
     builder.push_circle(160., 100., 72.);
     let path = builder.finish().unwrap();
     let mut full = blank();
-    full.fill_path(&path, &brush, FillRule::Winding, Transform::identity(), None);
+    full.fill_path(
+        &path,
+        &brush,
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
     let mut tile = Pixmap::new(1, 1).unwrap();
     for y in 27..174 {
         for x in 87..234 {
@@ -223,7 +229,13 @@ fn sparse_gradient_preserves_existing_pixels_and_duplicate_sites() {
     let mut sparse = full.clone();
     for mode in ["lighter", "source-over", "screen"] {
         let brush = paint(style, 0.8, mode);
-        full.fill_path(&path, &brush, FillRule::Winding, Transform::identity(), None);
+        full.fill_path(
+            &path,
+            &brush,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
         sparse_gradient(&mut sparse, &path, &brush, &points);
         for &[x, y] in &points {
             let i = y as usize * 320 + x as usize;
@@ -278,101 +290,7 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rqu
                   width: f32,
                   op: String,
                   m: Vec<f32>| {
-                if id >= 12
-                    || m.len() != 6
-                    || path.len() > 200000
-                    || !m
-                        .iter()
-                        .chain(&path)
-                        .all(|x| x.is_finite() && x.abs() < 1e7)
-                {
-                    return;
-                }
-                if id == 0 && width > 0. && m == [1., 0., 0., 1., 0., 0.] {
-                    if let Some(sites) = &sites {
-                        if let Some(points) = sites.borrow().as_ref() {
-                            if line_misses_sites(&path, width, points) {
-                                return;
-                            }
-                        }
-                    }
-                }
-                let mut all = images.borrow_mut();
-                while all.len() <= id {
-                    all.push(blank())
-                }
-                let map = &mut all[id];
-                let p = paint(&s, a, &op);
-                let tr = Transform::from_row(m[0], m[1], m[2], m[3], m[4], m[5]);
-                let mut b = PathBuilder::new();
-                let mut i = 0;
-                while i < path.len() {
-                    let v = &path[i..];
-                    i += match v[0] as u8 {
-                        0 if v.len() >= 3 => {
-                            b.move_to(v[1], v[2]);
-                            3
-                        }
-                        1 if v.len() >= 3 => {
-                            b.line_to(v[1], v[2]);
-                            3
-                        }
-                        2 if v.len() >= 5 => {
-                            b.quad_to(v[1], v[2], v[3], v[4]);
-                            5
-                        }
-                        3 if v.len() >= 7 => {
-                            b.cubic_to(v[1], v[2], v[3], v[4], v[5], v[6]);
-                            7
-                        }
-                        4 => {
-                            b.close();
-                            1
-                        }
-                        5 if v.len() >= 5 => {
-                            if let Some(r) = Rect::from_xywh(
-                                v[1] + v[3].min(0.),
-                                v[2] + v[4].min(0.),
-                                v[3].abs(),
-                                v[4].abs(),
-                            ) {
-                                if width == 0. {
-                                    map.fill_rect(r, &p, tr, None);
-                                    return;
-                                }
-                                b.push_rect(r)
-                            }
-                            5
-                        }
-                        _ => return,
-                    };
-                }
-                if let Some(path) = b.finish() {
-                    if width > 0. {
-                        map.stroke_path(
-                            &path,
-                            &p,
-                            &Stroke {
-                                width: width.min(2048.),
-                                ..Default::default()
-                            },
-                            tr,
-                            None,
-                        )
-                    } else {
-                        if id == 0 && s.starts_with('{') && m == [1., 0., 0., 1., 0., 0.] {
-                            if let Some(sites) = &sites {
-                                if let Some(points) = sites.borrow().as_ref() {
-                                    if points.len() <= 512 {
-                                        sparse_gradient(map, &path, &p, points);
-                                        return;
-                                    }
-                                }
-                            }
-                        }
-                        map.fill_path(&path, &p, FillRule::Winding, tr, None)
-                    }
-                }
+                draw(&images, sites.as_ref(), id, &path, &s, a, width, &op, &m)
             },
         ),
     )?;
@@ -436,20 +354,7 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rqu
             while all.len() <= id {
                 all.push(blank())
             }
-            let d = if args.len() == 8 { 4 } else { 0 };
-            let sx = args.get(d + 2).copied().unwrap_or(320.) / 320.;
-            let sy = args.get(d + 3).copied().unwrap_or(200.) / 200.;
-            all[id].draw_pixmap(
-                0,
-                0,
-                image.as_ref(),
-                &PixmapPaint {
-                    opacity: opacity.clamp(0., 1.),
-                    ..Default::default()
-                },
-                Transform::from_row(sx, 0., 0., sy, args[d], args[d + 1]),
-                None,
-            );
+            copy(&mut all[id], &image, &args, opacity);
         }),
     )?;
     let images = surface.clone();
@@ -463,53 +368,7 @@ pub fn bind(ctx: &Ctx<'_>, surface: &Surface, sites: Option<RasterSites>) -> rqu
                   s: String,
                   font: String,
                   align: String| {
-                static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
-                let Some(face) = FONT.get_or_init(|| {
-                    fontdue::Font::from_bytes(
-                        fs::read(if cfg!(target_os = "macos") {
-                            "/System/Library/Fonts/Supplemental/Arial.ttf"
-                        } else {
-                            "C:/Windows/Fonts/segoeui.ttf"
-                        })
-                        .ok()?,
-                        Default::default(),
-                    )
-                    .ok()
-                }) else {
-                    return;
-                };
-                let size = font
-                    .split("px")
-                    .next()
-                    .and_then(|v| v.split_whitespace().last()?.parse::<f32>().ok())
-                    .unwrap_or(14.)
-                    .clamp(1., 200.);
-                let mut all = images.borrow_mut();
-                let Some(map) = all.get_mut(id) else { return };
-                let chars: Vec<_> = text.chars().take(128).collect();
-                let total: f32 = chars
-                    .iter()
-                    .map(|&c| face.metrics(c, size).advance_width)
-                    .sum();
-                let mut left = x - match align.as_str() {
-                    "center" => total / 2.,
-                    "right" | "end" => total,
-                    _ => 0.,
-                };
-                let col = color(&s, 1.).to_color_u8();
-                for ch in chars {
-                    let (m, alpha) = face.rasterize(ch, size);
-                    for (i, &a) in alpha.iter().enumerate() {
-                        let u = left as i64 + m.xmin as i64 + (i % m.width) as i64;
-                        let v = y as i64 - m.ymin as i64 - m.height as i64 + (i / m.width) as i64;
-                        if a > 0 && (0..320).contains(&u) && (0..200).contains(&v) {
-                            map.pixels_mut()[(v * 320 + u) as usize] =
-                                ColorU8::from_rgba(col.red(), col.green(), col.blue(), a)
-                                    .premultiply()
-                        }
-                    }
-                    left += m.advance_width;
-                }
+                self::text(&images, id, &text, x, y, &s, &font, &align)
             },
         ),
     )?;
@@ -554,5 +413,187 @@ fn animation_tracks_key_centers() {
     assert_eq!(
         sample(&image, &models::centers(&keys, &p))[0],
         [x + 32, y + 50, 0]
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw(
+    images: &Surface,
+    sites: Option<&RasterSites>,
+    id: usize,
+    path: &[f32],
+    s: &str,
+    a: f32,
+    width: f32,
+    op: &str,
+    m: &[f32],
+) {
+    if id >= 12
+        || m.len() != 6
+        || path.len() > 200000
+        || !m.iter().chain(path).all(|x| x.is_finite() && x.abs() < 1e7)
+    {
+        return;
+    }
+    if id == 0 && width > 0. && m == [1., 0., 0., 1., 0., 0.] {
+        if let Some(sites) = sites {
+            if let Some(points) = sites.borrow().as_ref() {
+                if line_misses_sites(path, width, points) {
+                    return;
+                }
+            }
+        }
+    }
+    let mut all = images.borrow_mut();
+    while all.len() <= id {
+        all.push(blank())
+    }
+    let map = &mut all[id];
+    let p = paint(s, a, op);
+    let tr = Transform::from_row(m[0], m[1], m[2], m[3], m[4], m[5]);
+    let mut b = PathBuilder::new();
+    let mut i = 0;
+    while i < path.len() {
+        let v = &path[i..];
+        i += match v[0] as u8 {
+            0 if v.len() >= 3 => {
+                b.move_to(v[1], v[2]);
+                3
+            }
+            1 if v.len() >= 3 => {
+                b.line_to(v[1], v[2]);
+                3
+            }
+            2 if v.len() >= 5 => {
+                b.quad_to(v[1], v[2], v[3], v[4]);
+                5
+            }
+            3 if v.len() >= 7 => {
+                b.cubic_to(v[1], v[2], v[3], v[4], v[5], v[6]);
+                7
+            }
+            4 => {
+                b.close();
+                1
+            }
+            5 if v.len() >= 5 => {
+                if let Some(r) = Rect::from_xywh(
+                    v[1] + v[3].min(0.),
+                    v[2] + v[4].min(0.),
+                    v[3].abs(),
+                    v[4].abs(),
+                ) {
+                    if width == 0. {
+                        map.fill_rect(r, &p, tr, None);
+                        return;
+                    }
+                    b.push_rect(r)
+                }
+                5
+            }
+            _ => return,
+        };
+    }
+    if let Some(path) = b.finish() {
+        if width > 0. {
+            map.stroke_path(
+                &path,
+                &p,
+                &Stroke {
+                    width: width.min(2048.),
+                    ..Default::default()
+                },
+                tr,
+                None,
+            )
+        } else {
+            if id == 0 && s.starts_with('{') && m == [1., 0., 0., 1., 0., 0.] {
+                if let Some(sites) = sites {
+                    if let Some(points) = sites.borrow().as_ref() {
+                        if points.len() <= 512 {
+                            sparse_gradient(map, &path, &p, points);
+                            return;
+                        }
+                    }
+                }
+            }
+            map.fill_path(&path, &p, FillRule::Winding, tr, None)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn text(
+    images: &Surface,
+    id: usize,
+    text: &str,
+    x: f32,
+    y: f32,
+    s: &str,
+    font: &str,
+    align: &str,
+) {
+    static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
+    let Some(face) = FONT.get_or_init(|| {
+        fontdue::Font::from_bytes(
+            fs::read(if cfg!(target_os = "macos") {
+                "/System/Library/Fonts/Supplemental/Arial.ttf"
+            } else {
+                "C:/Windows/Fonts/segoeui.ttf"
+            })
+            .ok()?,
+            Default::default(),
+        )
+        .ok()
+    }) else {
+        return;
+    };
+    let size = font
+        .split("px")
+        .next()
+        .and_then(|v| v.split_whitespace().last()?.parse::<f32>().ok())
+        .unwrap_or(14.)
+        .clamp(1., 200.);
+    let mut all = images.borrow_mut();
+    let Some(map) = all.get_mut(id) else { return };
+    let chars: Vec<_> = text.chars().take(128).collect();
+    let total: f32 = chars
+        .iter()
+        .map(|&c| face.metrics(c, size).advance_width)
+        .sum();
+    let mut left = x - match align {
+        "center" => total / 2.,
+        "right" | "end" => total,
+        _ => 0.,
+    };
+    let col = color(s, 1.).to_color_u8();
+    for ch in chars {
+        let (m, alpha) = face.rasterize(ch, size);
+        for (i, &a) in alpha.iter().enumerate() {
+            let u = left as i64 + m.xmin as i64 + (i % m.width) as i64;
+            let v = y as i64 - m.ymin as i64 - m.height as i64 + (i / m.width) as i64;
+            if a > 0 && (0..320).contains(&u) && (0..200).contains(&v) {
+                map.pixels_mut()[(v * 320 + u) as usize] =
+                    ColorU8::from_rgba(col.red(), col.green(), col.blue(), a).premultiply()
+            }
+        }
+        left += m.advance_width;
+    }
+}
+
+pub(super) fn copy(dest: &mut Pixmap, image: &Pixmap, args: &[f32], opacity: f32) {
+    let d = if args.len() == 8 { 4 } else { 0 };
+    let sx = args.get(d + 2).copied().unwrap_or(320.) / 320.;
+    let sy = args.get(d + 3).copied().unwrap_or(200.) / 200.;
+    dest.draw_pixmap(
+        0,
+        0,
+        image.as_ref(),
+        &PixmapPaint {
+            opacity: opacity.clamp(0., 1.),
+            ..Default::default()
+        },
+        Transform::from_row(sx, 0., 0., sy, args[d], args[d + 1]),
+        None,
     );
 }
