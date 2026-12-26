@@ -13,7 +13,9 @@ G.setInterval=(f,d=16,...args)=>{timers.set(++serial,[now+d,d||1,f,args]);return
 G.clearInterval=G.clearTimeout=i=>timers.delete(i)
 G.addEventListener=(n,f)=>(listeners[n]??=[]).push(f)
 G.removeEventListener=()=>{}
-G.engine={audio:{freq:Array(200).fill(0),level:-100,density:0},getSensorValue:()=>({value:0,available:false}),sensors:[]}
+let audioData={freq:Array(200).fill(0),level:-100,density:0}, notifyAudio=G.__audioRead
+delete G.__audioRead
+G.engine={get audio(){if(notifyAudio){notifyAudio();notifyAudio=null}return audioData},set audio(v){audioData=v},getSensorValue:()=>({value:0,available:false}),sensors:[]}
 G.navigator={userAgent:'RGB Hub'}
 class Gradient {
  constructor(args){this.args=args;this.stops=[]}

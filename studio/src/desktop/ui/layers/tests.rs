@@ -730,3 +730,25 @@ fn empty_scene_test_flashes_a_visible_key_without_keyboard_access() {
     assert_eq!(g.pulses.take(Instant::now()).len(), 1);
     assert!(g.tap.is_none());
 }
+
+#[test]
+fn layer_browser_can_limit_scripts_to_audio_or_interaction() {
+    let mut app = editor();
+    for row in &mut app.market.rows {
+        row.local = Some(format!("market:{}", row.key));
+    }
+    app.layers.view = View::Effects;
+    for (x, wanted, other) in [(240, "Audio Pack", "Foudre"), (696, "Foudre", "Audio Pack")] {
+        app.layers_click(x, app.layout.h - 130, false);
+        let mut titles = app
+            .layers
+            .picker
+            .choices(&app.market)
+            .filter_map(|choice| match choice {
+                Choice::Installed(i) => Some(app.market.rows[i].title.as_str()),
+                _ => None,
+            });
+        assert!(titles.clone().any(|t| t == wanted));
+        assert!(!titles.any(|t| t == other));
+    }
+}

@@ -1394,7 +1394,8 @@
   "repo": "Pixelblaze",
   "path": "mRZyfhf2YgGYP54wq",
   "url": "https://patterns.electromage.com/pattern/mRZyfhf2YgGYP54wq",
-  "audio": true,
+  "audio": false,
+  "unusedAudioHook": true,
   "sha256": "03aab6f83cde2ce7a6908240893653db3a66f4ad023af745e902c2312d5446e4",
   "license": "Pixelblaze JS"
  },
@@ -1696,7 +1697,8 @@
   "repo": "Pixelblaze",
   "path": "RXTXgjsj2usgsHApe",
   "url": "https://patterns.electromage.com/pattern/RXTXgjsj2usgsHApe",
-  "audio": true,
+  "audio": false,
+  "unusedAudioHook": true,
   "sha256": "4583ffacae31d1bdea6989002ed9110cf402de190e1921ea4b002fc6429d0d05",
   "license": "Pixelblaze JS"
  },

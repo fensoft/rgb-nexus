@@ -106,6 +106,7 @@
     {
       "title": "Ambient",
       "audio": false,
+      "interactive": true,
       "sha256": "fefe37ca98eb813f7411e62e800dc95b63562bdb4cddc15c098353ec3a0ca9b0",
       "repo": "qiangqiang101/effectbuilder.github.io",
       "path": "effects/Ambient.html",
@@ -241,6 +242,7 @@
     {
       "title": "Bombing Run",
       "audio": false,
+      "interactive": true,
       "sha256": "29bead209a203176ee45467131604b47988e2c60031c62f3ea98bbeecc8dc984",
       "repo": "W141-ID/SignalRGBCustomEffectsLib",
       "path": "originaleffects/BombingRun.html",
@@ -277,6 +279,7 @@
     {
       "title": "Camo Fade",
       "audio": false,
+      "interactive": true,
       "sha256": "12f91548c16e1f8d777e135fcc1d8eaae224a2ed31b09e10a41506e47b74dc25",
       "repo": "W141-ID/SignalRGBCustomEffectsLib",
       "path": "originaleffects/CamoFade.html",
@@ -286,6 +289,7 @@
     {
       "title": "Carte de chaleur",
       "audio": false,
+      "interactive": true,
       "sha256": "1e91842b476fd3a8cc530ec76308a9cfadf8e599b41697de0ab8544c2a17fa14",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/CarteDeChaleur.html",
@@ -340,6 +344,7 @@
     {
       "title": "Complementary Colors",
       "audio": false,
+      "interactive": true,
       "sha256": "f380e64095ceaf225db126e2bc1ec86c40179ec9b3f0389f5bcaa20c80018f9c",
       "repo": "fu-raz/signalrgb-effect-satisfactory",
       "path": "complementary_colors.html",
@@ -385,6 +390,7 @@
     {
       "title": "Corsair LCD Style",
       "audio": false,
+      "interactive": true,
       "sha256": "f6f168aff53552b180e77ee262de26dc95000e943a7ee7f9fa4d4fd0736db739",
       "repo": "fernandog555/lcd-style-project",
       "path": "Corsair LCD Style.html",
@@ -433,6 +439,7 @@
     {
       "title": "Encre",
       "audio": false,
+      "interactive": true,
       "sha256": "5b7499cfdf2fd8e62e5cc163db76e57354cfe553247761b6c30e7162eb1ad839",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/Encre.html",
@@ -442,6 +449,7 @@
     {
       "title": "Etincelles",
       "audio": false,
+      "interactive": true,
       "sha256": "ec49ba1c6d2058dddb31104c9c919e12272bb6dda25ab572edb09be3db573b87",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/Etincelles.html",
@@ -514,6 +522,7 @@
     {
       "title": "Foudre",
       "audio": false,
+      "interactive": true,
       "sha256": "56f26edb87b0a5fd7c18fef2723a97b0a9bb382b2c4647e84770e25a82d21b15",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/Foudre.html",
@@ -595,6 +604,7 @@
     {
       "title": "Hardware Monitor",
       "audio": false,
+      "interactive": true,
       "sha256": "2874c3d9578aeb1136c152277012cffbc0679cfceba9ce97e33e1756e23185ed",
       "repo": "Coral-coder/Cuttlefish",
       "path": "effects/Hardware_Monitor.html",
@@ -622,6 +632,7 @@
     {
       "title": "iRacing Shift Lights",
       "audio": false,
+      "interactive": true,
       "sha256": "5ad36d1d4b74238edafc8a2dde14705a01c0950dbf4ac1c0687a9aaee1ae71ce",
       "repo": "UniqueMax2005/iracing-shift-rgb",
       "path": "signalrgb-effect/iRacing Shift Lights.html",
@@ -631,6 +642,7 @@
     {
       "title": "Key Pack",
       "audio": false,
+      "interactive": true,
       "sha256": "40339ab7c0a8220ab01b0cf9a21cdf7db69f02afd09700de406c3e27ebeb1bb3",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KeyPack.html",
@@ -781,6 +793,7 @@
     {
       "title": "NZXT Triple Gauge",
       "audio": false,
+      "interactive": true,
       "sha256": "e7366ff578800911790eea84eeef6cc0389f6a67990f2fe0a0bcda4d6a2020af",
       "repo": "JoshUEL2/SignalRGB-NZXT-Triple-Gauge-Fix",
       "path": "NZXT Triple Gauge.html",
@@ -1270,6 +1283,7 @@
     {
       "title": "Pac-Man",
       "audio": false,
+      "interactive": true,
       "sha256": "f55ae64942eb660d1f258d1088a677faf1be875647dd7804b12c874205fa0636",
       "repo": "Derek4aty1/signalrgb-extras",
       "path": "Effects/Pac-Man/Pac-Man.html",
@@ -1405,6 +1419,7 @@
     {
       "title": "Random Pack",
       "audio": false,
+      "interactive": true,
       "sha256": "da3f5c18c13a252c9c02e075b176f236bf387104c341aa798123c380433ff0b9",
       "repo": "Quazzy23/SignalRGB-Effects",
       "path": "Effects/Random_Pack/RandomPack.html",
@@ -1441,6 +1456,7 @@
     {
       "title": "Screen Ambience",
       "audio": false,
+      "interactive": true,
       "sha256": "34ea351b3f98f7e9abde6355f1fad96f86a94790b28462169386b7b5df24fa35",
       "repo": "Coral-coder/Cuttlefish",
       "path": "effects/Screen_Ambience.html",
@@ -1450,6 +1466,7 @@
     {
       "title": "Screen Ambience",
       "audio": false,
+      "interactive": true,
       "sha256": "0945f2fe2801857bfea1dc0b261521da9d96e5e3bb4b66d7422c384b2f2276cb",
       "repo": "MrMoraleDev/Lightloom",
       "path": "effects/screen-ambience.html",
@@ -1459,6 +1476,7 @@
     {
       "title": "Sensor",
       "audio": false,
+      "interactive": true,
       "sha256": "b2ba8a514088d205fc0fda1681c7f02240fb28a98a98e1f37a80913421f34554",
       "repo": "MrMoraleDev/Lightloom",
       "path": "faces/sensor.html",
@@ -1477,6 +1495,7 @@
     {
       "title": "Shockwave Keys",
       "audio": false,
+      "interactive": true,
       "sha256": "667efbf01b524ef03d8727fcbd1ac138c0ac9b733f149ebca640ee4d6d2221bd",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/ShockwaveKeys.html",
@@ -1552,6 +1571,7 @@
     {
       "title": "Sonar",
       "audio": false,
+      "interactive": true,
       "sha256": "53578defbcb5fa5f9d8f4a014d9ef887ab98d0b4e038bd639c67441df2c0c9cc",
       "repo": "WattoRex/Effects_SignalRGB",
       "path": "KEY_EFFECT/Sonar.html",

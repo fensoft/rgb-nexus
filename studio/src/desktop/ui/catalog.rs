@@ -3,6 +3,14 @@ use super::*;
 const DOWNLOAD_X: i32 = 640;
 const DOWNLOAD_WIDTH: i32 = 210;
 
+// Keep installed at filter 3 for existing callers.
+const FILTERS: [(usize, &str, i32, i32); 5] = [
+    (0, "Tous", 566, 67),
+    (1, "Audio", 639, 73),
+    (2, "Visuel", 718, 76),
+    (4, "Interaction/capteur", 800, 169),
+    (3, "Installés", 975, 101),
+];
 impl Market {
     pub(super) fn draw(&self, c: &Canvas, profile: &Profile) {
         let hits = self.matches();
@@ -33,11 +41,8 @@ impl Market {
         if !self.query.is_empty() {
             c.label(526, 83, 28, 17, WHITE, "×");
         }
-        for (i, label) in ["Tous", "Audio", "Sans audio", "Installés"]
-            .iter()
-            .enumerate()
-        {
-            c.button(574 + i as i32 * 127, 81, 119, label, self.filter == i);
+        for (i, label, x, w) in FILTERS {
+            c.button(x, 81, w, label, self.filter == i);
         }
         for (i, name) in market::SOURCES.iter().enumerate() {
             c.button(215 + i as i32 * 124, 129, 117, name, self.source == i);
@@ -56,7 +61,11 @@ impl Market {
             let y = 176 + i as i32 * 61;
             let playing = profile.mode == 2 && r.local.as_deref() == Some(&profile.script);
             c.rect(215, y, 861, 56, 14, if playing { 0x19362f } else { PANEL });
-            let accent = if r.audio { 0xc6a0ff } else { 0x78ceff };
+            let (accent, kind) = match r.category {
+                market::Category::Audio => (TINT[3], "♫  Audio"),
+                market::Category::Visual => (TINT[4], "Visuel"),
+                market::Category::Reactive => (TINT[5], "Interaction/capteur"),
+            };
             c.rect(228, y + 12, 4, 32, 5, accent);
             c.label(247, y + 1, 388, 17, WHITE, &self.display(r).title);
             let lic = if r.license == "NOASSERTION" {
@@ -67,7 +76,7 @@ impl Market {
             c.text(
                 247,
                 y + 28,
-                405,
+                384,
                 23,
                 13,
                 DIM,
@@ -88,14 +97,7 @@ impl Market {
                 },
                 false,
             );
-            c.label(
-                660,
-                y + 12,
-                110,
-                14,
-                accent,
-                if r.audio { "♫  Audio" } else { "Sans audio" },
-            );
+            c.text(634, y + 12, 140, 32, 13, accent, kind, true);
             if !r.url.is_empty() {
                 c.button(778, y + 10, 124, "Source  ↗", false);
             }
@@ -203,8 +205,11 @@ impl Market {
             self.query.clear();
             self.page = 0;
         }
-        if (81..117).contains(&y) && (574..1082).contains(&x) {
-            self.filter = ((x - 574) / 127) as usize;
+        if let Some((filter, _, _, _)) = FILTERS
+            .into_iter()
+            .find(|&(_, _, left, w)| (81..117).contains(&y) && (left..left + w).contains(&x))
+        {
+            self.filter = filter;
             self.page = 0;
         }
         if (129..165).contains(&y) && (215..1083).contains(&x) {
@@ -237,5 +242,15 @@ impl Market {
             }
         }
         None
+    }
+}
+
+#[test]
+fn marketplace_category_buttons_select_their_drawn_filter() {
+    let mut market = Market::new();
+    for (index, _, x, w) in FILTERS {
+        market.page = 3;
+        market.click(x + w / 2, 99);
+        assert_eq!((market.filter, market.page), (index, 0));
     }
 }

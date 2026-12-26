@@ -432,6 +432,8 @@ struct State {
     access: interaction::Access,
     pulses: interaction::Pulses,
     layer_frames: inputs::LayerFrames,
+    base_cache: Option<(String, inputs::loops::Status)>,
+    layer_caches: Vec<(u64, String, inputs::loops::Status)>,
     library_revision: u64,
     removed_scripts: std::collections::BTreeSet<String>,
     plan: Option<Arc<Plan>>,
@@ -634,6 +636,8 @@ fn initial(p: Profile) -> Shared {
         access: Default::default(),
         pulses: Default::default(),
         layer_frames: Default::default(),
+        base_cache: None,
+        layer_caches: vec![],
         library_revision: 0,
         removed_scripts: Default::default(),
         plan: None,
@@ -766,7 +770,6 @@ fn start_engine(
         let mut plan = None::<Arc<Plan>>;
         let mut playback = Playback::default();
         let epoch = Instant::now();
-        let mut before_blink = None;
         let mut tiles = Arc::new(Vec::new());
         let mut clock = 0.;
         let mut layer_clock = 0.;
@@ -926,6 +929,7 @@ fn start_engine(
             if !removed.is_empty() {
                 layer_feeds.invalidate(&removed);
             }
+            layer_feeds.fps = inputs::playback_fps(p);
             let mut layer_frames =
                 if let (Some(workers), Some(layout)) = (&program.scripts, &script_layout) {
                     layer_feeds.update(
@@ -971,7 +975,7 @@ fn start_engine(
             }
             let render_error = feed
                 .as_ref()
-                .and_then(|f| f.update(&p, paused, script_layout.clone()));
+                .and_then(|f| f.update(&p, paused, script_layout.clone(), revision));
             let external = feed.as_ref().and_then(|input| {
                 if mode == 2 {
                     input.read_at(&points)
@@ -991,13 +995,6 @@ fn start_engine(
             {
                 // A remap invalidates the script's point order. Never render
                 // an all-black fallback just to start or cancel a LED test.
-                if let Some(packet) = before_blink.take() {
-                    if let Some((true, send)) = &mut out {
-                        if send(packet).is_err() {
-                            out = None;
-                        }
-                    }
-                }
                 thread::sleep(Duration::from_millis(4));
                 continue;
             }
@@ -1032,7 +1029,6 @@ fn start_engine(
                 program.ends,
             );
             let rendered = Instant::now();
-            before_blink = None;
             if let Some((native, send)) = &mut out {
                 let spatial = scene.enabled && coherent && !surfaces.is_empty();
                 let mut packet =
@@ -1055,16 +1051,10 @@ fn start_engine(
                     };
                     if let Some((device, elapsed)) = active {
                         if let Some(surface) = surfaces.iter().find(|t| t.device == device) {
-                            if mode == 2 {
-                                before_blink = Some(packet.clone());
-                            }
                             workspace::identify(&mut packet, surface, elapsed, p.level);
                         }
                     } else if let Some((index, led, elapsed)) = test {
                         if let Some(tile) = tiles.get(index) {
-                            if mode == 2 {
-                                before_blink = Some(packet.clone());
-                            }
                             tile.blink(&mut packet, &f, led, elapsed, p.level);
                         }
                     }
@@ -1114,6 +1104,8 @@ fn start_engine(
                 }
                 g.plan = plan.clone();
                 g.layer_frames = layer_frames;
+                g.base_cache = feed.as_ref().filter(|_| mode == 2).map(|f| (script.clone(), f.status()));
+                g.layer_caches = layer_feeds.statuses();
                 g.fading = playback.active();
                 g.frame = f;
                 g.tiles = tiles.clone();

@@ -6,6 +6,8 @@ pub(super) enum Filter {
     #[default]
     All,
     Installed,
+    Audio,
+    Reactive,
     Native,
 }
 
@@ -140,13 +142,18 @@ impl Picker {
         };
         let installed = rows.iter().enumerate().filter_map(move |(i, row)| {
             let id = row.local.as_deref().filter(|id| !id.is_empty())?;
+            if (filter == Filter::Audio && row.category != market::Category::Audio)
+                || (filter == Filter::Reactive && row.category != market::Category::Reactive)
+            {
+                return None;
+            }
             (query.is_empty()
                 || id.eq_ignore_ascii_case(query)
                 || row.variants().any(|r| r.search.contains(query)))
             .then_some(Choice::Installed(i))
         });
         let native = EFFECTS.iter().enumerate().filter_map(move |(i, fx)| {
-            (filter != Filter::Installed && fx.id.contains(native_query))
+            (matches!(filter, Filter::All | Filter::Native) && fx.id.contains(native_query))
                 .then_some(Choice::Native(i))
         });
         let interactive = [
@@ -166,7 +173,7 @@ impl Picker {
         ]
         .into_iter()
         .filter_map(move |(kind, aliases)| {
-            (filter != Filter::Installed
+            (matches!(filter, Filter::All | Filter::Native | Filter::Reactive)
                 && (aliases.contains(query)
                     || tr(kind.name()).to_lowercase().contains(query)
                     || tr(kind.family()).to_lowercase().contains(query)))
@@ -179,7 +186,7 @@ impl Picker {
             .skip(3)
             .filter_map(move |reaction| {
                 let kind = Interactive::Keyboard(reaction);
-                (filter != Filter::Installed
+                (matches!(filter, Filter::All | Filter::Native | Filter::Reactive)
                     && (query.is_empty()
                         || tr(kind.name()).to_lowercase().contains(query)
                         || tr(kind.family()).to_lowercase().contains(query)

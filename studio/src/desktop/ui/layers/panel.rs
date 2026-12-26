@@ -14,6 +14,7 @@ const ACTIVE: u32 = 0x1b3c35;
 const WARNING: u32 = 0xffaa83;
 
 struct Panel<'a> {
+    app: &'a App,
     importing: bool,
     canvas: Option<&'a Canvas>,
     market: &'a market::Market,
@@ -267,7 +268,35 @@ impl Panel<'_> {
         let error = self.layer_error(i, layer, script);
         let split = (w - 280) / 2;
         let line_h = if error.is_some() { h / 2 } else { h };
-        c.text(x + 118, y, split - 5, line_h, 15, ink, &title, false);
+        let status = match &layer.source {
+            Source::Script { id, instance, .. } => self
+                .app
+                .shared
+                .lock()
+                .unwrap()
+                .layer_caches
+                .iter()
+                .find(|(k, key, _)| k == instance && key == id)
+                .map(|(_, _, s)| *s),
+            Source::Base => self.app.base_status(p),
+            _ => None,
+        };
+        let pad = if let Some(s) = status {
+            self.app.cache_badge(c, x + 114, y + (line_h - 24) / 2, s);
+            25
+        } else {
+            0
+        };
+        c.text(
+            x + 118 + pad,
+            y,
+            split - 5 - pad,
+            line_h,
+            15,
+            ink,
+            &title,
+            false,
+        );
         c.text(
             x + 118 + split,
             y,
@@ -378,6 +407,27 @@ impl Panel<'_> {
                     };
                     self.button(rect, &label, Action::Mask(name.cloned()), active, valid);
                 }
+            }
+        }
+        if editor.view == View::Effects {
+            let y = l.h - 146;
+            for (x, w, label, filter) in [
+                (212, 90, "♫ Audio", Filter::Audio),
+                (
+                    212 + l.width() - 166,
+                    166,
+                    "Interaction/capteur",
+                    Filter::Reactive,
+                ),
+            ] {
+                let selected = editor.picker.filter == filter;
+                self.button(
+                    (x, y, w, 32),
+                    label,
+                    Action::Filter(if selected { Filter::All } else { filter }),
+                    selected,
+                    true,
+                );
             }
         }
         if pages > 1 {
@@ -518,6 +568,7 @@ impl Layers {
     ) -> Option<Action> {
         let layout = app.layout;
         let mut panel = Panel {
+            app,
             importing: app.importing.is_some(),
             market: &app.market,
             frames,

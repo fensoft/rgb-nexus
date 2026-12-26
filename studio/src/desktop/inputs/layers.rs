@@ -16,6 +16,7 @@ pub(super) struct Active {
 pub(in super::super) struct LayerFeeds {
     pub(super) feeds: HashMap<u64, Active>,
     pub(super) load: Loader,
+    pub(crate) fps: u64,
 }
 
 impl Default for LayerFeeds {
@@ -23,11 +24,24 @@ impl Default for LayerFeeds {
         Self {
             feeds: HashMap::new(),
             load: store::load_installed,
+            fps: 30,
         }
     }
 }
 
 impl LayerFeeds {
+    pub fn statuses(&self) -> Vec<(u64, String, loops::Status)> {
+        self.feeds
+            .iter()
+            .filter_map(|(&instance, active)| {
+                Some((
+                    instance,
+                    active.id.clone(),
+                    active.feed.as_ref().ok()?.status(),
+                ))
+            })
+            .collect()
+    }
     pub fn invalidate(&mut self, removed: &std::collections::BTreeSet<String>) {
         self.feeds.retain(|_, active| !removed.contains(&active.id));
     }
@@ -80,16 +94,20 @@ impl LayerFeeds {
             match &active.feed {
                 Ok(feed) => {
                     let mut c = feed.control.lock().unwrap();
-                    // A different download does not invalidate a running VM.
-                    // Explicit removals are handled before this update.
-                    let revision = if c.latest.is_some() && c.error.is_none() {
+                    // Keep healthy live VMs stable across unrelated downloads.
+                    // A recording or replay must revalidate before publishing.
+                    let revision = if c.status.phase == loops::Phase::Direct
+                        && c.latest.is_some()
+                        && c.error.is_none()
+                    {
                         c.revision
                     } else {
                         revision
                     };
                     c.configure(params, Some(layout), paused, layer.speed, revision);
-                    if tap.is_some() {
-                        c.tap = tap;
+                    c.fps = self.fps;
+                    if let Some(point) = tap {
+                        c.interact(point);
                     }
                     frames.colors[index] = c.latest.clone();
                     frames.errors[index] = c.error.clone();

@@ -45,14 +45,15 @@ fn switching_composition_does_not_restore_an_uninstalled_base() {
     assert_eq!(state.p.mode, 0);
     assert!(state.p.script.is_empty());
 }
-pub const TAGS: [&str; 5] = [
+pub const TAGS: [&str; 6] = [
     "Tous",
     "⚙ Rust",
     "■ Fixe",
     "♫ Lightscript audio",
     "◈ Lightscript visuel",
+    "Interaction/capteur",
 ];
-pub const TINT: [u32; 5] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff];
+pub const TINT: [u32; 6] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff, 0xffc674];
 
 fn static_native_thumbnail(i: usize) -> &'static (String, Frame) {
     static CACHE: std::sync::OnceLock<Vec<std::sync::OnceLock<(String, Frame)>>> =
@@ -203,10 +204,12 @@ impl App {
             1
         } else if id == EFFECTS.len() {
             2
-        } else if self.market.rows[id - EFFECTS.len() - 1].audio {
-            3
         } else {
-            4
+            match self.market.rows[id - EFFECTS.len() - 1].category {
+                market::Category::Audio => 3,
+                market::Category::Visual => 4,
+                market::Category::Reactive => 5,
+            }
         }
     }
     fn code(&self, id: usize) -> &str {
@@ -242,7 +245,7 @@ impl App {
             })
             .filter(|&i| match self.filter {
                 0 => true,
-                5 => NEW_EFFECTS.contains(&i),
+                6 => NEW_EFFECTS.contains(&i),
                 kind => kind == self.group(i),
             })
             .filter(|&i| !self.only_favs || self.favorite(p, i))
@@ -357,4 +360,33 @@ impl App {
             }
         }
     }
+}
+
+#[test]
+fn audio_and_sensor_tabs_are_disjoint_and_favorites_remain_independent() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.layers.open = false;
+    let p = Profile::default();
+    for row in &mut app.market.rows {
+        row.local = Some(format!("market:{}", row.key));
+    }
+    let y = app.layout.bar() + 16;
+    for (tab, want, exclude) in [
+        (3, "Audio Pack", "Foudre"),
+        (4, "KITT", "Hardware Monitor"),
+        (5, "Hardware Monitor", "Audio Pack"),
+    ] {
+        let (x, w) = app.layout.filter_bounds(tab);
+        app.click(x + w / 2, y, false);
+        let ids = app.ids(&p);
+        let has = |title: &str| {
+            ids.iter().any(|&i| {
+                i > EFFECTS.len() && app.market.rows[i - EFFECTS.len() - 1].title == title
+            })
+        };
+        assert!(has(want) && !has(exclude), "{want}");
+    }
+    app.click(app.layout.filter_bounds(7).0 + 10, y, false);
+    assert!(app.only_favs);
+    assert_eq!(app.filter, 5);
 }

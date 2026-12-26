@@ -6,12 +6,11 @@ pub(super) struct Layout {
 }
 impl Layout {
     pub fn filter_bounds(self, i: usize) -> (i32, i32) {
-        let pitch = (self.width() - 44) / 6;
-        if i == 6 {
-            (212 + 6 * pitch, self.width() - 6 * pitch - 6)
-        } else {
-            (212 + i as i32 * pitch, pitch - 6)
-        }
+        // Relative edges leave enough space for Interaction/capteur even at 1100 px.
+        const EDGES: [i32; 9] = [0, 48, 110, 167, 238, 310, 449, 536, 578];
+        let left = EDGES[i] * self.width() / 578;
+        let right = EDGES[i + 1] * self.width() / 578;
+        (212 + left, right - left - 5)
     }
     pub fn panel(self) -> i32 {
         self.w - 280

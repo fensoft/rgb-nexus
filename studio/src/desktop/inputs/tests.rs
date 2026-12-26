@@ -323,3 +323,585 @@ fn check_stream(script: &str) {
     }
     panic!("no frame");
 }
+
+#[test]
+fn autonomy_is_checked_before_the_first_tick() {
+    for code in [
+        "const e=engine; if(t>600000)e.audio",
+        "window['eng'+'ine']",
+        "function onCanvasTapped(){}",
+        "engine.getSensorValue('x')",
+        "new Date().getHours()",
+        "eval('x')",
+        "({}).constructor.constructor('return this')()",
+        "addEventListener('keydown',f)",
+        "globalThis[k]",
+        "eng\\u0069ne.audio",
+    ] {
+        assert!(
+            native::autonomy(&format!("<script>{code}</script>")).is_err(),
+            "{code}"
+        );
+    }
+    assert!(native::autonomy("<script>/* engine.audio */ function draw(t){ctx.fillStyle='red';ctx.fillRect(0,0,320,200);requestAnimationFrame(draw)} draw(Math.random())</script>").is_ok());
+}
+
+fn periodic(_: &str) -> Result<String, String> {
+    Ok(r#"<canvas></canvas><script>
+    const ctx=document.querySelector('canvas').getContext('2d');
+    let i=0;
+    function draw(){
+        ctx.fillStyle='rgb('+(i++%40)+',0,0)';
+        ctx.fillRect(0,0,320,200);
+        requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+    </script>"#
+        .into())
+}
+#[test]
+fn worker_replays_without_ticks_and_invalidates_on_edits() {
+    use loops::Phase;
+    let mut s = worker::Script::default();
+    let mut c = Control::default();
+    c.configure(&Value::Null, Some(&layout()), false, 100, 0);
+    s.frame("test", periodic, &c).unwrap();
+    s.calculate_now(&c);
+    assert_eq!(s.cache.status.phase, Phase::Verified);
+    s.t = 82.1 * 1000. / 30.;
+    assert_eq!(s.frame("test", periodic, &c).unwrap()[0], [2, 0, 0]);
+    assert!(s.replaying);
+    c.paused = true;
+    assert_eq!(s.frame("test", periodic, &c).unwrap()[0], [2, 0, 0]);
+    c.configure(&json!({"x":1}), Some(&layout()), false, 100, 0);
+    s.frame("test", periodic, &c).unwrap();
+    assert_eq!(s.cache.status.phase, Phase::Capture);
+    assert!(!s.replaying);
+    c.configure(
+        &json!({"x":1}),
+        Some(&Arc::new(ScriptLayout::new(
+            Arc::new(vec![[3, 4]]),
+            vec![[3, 4]],
+        ))),
+        true,
+        100,
+        0,
+    );
+    s.frame("test", periodic, &c).unwrap();
+    assert_eq!(s.cache.status.reason, "Points LED modifiés");
+    c.configure(&json!({"x":1}), None, false, 100, 1);
+    s.frame("test", periodic, &c).unwrap();
+    assert_eq!(s.cache.status.reason, "Révision modifiée");
+    c.tap = Some([0, 0]);
+    s.frame("test", periodic, &c).unwrap();
+    assert_eq!(s.cache.status.phase, Phase::Capture);
+    assert_eq!(s.cache.status.reason, "Interaction");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "isolated hidden renderer benchmark, run alone in release"]
+fn hidden_loop_benchmark() {
+    fn snapshot() -> (libc::rusage_info_v4, f64) {
+        // SAFETY: proc_pid_rusage writes the V4 layout for our own PID.
+        unsafe {
+            let mut r: libc::rusage_info_v4 = std::mem::zeroed();
+            assert_eq!(
+                libc::proc_pid_rusage(
+                    libc::getpid(),
+                    libc::RUSAGE_INFO_V4,
+                    (&mut r as *mut libc::rusage_info_v4).cast()
+                ),
+                0
+            );
+            let mut usage = std::mem::zeroed();
+            assert_eq!(libc::getrusage(libc::RUSAGE_SELF, &mut usage), 0);
+            let ms = |t: libc::timeval| t.tv_sec as f64 * 1000. + t.tv_usec as f64 / 1000.;
+            (r, ms(usage.ru_utime) + ms(usage.ru_stime))
+        }
+    }
+    fn animation(_: &str) -> Result<String, String> {
+        Ok(r#"<canvas></canvas><script>
+        const ctx=document.querySelector('canvas').getContext('2d');
+        let i=0;
+        function draw(){
+            for(let x=0;x<64;x++){
+                ctx.fillStyle='rgb('+((i+x)%60*4)+',42,17)';
+                ctx.fillRect(x*5,0,5,200);
+            }
+            i++;requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+        </script>"#
+            .into())
+    }
+    let points = models::centers(&super::super::layout(), &Profile::default());
+    let mut c = Control {
+        layout: Some(Arc::new(ScriptLayout::new(
+            Arc::new(points.clone()),
+            points,
+        ))),
+        speed: 100,
+        ..Default::default()
+    };
+    let mut script = worker::Script::default();
+    for phase in ["direct", "capture", "replay"] {
+        if phase != "replay" {
+            script = worker::Script::default();
+        }
+        let (before, cpu) = snapshot();
+        let start = Instant::now();
+        for i in 0..120 {
+            let frame_start = Instant::now();
+            script.t = (i + if phase == "replay" { 120 } else { 0 }) as f64 * 1000. / 30.;
+            let result = script.frame("bench", animation, &c);
+            if phase == "capture" && i == 119 {
+                script.calculate_now(&c);
+            }
+            if phase == "direct" && i == 0 {
+                script.cache = loops::Cache::direct("Baseline");
+            }
+            assert_eq!(script.replaying, phase == "replay");
+            c.publish(c.generation, result);
+            assert!(c.latest.is_some());
+            thread::sleep(FRAME_INTERVAL.saturating_sub(frame_start.elapsed()));
+        }
+        let elapsed = start.elapsed().as_secs_f64();
+        let (after, end_cpu) = snapshot();
+        println!("{phase}: {:.3}s, {} cycles, {} instructions, {:.3}ms CPU, {} RSS bytes, {:.2} FPS, {} cache bytes",elapsed,after.ri_cycles-before.ri_cycles,after.ri_instructions-before.ri_instructions,end_cpu-cpu,after.ri_resident_size,120./elapsed,script.cache.status.bytes);
+    }
+}
+#[test]
+#[ignore = "requires local Marketplace downloads"]
+fn local_autonomy_coverage() {
+    let mut counts = std::collections::BTreeMap::new();
+    for file in fs::read_dir(market::cache()).unwrap().flatten() {
+        if !file.path().extension().is_some_and(|s| s == "html") {
+            continue;
+        }
+        let key = file
+            .path()
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let html = store::load(&format!("market:{key}")).unwrap();
+        let result = native::autonomy(&html);
+        if result.is_ok() {
+            assert!(!html.contains("onCanvasTapped") && !html.contains("engine.audio"));
+        }
+        *counts.entry(result).or_insert(0) += 1;
+    }
+    println!("{counts:?}");
+}
+
+#[test]
+fn unused_clock_in_a_template_is_not_a_live_input() {
+    let template="<script>(()=>{const {sin,cos}=Math;const sec=new Date().getSeconds()/60;return sin(performance.now())})()</script>";
+    assert!(native::autonomy(template).is_ok());
+    assert!(native::autonomy(&template.replace("performance.now()", "sec")).is_err());
+    assert!(native::autonomy(&template.replace("performance.now()", "s\\u0065c")).is_err());
+    assert!(native::autonomy(&template.replace("performance.now()", "eval('sec')")).is_err());
+}
+
+#[test]
+fn indirect_audio_read_is_detected_by_the_host() {
+    let renderer = native::Renderer::load(
+        "<script>const e=engine;requestAnimationFrame(()=>{const a=e['au'+'dio']})</script>",
+        &Value::Null,
+    )
+    .unwrap();
+    assert!(!renderer.audio.get());
+    renderer.tick(1., &Value::Null, None).unwrap();
+    assert!(renderer.audio.get());
+}
+#[test]
+fn cached_layer_revalidates_its_revision_before_publishing() {
+    let mut pool = LayerFeeds {
+        load: periodic,
+        ..Default::default()
+    };
+    let sites = layout();
+    let mut mix = Mix::default();
+    mix.layers = vec![layer(1, 10)];
+    wait_for(&mut pool, &mix, &sites, true, 0, |f| f.colors[0].is_some());
+    let frames = pool.update(&mix, true, &sites, None, 1);
+    assert!(frames.colors[0].is_none());
+    wait_for(&mut pool, &mix, &sites, true, 1, |f| f.colors[0].is_some());
+    assert_eq!(pool.statuses()[0].2.reason, "Révision modifiée");
+}
+
+#[test]
+fn preview_tap_does_not_interrupt_an_autonomous_peer() {
+    let mut slot = Control::default();
+    slot.status.phase = loops::Phase::Verified;
+    slot.publish(0, Ok(vec![[3, 4, 5]]));
+    slot.interact([1, 1]);
+    assert!(slot.latest.is_some());
+    assert!(slot.tap.is_none());
+}
+
+#[test]
+fn comment_does_not_make_an_animation_reactive() {
+    let mut s = worker::Script::default();
+    s.frame(
+        "test",
+        |_| Ok("<script>/* engine.audio */ requestAnimationFrame(()=>{})</script>".into()),
+        &Control::default(),
+    )
+    .unwrap();
+    assert_eq!(s.cache.status.phase, loops::Phase::Capture);
+}
+#[test]
+fn replay_respects_the_configured_output_cap() {
+    let mut p = Profile::default();
+    for (fps, expected) in [(12, 12), (30, 30), (60, 30)] {
+        p.outputs = json!({"mapping":{"fps":fps}});
+        assert_eq!(playback_fps(&p), expected);
+    }
+}
+
+#[test]
+fn session_clock_and_local_indices_are_not_live_inputs() {
+    for code in [
+        "const start=Date.now(); const tick=()=>Date.now()-start;",
+        "class Pixel { constructor(x){this.x=x} move(){this.x+=Date.now()/100} }",
+        "function Point(x){this.x=x} const points=[]; for(let i=0;i<12;i++){points[i*2+1]=new Point(Date.now())}",
+        "const pixelIndex=(y*width+x)*4;pixels[pixelIndex+1]=255",
+        "const data=[];for(let i=0;i<10;i++){data[i]=i}",
+        "window.onload=()=>requestAnimationFrame(draw)",
+    ] {
+        assert_eq!(native::autonomy(&format!("<script>{code}</script>")),Ok(()),"{code}");
+    }
+    for code in [
+        "const clock=Date;clock.now()",
+        "const t=Date.now(); if(t>1000)engine.audio",
+        "this.engine.sensors",
+        "this['en'+'gine']",
+        "this.constructor.constructor('return engine')()",
+        "const k='constructor'; x[k]",
+        "window[name]",
+        "globalThis[i]",
+        "for(let i=0;i<5;i++){i=key; colors[i]()}",
+        "const pixelIndex=key;pixels[pixelIndex]",
+        "class A {constructor(){this.a=engine.audio}}",
+    ] {
+        assert!(
+            native::autonomy(&format!("<script>{code}</script>")).is_err(),
+            "{code}"
+        );
+    }
+}
+
+#[test]
+fn live_dependency_is_reported_before_an_ambiguous_index() {
+    for (script, reason) in [
+        ("pixels[k]=engine.sensors.length", "Capteurs"),
+        ("function f(){return data[i]} const a=engine.audio", "Audio"),
+        ("colors[i]=1;function onCanvasTapped(){}", "Interaction"),
+        ("window[key]", "Propriété globale dynamique"),
+        ("palette[key]", "Index ou clé non vérifié"),
+    ] {
+        assert_eq!(
+            native::autonomy(&format!("<script>{script}</script>")),
+            Err(reason)
+        );
+    }
+}
+
+#[test]
+fn templates_only_exclude_actual_clock_users_and_live_inputs() {
+    let template = include_str!("../../../runtime/pixelblaze.js")
+        .replace("\r\n", "\n")
+        .replace("/*CONTROLS*/", "");
+    let wrap = |code: &str| {
+        format!(
+            "<script>\n{}\n</script>",
+            template.replace("/*SOURCE*/", code)
+        )
+    };
+    let demo = wrap("function render(index){hsv(time(.1),1,window.pb0/100)}");
+    assert_eq!(native::autonomy(&demo), Ok(()));
+    assert_eq!(
+        native::autonomy(&wrap("function render(i){hsv(clockHour()/24,1,1)}")),
+        Err("Horloge externe")
+    );
+    assert!(native::autonomy(&wrap("function render(i){return engine.audio.freq[i]}")).is_err());
+    assert!(
+        native::autonomy(&demo.replace("clockHour=", "clockHour=engine.audio,other=")).is_err()
+    );
+    assert!(native::autonomy(&wrap("function render(i){return window[key]}")).is_err());
+}
+
+#[test]
+fn mixed_effects_prioritize_audio_regardless_of_declaration_order() {
+    for code in [
+        "function onCanvasTapped(){}; const a=engine.audio",
+        "const e=engine;function onCanvasTapped(){}; const a=e['audio']",
+        "const a=engine.audio;engine.sensors",
+    ] {
+        assert_eq!(
+            native::autonomy(&format!("<script>{code}</script>")),
+            Err("Audio")
+        );
+    }
+}
+
+#[test]
+fn array_indices_require_known_numeric_values() {
+    for code in [
+        "for(let i=0;i<100;i+=4){pixels[i+1]=1}",
+        "let n=colors[Math.floor(Math.random()*colors.length)]",
+        "for(var i=0;i<10;i++){data[i]=0}",
+        "const base=2; const idx=base*4; if(b){pixels[idx]=1}",
+    ] {
+        assert_eq!(
+            native::autonomy(&format!("<script>{code}</script>")),
+            Ok(()),
+            "{code}"
+        );
+    }
+    for code in [
+        "Math.floor=()=>key; palette[Math.floor(1)]",
+        "function render(index){colors[index]=1}render('constructor')",
+        "for(let i=0;i<8;i+=key){colors[i]=1}",
+        "const f=Math;f.floor=()=>key;palette[Math.floor(1)]",
+    ] {
+        assert!(
+            native::autonomy(&format!("<script>{code}</script>")).is_err(),
+            "{code}"
+        );
+    }
+}
+
+#[test]
+fn numeric_keys_survive_unrelated_destructuring_but_not_overrides() {
+    for code in [
+        "const [r,g,b]=rgb;const pixelIndex=i*4;pixels[pixelIndex]=r",
+        "const {a,b}=other; const j=x*3;colors[j]=1",
+    ] {
+        assert_eq!(
+            native::autonomy(&format!("<script>{code}</script>")),
+            Ok(())
+        );
+    }
+    for code in [
+        "const j=3;{const [j]=other;colors[j]=1}",
+        "function mutate(){i=key} for(var i=0;i<5;i++){mutate();colors[i]=1}",
+    ] {
+        assert!(native::autonomy(&format!("<script>{code}</script>")).is_err());
+    }
+}
+
+#[test]
+#[ignore = "compares installed Marketplace files with their published categories"]
+fn installed_marketplace_categories() {
+    let market = market::Market::new();
+    let mut totals = [0; 3];
+    for row in market.rows.iter().flat_map(|r| r.variants()) {
+        let Some(id) = row.local.as_ref().filter(|id| id.starts_with("market:")) else {
+            continue;
+        };
+        let html = store::load_installed(id).unwrap();
+        let kind = native::category(&html);
+        assert_eq!(kind, row.category, "{}", row.title);
+        totals[match kind {
+            market::Category::Visual => 0,
+            market::Category::Audio => 1,
+            market::Category::Reactive => 2,
+        }] += 1;
+    }
+    println!("installed visual, audio, reactive: {totals:?}");
+}
+
+#[test]
+#[ignore = "audit the locally installed, digest-checked Marketplace revisions"]
+fn installed_loop_decisions() {
+    use sha2::{Digest, Sha256};
+    let mut unresolved = vec![];
+    let mut rows = Vec::new();
+    let mut totals = std::collections::BTreeMap::new();
+    let market = market::Market::new();
+    for row in market.rows.iter().flat_map(|r| r.variants()) {
+        let Some(id) = row.local.as_ref().filter(|id| id.starts_with("market:")) else {
+            continue;
+        };
+        let html = store::load_installed(id).unwrap();
+        let policy = native::admission(&html);
+        let decision = policy.map(|_| ());
+        let category = match row.category {
+            market::Category::Visual => "Visuel",
+            market::Category::Audio => "Audio",
+            market::Category::Reactive => "Interaction/capteur",
+        };
+        let (eligible, reason) = match policy {
+            Ok(reason) => ("Oui", reason),
+            Err(reason) => ("Non", reason),
+        };
+        if policy.is_ok() && reason != "Animation autonome" {
+            // An edit, even one that only changes whitespace, must unpin the review.
+            assert!(
+                native::admission(&format!("{html} ")).is_err(),
+                "{}",
+                row.title
+            );
+        }
+        rows.push(format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{:x}\n",
+            row.title,
+            row.repo,
+            category,
+            eligible,
+            reason,
+            row.key,
+            Sha256::digest(html.as_bytes())
+        ));
+        *totals.entry(decision).or_insert(0) += 1;
+        match (row.category, decision) {
+            (market::Category::Visual, Ok(()) | Err("Horloge externe"))
+            | (market::Category::Audio, Err("Audio"))
+            | (
+                market::Category::Reactive,
+                Err("Interaction" | "Capteurs" | "Interaction et horloge"),
+            ) => {}
+            _ => unresolved.push((&row.title, decision)),
+        }
+    }
+    rows.sort();
+    let report =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../target/quickjs-cache-audit.tsv");
+    fs::create_dir_all(report.parent().unwrap()).unwrap();
+    fs::write(report,format!("Effet\tSource\tCatégorie\tCache admissible\tMotif\tSHA-256 catalogue\tSHA-256 chargé\n{}",rows.concat())).unwrap();
+    println!("loop decisions: {totals:?}");
+    assert!(unresolved.is_empty(), "{unresolved:?}");
+}
+
+#[test]
+fn calendar_takes_priority_over_syntax_and_resize() {
+    let source="<script>let p=colors[k];window.addEventListener('resize',fit);function draw(){return new Date().getHours()}</script>";
+    assert_eq!(native::autonomy(source), Err("Horloge externe"));
+}
+
+#[test]
+fn accelerated_worker_publishes_now_and_does_not_play_at_simulation_speed() {
+    fn cycle(_: &str) -> Result<String, String> {
+        Ok(r#"<canvas></canvas><script>
+            const ctx=document.querySelector('canvas').getContext('2d');
+            const start=Date.now();
+            function draw(){
+                const phase=(Date.now()-start)%6000;
+                ctx.fillStyle=phase<3000?'red':'blue';
+                ctx.fillRect(0,0,320,200);
+                requestAnimationFrame(draw);
+            }
+            requestAnimationFrame(draw);
+        </script>"#
+            .into())
+    }
+    let feed = Feed::script(
+        "clock",
+        cycle,
+        Control {
+            layout: Some(layout()),
+            speed: 100,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let start = Instant::now();
+    loop {
+        let slot = feed.control.lock().unwrap();
+        assert!(slot.error.is_none(), "{:?}", slot.error);
+        if let Some(frame) = &slot.latest {
+            assert_eq!(
+                frame[0],
+                [255, 0, 0],
+                "the blue second half must not be published early"
+            );
+        }
+        if slot.status.phase == loops::Phase::Verified && slot.status.replayed > 0. {
+            assert!((slot.status.loop_ms - 6000.).abs() < 1.);
+            assert!(slot.status.elapsed_ms > 11000.);
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            slot.status
+        );
+        drop(slot);
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+#[ignore = "timed release measurement, installed Custom Color Cycle and full nonperiodic simulation"]
+fn accelerated_hidden_precompute() {
+    fn custom(_: &str) -> Result<String, String> {
+        store::load_installed(
+            "market:b745446be6ac5d34b8babf13ae43b41a48e4dba62fe041051a07208e2dafb99c",
+        )
+    }
+    fn noise(_: &str) -> Result<String, String> {
+        Ok(r#"<canvas></canvas><script>
+            const ctx=document.querySelector("canvas").getContext("2d");
+            function draw(){
+                ctx.fillStyle='rgb('+Math.floor(Math.random()*256)+', '+Math.floor(Math.random()*256)+', 30)';
+                ctx.fillRect(0,0,320,200);
+                requestAnimationFrame(draw);
+            } requestAnimationFrame(draw);
+        </script>"#.into())
+    }
+    let points = models::centers(&super::super::layout(), &Profile::default());
+    let layout = Arc::new(ScriptLayout::new(Arc::new(points.clone()), points));
+    for (name, load, expected) in [
+        (
+            "Custom Color Cycle",
+            custom as Loader,
+            loops::Phase::Verified,
+        ),
+        ("noise", noise as Loader, loops::Phase::Approximate),
+    ] {
+        let start = Instant::now();
+        let feed = Feed::script(
+            name,
+            load,
+            Control {
+                layout: Some(layout.clone()),
+                speed: 100,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let mut first = None;
+        let mut previous = None;
+        let mut publications = 0;
+        loop {
+            let c = feed.control.lock().unwrap();
+            assert!(c.error.is_none(), "{:?}", c.error);
+            if let Some(frame) = &c.latest {
+                first.get_or_insert(start.elapsed());
+                if !previous.as_ref().is_some_and(|p| Arc::ptr_eq(p, frame)) {
+                    publications += 1;
+                    previous = Some(frame.clone());
+                }
+            }
+            if c.status.phase == expected && c.status.replayed > 0. {
+                println!(
+                    "{name}: first={:?} elapsed={:?} publications={publications} {:?}",
+                    first.unwrap(),
+                    start.elapsed(),
+                    c.status
+                );
+                if name == "noise" {
+                    assert_eq!(c.status.elapsed_ms, 600000.);
+                }
+                assert!(publications >= 2);
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(90), "{:?}", c.status);
+            drop(c);
+            thread::sleep(Duration::from_millis(4));
+        }
+    }
+}

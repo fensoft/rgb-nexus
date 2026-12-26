@@ -1,5 +1,6 @@
 use super::*;
 mod backup;
+mod cache_badge;
 mod calibration;
 mod catalog;
 mod choices;
@@ -79,12 +80,14 @@ struct App {
     only_favs: bool,
     error: bool,
     hover: i32,
+    pointer: (i32, i32),
+    badges: std::cell::RefCell<Vec<(i32, i32, inputs::loops::Status)>>,
 }
 impl App {
     #[cfg(target_os = "macos")]
     fn audio_button(&self, p: &Profile) -> bool {
         self.tab == 0 && !self.layers.open && !self.palette.active && !p.is_manual()
-            && p.mode == 2 && self.market.rows.iter().any(|r| r.audio && r.owns(&p.script))
+            && p.mode == 2 && self.market.rows.iter().any(|r| r.category == market::Category::Audio && r.owns(&p.script))
     }
 
     // Called only after an explicit control action, never on startup or
@@ -171,6 +174,8 @@ impl App {
             only_favs: false,
             error: false,
             hover: -1,
+            pointer: (-1, -1),
+            badges: Default::default(),
         };
         app.layers.open = p.is_manual();
         app.sync_page();
@@ -401,6 +406,7 @@ impl App {
                 "■ Fixe",
                 "♫ Audio",
                 "◈ Visuel",
+                "Interaction/capteur",
                 "Nouveautés",
                 "★",
             ]
@@ -408,7 +414,7 @@ impl App {
             .enumerate()
             {
                 let (x, width) = l.filter_bounds(i);
-                let active = if i == 6 {
+                let active = if i == 7 {
                     self.only_favs
                 } else {
                     self.filter == i && (i != 0 || self.origin_filter == 0)
@@ -419,7 +425,13 @@ impl App {
                     bar,
                     width,
                     36,
-                    if i == 5 { 13 } else { 15 },
+                    if i == 7 {
+                        16
+                    } else if l.width() < 670 {
+                        12
+                    } else {
+                        14
+                    },
                     if active { BG } else { WHITE },
                     t,
                     true,
@@ -581,7 +593,7 @@ impl App {
                         y + 21,
                         cw - 90,
                         18,
-                        12,
+                        if group == 5 && cw < 210 { 10 } else { 12 },
                         TINT[group],
                         TAGS[group],
                         false,
@@ -615,7 +627,11 @@ impl App {
                         r.variant(self.origin_filter).title.as_str()
                     }),
             };
-            c.text(x, 89, 246, 30, 20, WHITE, name, false);
+            let status = self.base_status(&p);
+            c.text(x, 89, if status.is_some() { 218 } else { 246 }, 30, 20, WHITE, name, false);
+            if let Some(status) = status {
+                self.cache_badge(c, x + 222, 92, status);
+            }
             let slider = |y, name: &str, v: i32, max: i32, label: String| {
                 c.label(x + 7, y, 157, 16, WHITE, name);
                 c.text(x + 165, y, 80, 32, 15, MINT, &label, true);
@@ -1186,23 +1202,23 @@ impl App {
                 } else {
                     origin
                 };
-                if self.filter <= 2 || self.filter == 5 {
+                if self.filter <= 2 || self.filter == 6 {
                     self.filter = 0;
                 }
                 self.page = 0;
                 return false;
             }
             if (l.bar()..l.bar() + 36).contains(&y) && (212..212 + l.width()).contains(&x) {
-                let Some(i) = (0..7).find(|&n| {
+                let Some(i) = (0..8).find(|&n| {
                     let (left, w) = l.filter_bounds(n);
                     (left..left + w).contains(&x)
                 }) else {
                     return false;
                 };
-                if i == 6 {
+                if i == 7 {
                     self.only_favs = !self.only_favs
                 } else {
-                    if i <= 2 || i == 5 {
+                    if i <= 2 || i == 6 {
                         self.origin_filter = 0;
                     }
                     self.filter = i

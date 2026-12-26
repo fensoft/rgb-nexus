@@ -1,0 +1,125 @@
+# SHA-256 of loaded HTML (after helpers)	scope	effect	review evidence
+00334e29d2ce66c447efd957ea21ccc8e7d16436e9e1de5671e6e7f40eed255b	dispatch	perlin fire wind tunnel	Local function table: modes
+0075213827cdf30b7d9a7abedd8e81ee913421c4e91871a2dae32dbb3ca08233	data	bouncing balls - rgb	Local buffers or palette keys: leds_r, leds_g, leds_b
+00d6f575e6255a6031f3e9ff495bd78dcccbf803bdbf855c46ba5485f8a50c6c	data	Fast Palette Blending	Local buffers or palette keys: palettes, pal
+019b0f0e6adfaf12173ac76d283d619a1b791d7907e80020b1cf6b64451d6c6d	data	Pew-Pew-Pew!	Local buffers or palette keys: pixelRGBs, laserRGBs, arr
+01e0f7660d0ab00a2539208e019905d695ebc6c964908033749d12851a8828d9	dispatch	Voronoi Mix 2D	Local function table: distance, gamma
+087146a35c7e8e9fe9770ded967f6f1fdff56f892b12c4e6a9e3a967510ab4b3	nested	Breakout 2D	Local grids or object arrays: blocks
+097ab5356c51b5a5c774f34800ac062bddbc6bdccccaf8f68bc620e9a3d9bc60	nested	Chasing Rainbows & HSLuv	Local grids or object arrays: reds, greens, blues, FLEDRainbowStopsHSV, FLEDRainbowStops
+0ce81a0f05d8d8f1b257a42c33dbd3f67fad006e5b16e3c090c7b3fceac68b18	nested	4th	Local grids or object arrays: pixels, pixels2, colors
+0ebe7d23d8d41f7b528ce1c71f0a215e3c60fd540680c587714cdf2f5b3e35fa	data	Scanner	Local buffers or palette keys: pixels
+124c504cae7556627ed9be8373fb4eb0161b74fcea9e394f51472a75af88424c	nested	Raindrops 2D	Local grids or object arrays: bgImage, pb1, pb2
+15a03bcea2bd285f1262a67dfe6a4986da0e6492b740976431f02b506eef02af	nested	Twinkling Classic Xmas Strands	Local grids or object arrays: palettes, pixels, urnBallsOfColor, randoms
+18d21acbf77f5153f2841a0dc6773bb965ae6ef6e99d8bb08f7c26d2545d52b3	data	Coordinate probe	literal RGB samples and local ImageData offsets
+19c69c74346cadfaa556e02f5935b99681a3783beba75c9140493511c37054ec	local	Console Wars	super initializes gamepad artwork; the button colors and console schemes are local
+1c75dcb2133d8df6a677b363c69b920ef9d7d2ebc5254a4babc8b135b4967e0c	data	Tetris	Local buffers or palette keys: shapes, board, clearingRows, linePoints, hues
+1d4180fa5611dd7f22ef38c989d2f43e4eafa1db574f41904bacb4ee83185faf	nested	1D Aurora Borealis	Local grids or object arrays: paletteWeights, a, v, colorPalettes
+1ecf8bb206fb0b66562e9d930120b1037e1afc4c4d642f4e88273d6c1f20c420	data	ORGB: Custom Gradient Wave	Local buffers or palette keys: presets
+222ce7b6a29e0e6f9268d79ad28f7daf04b74f4d3f67beaedd35af1c8ff1f66d	data	Swirlpool 2D	Local buffers or palette keys: canvasValues, canvasHues
+22538721aee6c99ed6e862ddae1711f9259deeb51edc5e1feb537ec60aa445a8	data	Meteor Shower	Local buffers or palette keys: pixels_val, pixels_hue, pixels_sat
+24b3ee37e29e45b6e19bd521fe61cdbe9ed14fbc11dda71577a1befab6b4f9a8	parameters	Xmas Red and Green	g reads only literal control names; flakes are internal particles
+26c35e54efefcb4670dee81b8048542b23dc71a51b15b856b13ab022921da83e	data	bustle	Local buffers or palette keys: pulser_39_vector, pulser_39_live, pulser_39_birth, pulser_27_vector, pulser_27_live
+26ef02f5bce5ec1f34f8eae4c1b55c9231c952483623310dc77e481315e251c4	data	Three Red Pixels (array)	Local buffers or palette keys: pixels
+2d634867bc9f13166b123f228bf4af860eab17c1ffe97be630c0830962f25d8e	nested	Swirling Star Cloud Effect	Local grids or object arrays: colors
+2e62bed24ab5091cf294759fa4968f780b723ec359930b289467f1d7db1ec571	nested	Flags of our Users	Local grids or object arrays: this.matrix
+2e68525a0ba2d29a649c30cc8dd2ceefee60cf0c8e554acd9ea95d361e89e5bb	data	twinkle	Local intensities and random hue array; frequencyData appears only in a comment after removing unused hook
+30b980465f46acec0e36869515d3acfb64127787c3a27ffda8dec43ecbad8123	data	ORGB: Noise Map	Local buffers or palette keys: p, permMod12, perm, grad3, gradientData
+33a9548052a1e62bb334ce90c048dd385b9439a75b3de11f83ffdd34d651edea	dispatch	Example: modes and waveforms	Local function table: modes
+3691af2aa5a17acd8513f76af970543dea90899b72abf2efa3ffc3db00f094bb	data	MidpointDisplacement1D	Local buffers or palette keys: heightMap
+3833e335eaabe39fb50b14d4e1ea185efcf5f821ed4a6acbe05af3d88c35323d	data	Statique - Scintillement	Local buffers or palette keys: stars, cs
+3e7b48b617b79cca3dd910bf13ccbb7c0f399975aa231df487c8432b4fef32f9	data	Bubble Column	Local buffers or palette keys: pixels
+40f6bc09c87475edd8392d6e0d1fa4e56d57f65056484360ec7a2720ca5ce696	data	Ink Drop	Local buffers or palette keys: _hexCache, NT, N1, d, cache
+445b24637a469a73cfdf7880e404036039e7d47628dfd165709e3362f3de4f4d	nested	DAFTPUNK	Local grids or object arrays: fontBitmap, renderBuffer, character, byteHolder
+44cbfae0a1e11e5bcac6626d1808291b9aa858c42de116c3bf28becb9cce44f6	data	scrolls	Local buffers or palette keys: posls, colls, pulser_12_vector, pulser_12_live, pulser_12_pos_randflat_14
+44da2bd544c10ed61c380493d1f61260b96479e8b4d34ddd876d57bab669a70e	data	Infinity Flower 2D	Local buffers or palette keys: radius, angle
+48f9c0134d2d86b4ea42e7d9aa8a991a658948bb9309af7e78f1d368f5cb985b	data	ORGB: Bubbles	Local buffers or palette keys: bubbles
+48fae2de500cec27bf60ab4bbae3229af26d6323d8964eae0993bfb45c74319b	nested	Psychedelic Dream	Local grids or object arrays: stars
+501dde5f35b21966d57acb28c04a1ea8a0d1a9ae3570322d33724ee4c868e026	data	Rocket by Tony Hampton	Local buffers or palette keys: sparkX, sparks, sparkHue, pixelsR, pixelsG
+53c2021549500e3a274f1f2dd4954752e58c6cd8422e104e711437d4b1156143	dispatch	Crossfading	Local function table: beforeRenders, renderers
+59b160cc3e860f7a1dbdbfd3390c2fc3acd6553d70a5a3f2eaac382d3105708d	local	Solar System	engine is only an existence guard; flares are local
+5e7cb0bd1c726343876e69fca5d705588d70ab0371a681ce97ee3174c5c9871b	local	Solar System	engine is only an existence guard; flares are local
+625d96bae318f422fa434eae1277cd46637512f8a5088468ac662109b18fd279	data	White Rainbows	Local buffers or palette keys: pixels_sat, pixels_val
+63af365d23dc61760efedc598ecd3462af4e309c7ebb4e6bd22b9bf099ab9629	nested	Fire	Local grids or object arrays: pal, p
+64642dfcf84f6b4cba85260c9aa296536f052f960cafa7775455848969faf94a	dispatch	Utility: Palettes	Local function table: modes
+657c23787fe8ffe275c450818c93ceed0172fe1bf03fc97bdba38fe6fa40328c	local	Gamer Dominance	Grad.prototype and this initialize the noise library; resize only updates fixed canvas dimensions
+65f1d99bcf9af6c1dcb0d2ce9b9ab3cba5fd398f5fad75dcc27c6452e97f1af4	data	Halloween Wavy Bands	Local buffers or palette keys: myColors
+6a9716b091c1e36ec592ce2e4a7a1b2f3cfeea094702cb292e146d8ecfb17e35	data	Orbital	Local buffers or palette keys: color, colors, orbs
+6de5007656dea3e249dd2228287162692a97507b457bf7dd7087e15406a57ad2	data	Tempest	Local buffers or palette keys: shotActive, enemyActive, enemyLane, enemyD
+6f3245e50ee3f586cee050615ac6443fcac37033ea7c4fb566be8b02222a1ed3	nested	scrolling text marquee 2D	Local grids or object arrays: fontBitmap, renderBuffer, character, byteHolder
+701fdb26bad286e1d8a9d514ec0339960e21df1f1962506a135f53be252aae01	nested	Emoji Animation #2	Local grids or object arrays: frames
+7397ee70620f7b69497b87bf98d63071e0522ee7ee96cada48c83276a6dfbc1d	data	Bouncer3D	Local buffers or palette keys: balls
+7557cc0baf61fdcebf1a66f6b04d666d85be6d4b21c238d0211ac26923bc2e69	dispatch	multimap simpledemo	Local function table: maps, patterns
+75d8102dcca885516ec3b10a1ca19b4624e769c2be8bddd02b52f0259a40554f	data	color bands (buffered)	Local buffers or palette keys: hues, saturations, values
+7762133f66fc740588088db3ce2305602ac09223ad3f5f3e2fd749aee13ca687	data	ORGB: Rain	Local buffers or palette keys: drops
+783ec13f7cc3418ce2335c94844f41fe73caf8bfde4f504165fb53c7d56cdfa8	data	ORGB: Custom Blink	Local buffers or palette keys: colors, patterns
+786e518266d61e7b64af51da5d81bdbfaeeedea3256dd8cc7b92ed5b32d25f5d	data	Wet Smear	Local buffers or palette keys: _hexCache, NT, N1, XC0, XC1
+7a4c9789a2ceca614cd2984c9f53f3b656eea33a34f754b2df31074cc8b4c03a	nested	Metaballs of Fire 2D	Local grids or object arrays: Points
+7d622539f318d57f1be846a5ceee2f069b848baf3448ae889961de8ff65479ad	data	fireblobs	Local buffers or palette keys: pulser_22_vector, pulser_22_live, pulser_22_pos_randflat_24, pulser_22_birth, pulser_8_vector
+7d6c5c16c7d547c464e71491e28d41c60b04126f1aae276daea856106fdf9dcf	data	Utility: Perceptual hue	Local buffers or palette keys: hMap
+82e9f9034a8de88a77e03cfd8c91b0e3fc54ff5cda4b54cde53cae95af556bd5	nested	Orb	Local grids or object arrays: points, p2
+83a1b760e601ac66b47126d9e1e3e4ff08834d2c3250f79f7af3d0871f03757c	data	wanderers	Local buffers or palette keys: pixels
+842cad3cb0e0f7025b6e3032ccea162bcd25f08ae0e138dccf52d53d0714755e	data	Nano Orbital	Local buffers or palette keys: pixels
+87acd9a34f3f0c9a096dd8bb7cb70c39da9e5498f48e690a4668673c1f681e78	data	Morse Code	Morse pattern is a literal bit string indexed by animation phase
+88466ad069aa00f6fa3286df561df057d9c7568a5e22fc71f0cd9238b7a631c4	dispatch	Example: time and animation	Local function table: modes
+893d2ca4d79297a5ed9b76545ca4237e631e73e8fc7652bbedbd82bc0c5a865e	data	Orv - Christmas Tree	Local buffers or palette keys: pixelValues
+8cf3e1cac3094e85beb916cd8bf2f389f327d6cc1c7af90d8012e246040d050c	data	ORGB: Bubble Collision	Local buffers or palette keys: colorPalettes, paletteColors, bubbles
+8d3442a02ebad5d29aa11e44e1354191021503a77efd042241c72e50cfc50442	data	bouncing balls - hsv	Local buffers or palette keys: leds_h, leds_v
+9242955114171ecb09b6139d66cef546f34b42f28085adb0cd42c92f2744bbc1	data	Plasma	Local buffers or palette keys: d
+94d5eea42dbeabb15036d47622fbe63c049b1062c17d28e6d921c71d78cd6062	data	sparkfire	Local buffers or palette keys: pixels, sparkX, sparks
+9727accb6de83e77abab6b8e59f050433acd052346800287c631a1f48705a0fe	data	2D canvas example	Local buffers or palette keys: canvasValues, canvasHues
+9909818ae26278a14a73e1ed676a2018233f6d3c8ca233eda5d8a6802d914fd6	data	Fire	Local buffers or palette keys: out, heat
+99ebc0a744f9b21566bf305f6da6bc497700b3ef99e78d327da2a5d0aedd7436	parameters	Aetheria Ambient Studio	window fields are declared controls; local engine is the palette mode, not the host
+9a48a39a55bd565dcd6e2f12a3323f88c05235978c239378d1b3ae75a9e785b8	data	amoeba	Local buffers or palette keys: posls, colls, pulser_14_vector, pulser_14_live, pulser_14_pos_randflat_20
+9b5d7c5366ef87043fbffbb12f7ea304d752b004507297dd648051a968699350	nested	Continuous Cellular Automata	Local grids or object arrays: grid, fadeGrid
+9c8e6695436d1636639daf76122e8ffb117161539efb4b4e38b6f900bf9cb6b4	data	Complements 3D	Local buffers or palette keys: rgb2, rgb1
+9e03f088e579f051c0f8f90461fc663e5481cd6cae628070226c6a407290580a	data	Happy Holiday Snowfall	Local buffers or palette keys: flakeActive, snowWeight, flakeX, flakeY, msg
+9e667332d02b491f40d3c735627a79a4990d78734e443bb8476cb0504d12287b	unused-listener	Static Pack	mouseTap is declared but never called; no tap callback; particle state is internal
+a080e623a694f131739d949f032e4c6e193bd41c652ade7be9af401dfc3d4f09	data	Tidepool	Local buffers or palette keys: palettes
+a2239b9e92fc4d64a1c8e9cfdc874b5e1c26723cc4af67d08bd37e8727612dc0	data	fire - blue	Local buffers or palette keys: heatColors_b, heatColors_g, heatColors_r, heat
+a25ff4862970a078c9b0fce79fa21082fca716ac2357919edf3ded88c40875dc	nested	Time Flies 2D	Local grids or object arrays: flies
+a329461a42eb9c258e00ad2f9f2e575c2cc42db94c508b234adeb7901e29c117	nested	Rainbow Smiley	Local grids or object arrays: _images
+a45a92ed01873a396019903e0e5ef3e5c9b28419ea4a6aaeef165a84e9a30ac1	dispatch	Chase	Object.keys counts the fixed gradient method table; opacity is local
+a5222670e2650b26c7c7da822ed7d9a18a7b63b17e4a46b693281ef735a310f8	data	slowflies	Local buffers or palette keys: decay_34_vector, sum_28_vector, pulser_14_vector, pulser_14_live, pulser_14_pos_randflat_20
+a65e74effbe0940f3def61ad7b7e5ec3c8fe00f579fdd78fbf200cc556b7d9dc	nested	Blue Holiday Candle 2D	Local grids or object arrays: twinklers, tIndex, twinkleState
+a777a187016f10730793832906d4c71a04b13b7d3f3a895f8b084fb3db3ed761	dispatch	Perlin fire	Local function table: modes
+a8865a9a2673e06789a2c3088925353e57f4a0a9fdebd8ef53d2717f71f8d63c	data	chill confetti	Local buffers or palette keys: pixel_v, pixel_h
+a998da08f7f0f1147dd28c4231852096bb6fbc43a4bd800e9ba442d6566c6b30	nested	Pixel Fill	Local grids or object arrays: grid
+a9f7b04c1b6af3c96300fdef7b28887d9a8d9779abcb6a3684613de6f25b2ef1	data	Twinkle	Local buffers or palette keys: pxTime
+aa73a0f25e302c2ebb83bc00ac87a18d637e9af8a9d0972aea3a9b35817012df	data	matrix rain	Local buffers or palette keys: cols, speed, color
+aae31f1e56bd866fc1a21e9efb8a34a8bb35118bf5390a5dfd9729a4a043366a	data	Space Invaders	Local buffers or palette keys: invaders, shelterHP
+ab159d45fd9d4438181f98d80f48d8c63d3ddc1c176e2b7b74a7226529319c8e	data	Crosstown Traffic 2D	Local buffers or palette keys: lineOffset, lineLength, lineVelocity, lineOrientation, lineHue
+ac2b8d6556262b78513644c1d83fdedbc4ad13b9b2b603607ef35d4a656306bb	data	Nyan Lights	Local buffers or palette keys: h, s, l
+adabb0536acdffb678b1e42a5567e46fc0659a9efd988594cd189354dca71df3	dispatch	Multisegment Demo	Local function table: states, segPreRender, segRender
+aeba8d2e541f8e4ae4a9b9c87a619690dac4b4fa61367ddde508c466f8c90122	data	ChristmasPewPew	Local buffers or palette keys: pixelRGBs, laserRGBs, arr
+b2dbce2ada4680b3a29922b6417e00caaa27962c54f4d830fc61b9e0feec875c	dispatch	Icicleblaze	Local function table: colorModes
+b401b68ef23b5c055616c528e360a05a59fe38dec451a9acbee5f507bb50d4b6	dispatch	Polar mapping helper 2D / 3D	Local function table: modes
+b451716794cfde6f38ba9dc36b32305877cf618f839d9906218205505a691bd2	data	1-USFLAG_BLINK	Local buffers or palette keys: pixels, pulsePixels
+b57b443b8df22d804eae922d988947911a7f852e3229b3783c48366038362422	data	DBZBattleFinal	Local buffers or palette keys: ringAge, ringX, ringY
+b745446be6ac5d34b8babf13ae43b41a48e4dba62fe041051a07208e2dafb99c	data	Custom Color Cycle	Local buffers or palette keys: colors
+babb236ea92b28e445d2de137e16b20cb6c6f572e4e2ebca2ff8d0b1705630f4	nested	Ice Floes 2D	Local grids or object arrays: Points
+bcb1d0c6ea1cb81984129131f9d7dd13c53a737e652135d32f3f3205c10337e5	data	Unstable Orbits	Local buffers or palette keys: ledH, ledS, ledV
+bd3b544fa2d67c50e7f3fa883f1e0720854dcc1405b6d47c7851fb59f3259fa2	data	Starfield	Local buffers or palette keys: field
+c1033a829715100634b3ee34d1d98bf60b9eee9e63905d9bf243c0f92da7e52a	data	twinkly stars	Local buffers or palette keys: runs
+c2b811412a331ffc738280994b1319584c0d7fcf61c52fb7d1075a924f550491	data	Wipe	Local buffers or palette keys: colors
+c2ba3ab9ff1ed2450b35a0b4bb7b4765eaaea98909697d80a7593fe00ecd9cbc	data	2D Bouncing Additive Primaries	Local buffers or palette keys: a, vx, vy, bx, by
+cc15f6e2e1039083349d54d5e917c33469dadc382ed83c81bdb5c222cecb5216	data	ORGB: Breathing	Local buffers or palette keys: colorList
+ccd28d22be823b6e8af285c592b900364c5f69b9975fb2ea108d2ee486b45d9a	dispatch	tixy	Local function table: tixy
+d08970eaed85351e67c2c6740bfa486e7b35b55a9c62c23aa3717cd073ea4b67	dispatch	Voronoi	Local function table: DISTANCE_FORMULAS
+d4ba7b85effabf6e6add33b94206a58b76d8bbf764110b274b9411b921226225	dispatch	Shimmer Crossfade 2D	Local function table: beforeRenders, renderers
+d90b03af3696949c736c6a64fa5e2ec00209edb69a39f79929299a1e3ba22a78	dispatch	RGB Test Pattern	Local function table: modes
+da04f8dc2b2c82153c78b1bc3cfbc3b7b9b0ff5a157459e4c2413bac27c7007f	dispatch	Real World Lights	Local function table: preLight, renderLight
+e2bb5897318647aba4d680a2749f4c392fada34e9b176fea8f166522ad0a837e	data	Lavalampe	Local buffers or palette keys: d
+e3e58c0d234a5db6efd4b55b41e9568e67af79525c652ba948ed92cdcfe32e4a	dispatch	Easing Library v1.01	Local function table: demo
+e70b369cd61af7e48a291c1de64e8f5f19908801f4b4ef977a6f0288e17b46f3	dispatch	Example: color hues	Local function table: modes
+e85035a3994f685d891ed7e6316c6553c057274b14adb75fb4ab870dff8a4115	dispatch	Traffic	Local function table: modes
+eed3ae7383bc0c90fac1ba3e2c238ecdb442f75378639be732123119392aac3a	data	Pong Wars	Local buffers or palette keys: grid, bx, vx, by, vy
+eefa375e30507efc0db3874eb2e05a694e1b8b4864da2079ba49a90eba4e4480	data	Cellular Automata 1D	Local buffers or palette keys: currState
+ef9d172e04cfc2209791bf6406d500eb3ab3be137f6341f83bb336be8bad86bd	dispatch	perlin fire wind	Local function table: modes
+f0cd2ef0966627bc030ab30cfb7a0c539b458da5953452c6c37ac3a68807be31	data	2 Colors	Local buffers or palette keys: colors
+f16a992d62e6c8b40764b1aea39dcc931c07ee0ca284dca81e8315a2bbd0d1b0	data	coolaura	Local buffers or palette keys: posls, colls, pulser_10_vector, pulser_10_live, pulser_10_pos_randflat_14
+f1efb83f48bbd5f47a013964ce73700a94fec6b7f40d26e09e1861174948c620	data	Rainbow Comet	Local buffers or palette keys: pixelsval, pixelshue, pixelssat
+f29ea8e87430b963219d3f422abe2c462f006ed30e6f80361a38f4a1c13430e0	dispatch	Easing Library v1.0	Local function table: demo
+f8d219dff60c967ddc88c3a33cbc64da0cea400a71f7fd45774bd0f294fc6efa	nested	Pixel Fill	Local grids or object arrays: grid
+f8dc5ae722c511fc7534dc0d635df397814dcadb995a8e424d03145f1dc840df	local	Gamer Advantage	Grad.prototype and this initialize the noise library; resize only updates fixed canvas dimensions
+fe89666fa36e0e985f1b11500ee9435a12f34251c9fa13b781d4fa9480893dee	dispatch	M5Stack Hex panels	Local function table: modes
+fffb5326116866ea8ecc25146a42eb5d0c6c77cdbcee29f1120a50faf7dc4f3f	data	fire - red	Local buffers or palette keys: heatColors_r, heatColors_g, heatColors_b, heat

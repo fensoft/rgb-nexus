@@ -232,10 +232,16 @@ impl App {
         let right = 212 + w - 204;
         let width = right - 373;
         c.text(362, mid - 42, width, 23, 14, ink, role, false);
+        let pad = if let Some(status) = self.base_status(p).filter(|_| !typing) {
+            self.cache_badge(c, 362, mid - 13, status);
+            28
+        } else {
+            0
+        };
         c.text(
-            362,
+            362 + pad,
             mid - 17,
-            width,
+            width - pad,
             32,
             20,
             if on { WHITE } else { DIM },

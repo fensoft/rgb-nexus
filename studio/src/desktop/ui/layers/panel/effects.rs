@@ -14,18 +14,13 @@ pub(in super::super::super) fn script_sample(
         }
         c.bitmap(x, y, w, h, 17, 6, &pixels);
     } else {
-        let audio = row.is_some_and(|r| r.audio);
+        let (icon, tint) = match row.map(|r| r.category) {
+            Some(market::Category::Audio) => ("♫", TINT[3]),
+            Some(market::Category::Reactive) => ("⌨", TINT[5]),
+            _ => ("◈", TINT[4]),
+        };
         c.rect(x, y, w, h, 7, CONTROL);
-        c.text(
-            x,
-            y,
-            w,
-            h,
-            16,
-            if audio { TINT[3] } else { TINT[4] },
-            if audio { "♫" } else { "◈" },
-            true,
-        );
+        c.text(x, y, w, h, 16, tint, icon, true);
     }
 }
 
@@ -133,13 +128,12 @@ impl<'a> Panel<'a> {
                 let row = &self.market.rows[i];
                 let active = matches!(source, Source::Script { id, .. } if row.owns(id));
                 let origin = market::SOURCES.get(row.source).copied().unwrap_or("HTML");
-                let tag = if row.audio { "♫ Audio" } else { origin };
-                (
-                    active,
-                    row.title.clone(),
-                    tag,
-                    if row.audio { TINT[3] } else { TINT[4] },
-                )
+                let (tag, tint) = match row.category {
+                    market::Category::Audio => ("♫ Audio", TINT[3]),
+                    market::Category::Reactive => ("Interaction/capteur", TINT[5]),
+                    market::Category::Visual => (origin, TINT[4]),
+                };
+                (active, row.title.clone(), tag, tint)
             }
         };
         c.rect(x, y, w, h, 12, if active { ACTIVE } else { PANEL });

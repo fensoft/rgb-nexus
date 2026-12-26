@@ -1,3 +1,9 @@
+mod autonomy;
+pub(super) use autonomy::{category, check as admission, Category};
+#[cfg(test)]
+pub(super) fn autonomy(html: &str) -> Result<(), &'static str> {
+    admission(html).map(|_| ())
+}
 use super::*;
 use regex::Regex;
 use rquickjs::{CatchResultExt, Context, Function, Runtime};
@@ -70,7 +76,7 @@ pub struct Renderer {
     surface: canvas::Surface,
     dense_points: Option<RefCell<models::Points>>,
     raster_sites: Option<canvas::RasterSites>,
-    pub audio: bool,
+    pub audio: Rc<Cell<bool>>,
 }
 impl Renderer {
     fn eval(&self, src: &str) -> Result<(), String> {
@@ -108,18 +114,52 @@ impl Renderer {
         initial: Option<&models::Points>,
         sparse: bool,
     ) -> Result<Self, String> {
+        Self::create(html, values, initial, sparse, None, || false)
+    }
+
+    pub(super) fn simulated(
+        html: &str,
+        values: &Value,
+        initial: Option<&models::Points>,
+        epoch_ms: u64,
+        cancelled: impl Fn() -> bool + 'static,
+    ) -> Result<Self, String> {
+        Self::create(html, values, initial, false, Some(epoch_ms), cancelled)
+    }
+
+    fn create(
+        html: &str,
+        values: &Value,
+        initial: Option<&models::Points>,
+        sparse: bool,
+        epoch_ms: Option<u64>,
+        cancelled: impl Fn() -> bool + 'static,
+    ) -> Result<Self, String> {
         let rt = Runtime::new().map_err(|e| e.to_string())?;
         rt.set_memory_limit(48 * 1024 * 1024);
         rt.set_max_stack_size(512 * 1024);
         let deadline = Rc::new(Cell::new(Instant::now() + Duration::from_millis(650)));
         let guard = deadline.clone();
-        rt.set_interrupt_handler(Some(Box::new(move || Instant::now() > guard.get())));
+        rt.set_interrupt_handler(Some(Box::new(move || {
+            cancelled() || Instant::now() > guard.get()
+        })));
         let ctx = Context::full(&rt).map_err(|e| e.to_string())?;
         let surface = canvas::surface();
         let raster_sites = sparse.then(|| Rc::new(RefCell::new(None)));
         ctx.with(|c| canvas::bind(&c, &surface, raster_sites.clone()))
             .map_err(|e| e.to_string())?;
         let (fields, props, canvases) = metadata(html, values);
+        // Aliases and computed names reach the same getter. Comments and
+        // dormant branches must not open the system audio device.
+        let audio = Rc::new(Cell::new(false));
+        let signal = audio.clone();
+        ctx.with(|c| {
+            c.globals().set(
+                "__audioRead",
+                rquickjs::function::Func::from(move || signal.set(true)),
+            )
+        })
+        .map_err(|e| e.to_string())?;
         let mut r = Self {
             ctx,
             _rt: rt,
@@ -127,7 +167,7 @@ impl Renderer {
             surface,
             dense_points: None,
             raster_sites,
-            audio: html.contains("engine.audio") || html.contains("engine?.audio"),
+            audio,
         };
         r.eval(&format!(
             "globalThis.__canvases={};globalThis.__fields={};",
@@ -135,6 +175,13 @@ impl Renderer {
             json!(fields)
         ))?;
         r.eval(include_str!("../../runtime/canvas.js"))?;
+        // Install before any user code, including top-level start = Date.now().
+        // Only autonomous simulations get this clock; calendars stay live.
+        if let Some(epoch) = epoch_ms {
+            r.eval(&format!(
+                "Date.now = ((now) => () => {epoch} + Math.floor(now()))(performance.now);"
+            ))?;
+        }
         if html.contains("perlinNoise3d") {
             r.eval(include_str!("../../runtime/noise.js"))?
         }
@@ -371,10 +418,9 @@ mod tests {
     #[ignore = "requires the locally installed Audio Cercle effect"]
     fn local_audio_cercle_matches_full_raster() {
         canvas::SPARSE_FILL_CALLS.with(|calls| calls.set(0));
-        let html = store::load(
-            "market:479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3",
-        )
-        .unwrap();
+        let html =
+            store::load("market:479d49c19163bbc8d9b379c301551544b3c5802c67a69fdef44e6bafa16a97d3")
+                .unwrap();
         let full = Renderer::load_at_with_culling(&html, &Value::Null, None, false).unwrap();
         let clipped = Renderer::load_at(&html, &Value::Null, None).unwrap();
         assert!(clipped.raster_sites.is_some());
@@ -388,8 +434,11 @@ mod tests {
             }
             let audio = json!({"freq": (0..200).map(|i| (i * 3 + frame * 7) % 256).collect::<Vec<_>>(), "level": -12, "density": 0.4});
             assert_eq!(
-                clipped.tick_at(frame as f64 * 33.3, &audio, None, &points).unwrap(),
-                full.tick_at(frame as f64 * 33.3, &audio, None, &points).unwrap(),
+                clipped
+                    .tick_at(frame as f64 * 33.3, &audio, None, &points)
+                    .unwrap(),
+                full.tick_at(frame as f64 * 33.3, &audio, None, &points)
+                    .unwrap(),
                 "frame {frame}"
             );
         }
@@ -567,4 +616,71 @@ mod tests {
         );
         assert_eq!(n, ok);
     }
+}
+
+#[test]
+#[ignore = "render installed cache candidates in the isolated QuickJS host without live devices"]
+fn smoke_test_installed_loop_candidates() {
+    fn exercise(src: &str, points: &models::Points) -> Result<(), String> {
+        let r = Renderer::simulated(src, &Value::Null, Some(points), 1_700_000_000_000, || false)?;
+        for t in [0., 34., 68., 1050., 15000., 301000.] {
+            let frame = r.tick_at(t, &Value::Null, None, points)?;
+            if frame.len() != points.len() || r.audio.get() {
+                return Err("invalid samples or audio access".into());
+            }
+            if r.ctx
+                .with(|ctx| ctx.eval::<bool, _>("typeof globalThis.onCanvasTapped !== 'undefined'"))
+                .unwrap_or(true)
+            {
+                return Err("tap handler or unverifiable global".into());
+            }
+        }
+        Ok(())
+    }
+    let m = market::Market::new();
+    let mut failures = vec![];
+    let mut tested = 0;
+    let points = models::centers(&layout(), &Profile::default());
+    for row in m.rows.iter().flat_map(|r| r.variants()) {
+        let Some(id) = row.local.as_ref().filter(|id| id.starts_with("market:")) else {
+            continue;
+        };
+        let html = store::load_installed(id).unwrap();
+        if admission(&html).is_err() {
+            continue;
+        }
+        tested += 1;
+        if let Err(e) = exercise(&html, &points) {
+            failures.push((&row.title, e));
+        }
+    }
+    println!(
+        "QuickJS: {} of {tested} candidates rendered",
+        tested - failures.len()
+    );
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn simulated_clock_preserves_epoch_and_runs_timers_in_effect_time() {
+    let renderer = Renderer::simulated(
+        r#"<canvas></canvas><script>
+        const start=Date.now(); let timer=0,stamp=0;
+        setTimeout(()=>timer=Date.now()-start,5000);
+        requestAnimationFrame(t=>stamp=t);
+        </script>"#,
+        &Value::Null,
+        None,
+        1_700_000_000_000,
+        || false,
+    )
+    .unwrap();
+    renderer.tick(5123., &Value::Null, None).unwrap();
+    renderer.ctx.with(|ctx| {
+        assert!(ctx
+            .eval::<bool, _>(
+                "start===1700000000000 && timer===5123 && stamp===5123 && performance.now()===5123"
+            )
+            .unwrap())
+    });
 }

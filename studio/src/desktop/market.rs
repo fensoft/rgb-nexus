@@ -1,3 +1,4 @@
+pub(super) use super::native::Category;
 use super::{store::imports, Value};
 use std::{
     fs,
@@ -28,7 +29,7 @@ pub struct Listing {
     pub title: String,
     pub repo: String,
     pub url: String,
-    pub audio: bool,
+    pub category: Category,
     pub local: Option<String>,
     bundled: Option<String>,
     pub license: String,
@@ -70,7 +71,7 @@ pub const PAGE: usize = 7;
 impl Listing {
     fn imported(script: imports::Script) -> Self {
         let source = 1; // Lightscript
-        let audio = script.html.contains("engine.audio") || script.html.contains("engine?.audio");
+        let category = super::native::category(&script.html);
         Self {
             aliases: vec![],
             origins: vec![source],
@@ -80,7 +81,7 @@ impl Listing {
             title: script.title,
             repo: "Lightscript".into(),
             url: String::new(),
-            audio,
+            category,
             local: Some(script.id.clone()),
             bundled: None,
             license: "Local".into(),
@@ -395,7 +396,7 @@ impl Market {
             serde_json::from_str(include_str!("../../../assets/catalogs/packs.json")).unwrap();
         let mut seen = std::collections::HashSet::new();
         let mut rows: Vec<Listing> = Vec::new();
-        let mut groups = std::collections::HashMap::<(&str, bool), usize>::new();
+        let mut groups = std::collections::HashMap::<(&str, Category), usize>::new();
         for r in data["effects"]
             .as_array()
             .unwrap()
@@ -420,7 +421,13 @@ impl Market {
                 title,
                 repo,
                 url: field("url"),
-                audio: r["audio"] == true,
+                category: if r["audio"] == true {
+                    Category::Audio
+                } else if r["interactive"] == true {
+                    Category::Reactive
+                } else {
+                    Category::Visual
+                },
                 bundled: r["local"].as_str().map(String::from),
                 local: r["local"].as_str().map(String::from),
                 license: field("license"),
@@ -428,7 +435,7 @@ impl Market {
             };
             row.refresh();
             if let Some(recipe) = r["recipe"].as_str() {
-                let id = (recipe, row.audio);
+                let id = (recipe, row.category);
                 if let Some(&j) = groups.get(&id) {
                     rows[j].merge(row, profile);
                     continue;
@@ -467,8 +474,9 @@ impl Market {
             .iter()
             .filter(|r| self.source == 0 || r.origins.contains(&self.source))
             .filter(|r| match self.filter {
-                1 => r.audio,
-                2 => !r.audio,
+                1 => r.category == Category::Audio,
+                2 => r.category == Category::Visual,
+                4 => r.category == Category::Reactive,
                 3 => r.local.is_some(),
                 _ => true,
             })
@@ -543,7 +551,7 @@ mod tests {
         m.filter = 3;
         let row = m.matches().into_iter().find(|r| r.owns(&id)).unwrap();
         assert_eq!(row.title, "Sea Foam");
-        assert!(row.audio && row.url.is_empty() && !row.downloadable());
+        assert!(row.category == Category::Audio && row.url.is_empty() && !row.downloadable());
         assert_eq!(row.preview, Some([[0, 255, 136]; 87]));
         assert_eq!(store::load_installed(&id).unwrap(), html);
         assert!(store::load(&format!("user:{}", id[5..].to_uppercase())).is_err());
@@ -682,7 +690,9 @@ mod tests {
         let audio = m.matches().len();
         assert!(audio > 0);
         m.filter = 2;
-        assert_eq!(audio + m.matches().len(), total);
+        let visual = m.matches().len();
+        m.filter = 4;
+        assert_eq!(audio + visual + m.matches().len(), total);
         m.filter = 3;
         assert!(m.matches().iter().all(|r| r.local.is_some()));
         m.filter = 0;
@@ -697,5 +707,43 @@ mod tests {
         assert_eq!(m.matches().len(), 2);
         m.turn(-1);
         assert_eq!(m.page, 0);
+    }
+}
+
+#[test]
+fn category_filters_separate_visual_and_reactive_scripts() {
+    let mut m = Market::new();
+    m.filter = 4;
+    let hits = m.matches();
+    for title in ["Foudre", "Hardware Monitor", "Carte de chaleur", "Sonar"] {
+        assert!(hits.iter().any(|r| r.title == title), "{title}");
+    }
+    assert!(!hits
+        .iter()
+        .any(|r| r.title == "KITT" || r.title == "Audio Pack"));
+    m.filter = 1;
+    assert!(m.matches().iter().any(|r| r.title == "Audio Pack"));
+    m.filter = 2;
+    assert!(!m.matches().iter().any(|r| r.title == "Foudre"));
+}
+
+#[test]
+fn imported_categories_use_the_script_not_comments_or_listener_order() {
+    for (code, want) in [
+        (
+            "function onCanvasTapped(){};const e=engine; const a=e.audio",
+            Category::Audio,
+        ),
+        ("const s=engine.getSensorValue('fan')", Category::Reactive),
+        ("function onCanvasTapped(){}", Category::Reactive),
+        ("// engine.audio\nlet phase=Date.now()", Category::Visual),
+    ] {
+        let listing = Listing::imported(imports::Script {
+            id: "user:test".into(),
+            title: "test".into(),
+            preview: [[0; 3]; 87],
+            html: format!("<script>{code}</script>"),
+        });
+        assert_eq!(listing.category, want);
     }
 }

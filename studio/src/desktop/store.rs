@@ -56,36 +56,47 @@ fn lookup(id: &str) -> Result<&'static Value, String> {
         })
         .ok_or("Unknown effect".into())
 }
+// Preserve the original download digest even for legacy patterns whose generator
+// inserted this adapter without a consumer. Only strip it AFTER verification.
+const PIXEL_AUDIO_HOOK: &str = "audio(){const f=engine.audio.freq;frequencyData=Array.from({length:32},(_,i)=>(f[i*6]||0)/255);\n        energyAverage=engine.audio.density||0;maxFrequencyMagnitude=Math.max(...frequencyData);\n        maxFrequency=frequencyData.indexOf(maxFrequencyMagnitude)*625;}";
+
 fn checked(row: &Value, data: Vec<u8>) -> Result<String, String> {
     if data.len() > SCRIPT_LIMIT || row["sha256"] != format!("{:x}", Sha256::digest(&data)) {
         return Err("Révision modifiée".into());
     }
     let mut html = String::from_utf8(data).map_err(|e| e.to_string())?;
+    if row["unusedAudioHook"] == true && row["audio"] == false && row["repo"] == "Pixelblaze" {
+        html = html.replacen(PIXEL_AUDIO_HOOK, "", 1);
+    }
     if row["helpers"] == true {
-        html = html
-            .replacen(
-                "const _program=",
-                &format!(
-                    "{}\nconst _program=",
-                    include_str!("../../runtime/pixel_helpers.js")
-                ),
-                1,
-            )
-            .replace(
-                "return _noise.get(x,y,z)*2-1",
-                "return _noise.get(...[x,y,z].map((v,i)=>_wrap[i]?mod(v,_wrap[i]):v))*2-1",
-            )
-            .replace(
-                "function resetTransform(){",
-                "function resetTransform(){_tz=0;",
-            )
-            .replace("b*u+d*v+f,0)", "b*u+d*v+f,_tz)")
-            .replace(
-                "const _program=(function(){",
-                "const _program=(function(){var livecount=0,secondcolor=0,timer=0;",
-            );
+        html = with_pixel_helpers(&html);
     }
     Ok(html)
+}
+
+// Use exactly the same wrapper for verification and rendering.
+pub(super) fn with_pixel_helpers(html: &str) -> String {
+    html.replacen(
+        "const _program=",
+        &format!(
+            "{}\nconst _program=",
+            include_str!("../../runtime/pixel_helpers.js")
+        ),
+        1,
+    )
+    .replace(
+        "return _noise.get(x,y,z)*2-1",
+        "return _noise.get(...[x,y,z].map((v,i)=>_wrap[i]?mod(v,_wrap[i]):v))*2-1",
+    )
+    .replace(
+        "function resetTransform(){",
+        "function resetTransform(){_tz=0;",
+    )
+    .replace("b*u+d*v+f,0)", "b*u+d*v+f,_tz)")
+    .replace(
+        "const _program=(function(){",
+        "const _program=(function(){var livecount=0,secondcolor=0,timer=0;",
+    )
 }
 fn read_limited(path: &std::path::Path, limit: usize) -> Result<Vec<u8>, String> {
     let mut bytes = vec![];
@@ -193,8 +204,8 @@ fn pixel(row: &Value, item: &Value) -> Result<Vec<u8>, String> {
         );
         calls.push(format!("{name}(window.pb{i}/100);"));
     }
-    let hook = if row["audio"] == true {
-        "audio(){const f=engine.audio.freq;frequencyData=Array.from({length:32},(_,i)=>(f[i*6]||0)/255);\n        energyAverage=engine.audio.density||0;maxFrequencyMagnitude=Math.max(...frequencyData);\n        maxFrequency=frequencyData.indexOf(maxFrequencyMagnitude)*625;}"
+    let hook = if row["audio"] == true || row["unusedAudioHook"] == true {
+        PIXEL_AUDIO_HOOK
     } else {
         ""
     };
@@ -285,4 +296,25 @@ fn recipe_digests() {
     for row in ROWS.iter().filter(|r| r["recipe"].is_string()) {
         checked(row, adapt(row)).unwrap();
     }
+}
+
+#[test]
+fn unused_pixel_audio_adapter_is_removed_only_after_digest_verification() {
+    let item =
+        json!({"file":{"sources":{"main":"export function render(index){hsv(time(.1),1,1)}"}}});
+    let mut row = json!({"repo":"Pixelblaze","audio":false,"unusedAudioHook":true});
+    let data = pixel(&row, &item).unwrap();
+    row["sha256"] = json!(format!("{:x}", Sha256::digest(&data)));
+    let mut changed = data.clone();
+    changed.push(b' ');
+    assert!(checked(&row, changed).is_err());
+    let visual = checked(&row, data.clone()).unwrap();
+    assert!(!visual.contains(PIXEL_AUDIO_HOOK));
+    assert!(native::autonomy(&visual).is_ok());
+    row["audio"] = json!(true);
+    assert_eq!(data, pixel(&row, &item).unwrap());
+    assert_eq!(
+        native::autonomy(&checked(&row, data).unwrap()),
+        Err("Audio")
+    );
 }

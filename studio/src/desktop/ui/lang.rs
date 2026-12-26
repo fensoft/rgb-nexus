@@ -46,6 +46,14 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Précalcul","Precomputation"),("simulées","simulated"),("Précalcul en attente","Precomputation queued"),("Précalcul interrompu","Precomputation interrupted"),("Précalcul indisponible","Precomputation unavailable"),
+ ("Tableaux locaux vérifiés","Reviewed local arrays"),("Matrices locales vérifiées","Reviewed local grids"),("Fonctions locales vérifiées","Reviewed local functions"),("Paramètres locaux vérifiés","Reviewed local parameters"),("Objets locaux vérifiés","Reviewed local objects"),("Écouteur jamais activé","Unused event listener"),("Animation autonome","Autonomous animation"),("Interaction et horloge","Interaction and clock"),
+ ("Accès moteur non vérifié","Unverified engine access"),
+ ("Interaction/capteur","Interaction/sensor"),("Visuel","Visual"),("Capteurs","Sensors"),
+ ("Objet global ambigu","Ambiguous global object"),("Propriété globale dynamique","Dynamic global property"),("Index ou clé non vérifié","Unverified index or key"),("Accès global non vérifié","Unverified global access"),
+ ("Calcul en temps réel · CPU sollicité","Real-time rendering · CPU in use"),("Capture de la boucle","Recording loop"),("Vérification de la boucle","Checking loop"),("Boucle validée · deux passages","Verified loop · two passes"),("Raccord approximatif","Approximate seam"),
+ ("Boucle","Loop"),("Lecture","Playback"),("Capture réduite · mémoire","Memory-limited capture"),("Audio ou capteurs","Audio or sensors"),("Accès dynamique non vérifiable","Unverified dynamic access"),("Horloge externe","External clock"),
+ ("Points LED modifiés","LED points changed"),("Paramètres modifiés","Parameters changed"),("Révision modifiée","Revision changed"),("Mémoire ou points insuffisants","Insufficient memory or sites"),("Séquence trop courte","Sequence too short"),("Script indisponible","Script unavailable"),("Erreur QuickJS","QuickJS error"),
  ("Bibliothèque modifiée · réessaie","Library changed · try again"),("Taille du X51","Use X51 size"),
  ("Propriétés","Properties"),
  ("Appareils","Devices"),

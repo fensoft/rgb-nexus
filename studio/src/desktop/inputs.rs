@@ -3,6 +3,7 @@ use std::io;
 
 mod layers;
 pub(super) use layers::{LayerFeeds, LayerFrames};
+pub(super) mod loops;
 pub(super) mod reactive;
 mod worker;
 
@@ -89,7 +90,11 @@ struct Control {
     speed: u16,
     revision: u64,
     generation: u64,
+    // Invalidates speculative work immediately, even inside a long JS tick.
+    invalid: Arc<std::sync::atomic::AtomicBool>,
     error: Option<String>,
+    status: loops::Status,
+    fps: u64,
     latest: Option<Arc<models::Preview>>,
 }
 
@@ -111,18 +116,35 @@ impl Control {
         };
         let changed = self.values.as_ref() != values;
         if changed || !same_layout || self.revision != revision {
+            if changed
+                || self.revision != revision
+                || self.layout.as_ref().map(|l| &l.output) != layout.map(|l| &l.output)
+            {
+                self.invalid
+                    .store(true, std::sync::atomic::Ordering::Release);
+                self.invalid = Default::default();
+            }
             if changed {
                 self.values = Arc::new(values.clone());
             }
             self.revision = revision;
             self.layout = layout.cloned();
-            // Catalog changes trigger revalidation. A previously verified
-            // frame at the same sites stays usable while the worker checks.
-            if changed || !same_layout {
-                self.latest = None;
-            }
+            self.latest = None;
+            self.error = None;
+            self.status = Default::default();
             self.generation = self.generation.wrapping_add(1);
         }
+    }
+
+    fn interact(&mut self, point: [u16; 2]) {
+        // Preview taps are broadcast to all layers. Only live scripts can
+        // register a handler; never evict their autonomous neighbours.
+        if self.status.phase != loops::Phase::Direct {
+            return;
+        }
+        self.tap = Some(point);
+        self.generation = self.generation.wrapping_add(1);
+        self.latest = None;
     }
 
     fn publish(&mut self, generation: u64, result: Result<models::Preview, String>) {
@@ -143,16 +165,33 @@ impl Control {
 
 impl Feed {
     pub fn tap(&self, point: [u16; 2]) {
-        self.control.lock().unwrap().tap = Some(point)
+        self.control.lock().unwrap().interact(point);
+    }
+    pub fn status(&self) -> loops::Status {
+        let c = self.control.lock().unwrap();
+        let mut status = c.status;
+        if c.paused {
+            status.calculated = 0.;
+            status.replayed = 0.;
+        }
+        status
     }
     pub fn update(
         &self,
         p: &Profile,
         paused: bool,
         layout: Option<Arc<ScriptLayout>>,
+        revision: u64,
     ) -> Option<String> {
         let mut c = self.control.lock().unwrap();
-        c.configure(&p.params[&p.script], layout.as_ref(), paused, 100, 0);
+        c.fps = playback_fps(p);
+        c.configure(
+            &p.params[&p.script],
+            layout.as_ref(),
+            paused,
+            p.speed as u16,
+            revision,
+        );
         c.error.clone()
     }
     pub fn read(&self) -> Option<models::Preview> {
@@ -229,4 +268,11 @@ impl Feed {
             render: Default::default(),
         })
     }
+}
+
+pub(super) fn playback_fps(p: &Profile) -> u64 {
+    p.outputs["mapping"]["fps"]
+        .as_u64()
+        .unwrap_or(30)
+        .clamp(1, 30)
 }

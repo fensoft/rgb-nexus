@@ -62,8 +62,11 @@ fn color(value: u32) -> Color {
     Color::from_argb_encoded(0xff000000 | value)
 }
 // Do not rely on Segoe symbol glyphs or platform emoji substitution.
-fn symbol(s: &str) -> &'static str {
+pub(super) fn symbol(s: &str) -> &'static str {
     match s {
+        "🐢"=>"M2 15 Q3 5 10 5 Q16 5 18 15 Z M17 12 Q22 6 23 12 Q23 16 18 15 M5 15 L4 19 H7 L9 15 M13 15 L14 19 H17 L16 15 M6 7 L8 11 H12 L14 7 M8 11 L6 15 M12 11 L14 15",
+        "⏳"=>"M4 3 H20 M4 21 H20 M6 3 Q6 9 12 12 Q18 15 18 21 M18 3 Q18 9 12 12 Q6 15 6 21 M8 7 H16 M9 18 H15",
+        "⚡"=>"M14 2 L4 14 H11 L10 22 L20 10 H13 Z",
         "✧"=>"M10 3 Q11 12 20 13 Q11 14 10 23 Q9 14 1 13 Q9 12 10 3 Z M19 1 V9 M15 5 H23",
         "▱"=>"M2 7 L12 2 L22 7 L12 12 Z M2 12 L12 17 L22 12 M2 17 L12 22 L22 17",
         "◷"=>"M12 2 A10 10 0 1 1 11.99 2 Z M12 6 V12 L16 14",
@@ -464,7 +467,9 @@ impl Session {
             effect_preview: Cell::new(None),
             animated_nodes: RefCell::new(Vec::new()),
         };
+        app.badges.borrow_mut().clear();
         app.draw(&canvas);
+        app.cache_tip(&canvas);
         let range = canvas.effect_preview.get();
         let animated = canvas.animated_nodes.into_inner();
         let nodes = canvas.items.into_inner();
@@ -748,7 +753,7 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             0 => {
                 let old = s.app.hover;
                 s.app.moving(x, y);
-                let redraw = s.app.stage_hover(x, y);
+                let redraw = s.app.stage_hover(x, y) | s.app.move_badge(x, y);
                 if s.app.drag < 0 && s.app.hover == old && !redraw {
                     return;
                 }
@@ -1097,7 +1102,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 let row = &mut s.app.market.rows[0];
                 row.title = "Audio Spectrum".into();
                 row.local = Some("AudioSpectrum.html".into());
-                row.audio = true;
+                row.category = market::Category::Audio;
                 row.preview =
                     Some(native::probe(&store::load("AudioSpectrum.html").unwrap()).unwrap());
                 s.app.click(964, 186, false);

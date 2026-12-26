@@ -484,7 +484,7 @@ fn filtered_downloads(root: &std::path::Path) {
     // Keep a small set of real local recipes, plus unrelated and unsupported rows.
     let mut kept = 0;
     m.rows.retain(|r| {
-        if r.source != 3 || r.audio || r.missing_api().is_some() {
+        if r.source != 3 || r.category == market::Category::Audio || r.missing_api().is_some() {
             return true;
         }
         kept += 1;
@@ -982,4 +982,32 @@ fn narrow_windows_use_the_same_geometry_for_draw_and_resize_checks() {
     assert_eq!(scene_size(1400, 850), (1400, 850));
     assert_eq!(scene_size(3840, 2160), (1600, 900));
     assert_eq!(scene_size(2560, 1600), (1440, 900));
+}
+
+#[test]
+fn quickjs_status_badges_render_and_reveal_diagnostics_on_hover() {
+    use inputs::loops::{Phase, Status};
+    let (_adapter, ui) = headless_window().unwrap();
+    let mut profile = Profile::default();
+    profile.mode = 2;
+    profile.script = "AudioSpectrum.html".into();
+    let shared = initial(profile);
+    let mut session = Session::new(&ui, App::with_state(shared.clone()));
+    for phase in [Phase::Direct, Phase::Capture, Phase::Checking, Phase::Verified, Phase::Approximate] {
+        shared.lock().unwrap().base_cache = Some(("AudioSpectrum.html".into(), Status {
+            phase,
+            captured_ms: 12500.,
+            ..Default::default()
+        }));
+        session.draw(&ui);
+        let (x, y, _) = session.app.badges.borrow()[0];
+        let count = session.model.row_count();
+        assert!(session.app.move_badge(x+10, y+10));
+        session.draw(&ui);
+        assert!(session.model.row_count() > count);
+        assert!(session.app.move_badge(-1,-1));
+    }
+    session.app.layers.open = true;
+    session.draw(&ui);
+    assert_eq!(session.app.badges.borrow().len(),1);
 }
