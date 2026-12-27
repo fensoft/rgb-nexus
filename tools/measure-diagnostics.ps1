@@ -18,11 +18,13 @@ public static class RgbStudioVisibility {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
-    public static bool Visible(uint pid) {
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    public static string State(uint pid) {
         var h = FindWindow(null, "RGB Nexus Studio");
         uint owner;
-        return h != IntPtr.Zero && GetWindowThreadProcessId(h, out owner) != 0
-            && owner == pid && IsWindowVisible(h) && !IsIconic(h);
+        if (h == IntPtr.Zero || GetWindowThreadProcessId(h, out owner) == 0
+            || owner != pid || !IsWindowVisible(h) || IsIconic(h)) return "hidden";
+        return h == GetForegroundWindow() ? "focused" : "unfocused";
     }
 }
 '@
@@ -45,11 +47,12 @@ $samples = @(do {
         if ($p.HasExited) { throw "Process exited: $($p.Id)" }
         [pscustomobject]@{
             Id=$p.Id; MiB=$p.WorkingSet64/1MB; PrivateMiB=$p.PrivateMemorySize64/1MB
-            Visible=[RgbStudioVisibility]::Visible($p.Id)
+            WindowState=[RgbStudioVisibility]::State($p.Id)
         }
     }
 } while ($clock.Elapsed.TotalSeconds -lt $Seconds))
 $elapsed = $clock.Elapsed.TotalSeconds
+$endCpu = @($processes | ForEach-Object { $_.CPU })
 $last = Get-HubSample
 $studioRate = $null
 if ($null -ne $first.studioFrames -and $null -ne $last.studioFrames) {
@@ -71,10 +74,12 @@ $stats = for ($i=0; $i -lt $processes.Count; $i++) {
     $rows = @($samples | Where-Object Id -eq $p.Id)
     $rss = $rows | Measure-Object MiB -Average -Maximum
     [pscustomobject]@{
-        process=$p.ProcessName; cpuCorePercent=[Math]::Round(100*($p.CPU-$cpu[$i])/$elapsed,3)
+        process=$p.ProcessName; cpuCorePercent=[Math]::Round(100*($endCpu[$i]-$cpu[$i])/$elapsed,3)
         meanMiB=[Math]::Round($rss.Average,2); peakMiB=[Math]::Round($rss.Maximum,2)
         meanPrivateMiB=[Math]::Round(($rows | Measure-Object PrivateMiB -Average).Average,2)
-        visibleSamples=@($rows | Where-Object Visible).Count; samples=$rows.Count
+        visibleSamples=@($rows | Where-Object WindowState -ne hidden).Count
+        focusedSamples=@($rows | Where-Object WindowState -eq focused).Count
+        samples=$rows.Count
     }
 }
 [pscustomobject]@{

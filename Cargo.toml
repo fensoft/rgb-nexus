@@ -39,5 +39,13 @@ opt-level="s"
 lto="thin"
 codegen-units=1
 
+# Favor throughput in the preview rasterizers; keep size optimization for
+# the bridge and the rest of the dependency graph.
+[profile.release.package.i-slint-core]
+opt-level=3
+
+[profile.release.package.tiny-skia]
+opt-level=3
+
 [build-dependencies]
 sha2 = "0.10"
