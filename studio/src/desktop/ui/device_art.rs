@@ -83,15 +83,19 @@ struct Art {
     scale: f32,
 }
 
+type Shell = (u8, Transform, f32, f32, Pixmap);
+thread_local! {
+    static SHELLS: std::cell::RefCell<std::collections::VecDeque<Shell>> =
+        const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
+}
+pub(super) fn clear_shells() {
+    SHELLS.with_borrow_mut(|cache| cache.clear());
+}
+
 impl Art {
     // The plate and shell never depend on LED colors. Keep four immutable
     // layers, each subject to the same texture limit as a live device.
     fn static_layer(&mut self, kind: u8, render: impl FnOnce(&mut Art)) {
-        type Shell = (u8, Transform, f32, f32, Pixmap);
-        thread_local! {
-            static SHELLS: std::cell::RefCell<std::collections::VecDeque<Shell>> =
-                const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
-        }
         SHELLS.with_borrow_mut(|cache| {
             let entry = if let Some(i) = cache.iter().position(|(id, pose, w, h, pix)| {
                 (*id, *pose, *w, *h) == (kind, self.pose, self.w, self.h)

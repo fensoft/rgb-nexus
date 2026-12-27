@@ -92,6 +92,12 @@ fn device_name(
     }
 }
 impl Stage {
+    pub(super) fn clear_artwork(&mut self) {
+        custom::clear_images();
+        self.room.clear_image();
+        self.layouts.clear_thumbnails();
+    }
+
     fn clip(&self, l: Layout) -> Box2 {
         if self.full {
             (16, 64, l.w - 32, l.h - 136)

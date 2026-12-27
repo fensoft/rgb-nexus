@@ -46,6 +46,14 @@ fn persistent() -> bool {
 }
 
 impl Layouts {
+    pub(super) fn clear_thumbnails(&mut self) {
+        if let Some(Ok(rows)) = self.library.get_mut() {
+            for row in rows {
+                row.thumb.take();
+            }
+        }
+    }
+
     pub(super) fn dismiss(&mut self) {
         self.prompt = None;
         self.name.clear();

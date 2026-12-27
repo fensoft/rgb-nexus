@@ -969,10 +969,51 @@ fn preview_fonts_do_not_reopen_files_on_every_frame() {
 }
 
 #[test]
+fn tray_release_requires_continuous_hiding() {
+    let mut hidden = None;
+    let t = Instant::now();
+    let later = t + Duration::from_secs(10);
+    assert!(!release_due(&mut hidden, true, t));
+    assert!(!release_due(&mut hidden, true, t + Duration::from_millis(500)));
+    assert!(!release_due(&mut hidden, false, later));
+    assert!(!release_due(&mut hidden, true, later));
+    assert!(release_due(&mut hidden, true, later + Duration::from_secs(10)));
+    assert!(!release_due(&mut hidden, false, later + Duration::from_secs(11)));
+}
+
+#[test]
+fn tray_release_preserves_unsaved_dialog_and_rebinds_session() {
+    let (_adapter, ui) = headless_window().unwrap();
+    let session = Rc::new(RefCell::new(Session::new(
+        &ui,
+        App::with_state(initial(Profile::default())),
+    )));
+    session.borrow_mut().app.tab = 2;
+    ui.set_dialog("Editing".into());
+    let weak = ui.as_weak();
+    let mut window = TrayWindow { ui: Some(ui), ..Default::default() };
+    let t = Instant::now();
+    window.collect(t);
+    window.collect(t + Duration::from_secs(8));
+    assert_eq!(window.ui.as_ref().unwrap().get_dialog(), "Editing");
+    window.ui.as_ref().unwrap().set_dialog(Default::default());
+    window.collect(t + Duration::from_secs(9));
+    window.collect(t + Duration::from_secs(13));
+    assert!(window.ui.is_none() && weak.upgrade().is_none());
+    window.reveal(&session).unwrap();
+    let ui = window.ui.as_ref().unwrap();
+    session.borrow_mut().draw(ui);
+    assert_eq!(session.borrow().app.tab, 2);
+    assert!(ui.get_scene().row_count() > 0);
+    ui.hide().unwrap();
+}
+
+#[test]
 fn preview_ticks_follow_visibility_and_activity() {
-    assert_eq!(preview_interval(true, true), Duration::from_millis(33));
-    assert!(preview_interval(true, false) >= Duration::from_millis(66));
-    assert_eq!(preview_interval(false, true), Duration::from_millis(500));
+    assert_eq!(preview_interval(true, true, true), Duration::from_millis(33));
+    assert_eq!(preview_interval(true, true, false), Duration::from_millis(66));
+    assert!(preview_interval(true, false, true) >= Duration::from_millis(66));
+    assert_eq!(preview_interval(false, true, false), Duration::from_millis(500));
 }
 
 #[test]

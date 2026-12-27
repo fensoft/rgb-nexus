@@ -42,6 +42,8 @@ Studio and Bridge v2 exchange a legacy image plus independent color lists for up
 | VialRGB, QMK OpenRGB | Firmware-reported addresses | Manual template; protocol-specific limits still apply. |
 | Corsair K55, Logitech G213, SteelSeries Apex 3, MSI and Acer zones | Zones only | Per-key calibration is unavailable. The K55 three-zone report is tested in simulation. |
 
+On the 87-lamp SMK X51, the bridge sends only changed addresses when that saves USB reports. A uniform color uses a single range report. After partial updates the bridge refreshes the whole keyboard about once a second, including one last refresh if the effect stops changing. An interrupted write triggers a full replay after reacquiring the keyboard.
+
 Use **Layout → Calibrate LEDs** with Studio as the active source. The LED number is the protocol address; the counter is its position in the address list. Cycle addresses and confirm only after checking the physical key. Assigning an occupied address offers a swap, or reassignment if the selected key had no previous address. Test flashes end after five seconds, on exit or on loss of the stream. Cancel does not undo previously confirmed assignments.
 
 Mappings live in `calibration.json` beside the profile, outside portable backups. A unique serial fingerprint and topology revision enable automatic recall. With no serial or known duplicate serials, choose **Re-link** after reconnecting; cycle the numbered saved mappings and verify with **Test**. A topology revision change starts a separate mapping.

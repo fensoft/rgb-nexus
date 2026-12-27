@@ -7,6 +7,7 @@ use tiny_skia::Point;
 
 mod asset;
 mod render;
+pub(super) use render::clear_images;
 #[cfg(test)]
 mod tests;
 pub(crate) use render::draw_virtual;

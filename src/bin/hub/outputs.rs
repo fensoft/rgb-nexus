@@ -324,6 +324,22 @@ fn qmk(d: &impl Transport, cmd: &[u8]) -> Result<[u8; 65]> {
 fn position(x: u8, y: u8) -> usize {
     ((y.min(64) as usize * 5 + 32) / 64) * 22 + 1 + (x.min(224) as usize * 20 + 112) / 224
 }
+#[derive(Default)]
+struct X51History {
+    last: Option<[Color; 87]>,
+    full: Option<Instant>,
+    partial: bool,
+}
+
+impl X51History {
+    fn refresh_due(&self, now: Instant) -> bool {
+        self.partial
+            && self
+                .full
+                .is_some_and(|t| now.duration_since(t) >= Duration::from_secs(1))
+    }
+}
+
 struct Device<T = HidDevice> {
     d: T,
     commit: Option<T>,
@@ -588,7 +604,59 @@ impl<T: Transport> Device<T> {
         self.write_colors(g, None)
     }
     fn write_colors(&self, g: &Grid, native: Option<&[Color]>) -> Result<()> {
-        let first = self.send_frame(g, native);
+        self.write_subset(g, native, None)
+    }
+
+    // Compare the final colors, not the source grid: calibration, brightness
+    // and transitions between native and legacy input all affect lamp values.
+    fn write_x51(
+        &self,
+        g: &Grid,
+        native: Option<&[Color]>,
+        history: &mut X51History,
+        now: Instant,
+    ) -> Result<bool> {
+        let colors: [Color; 87] = std::array::from_fn(|i| {
+            let cell = self.map[i];
+            native.map_or_else(|| sample(g, cell % 22, cell / 22), |v| v[i])
+        });
+        let mut changed = [0usize; 87];
+        let mut count = 0;
+        if let Some(last) = &history.last {
+            for (i, (a, b)) in colors.iter().zip(last).enumerate() {
+                if a != b {
+                    changed[count] = i;
+                    count += 1;
+                }
+            }
+            if count == 0 && !history.refresh_due(now) {
+                return Ok(false);
+            }
+        }
+        // A uniform frame already fits in a single range report. Periodically
+        // refresh all lamps, even if an animation stops just after a delta.
+        let partial = count > 0
+            && count <= 80
+            && history
+                .full
+                .is_some_and(|t| now.duration_since(t) < Duration::from_secs(1))
+            && colors.iter().any(|c| *c != colors[0]);
+        self.write_subset(g, Some(&colors), partial.then_some(&changed[..count]))?;
+        if !partial {
+            history.full = Some(now);
+        }
+        history.partial = partial;
+        history.last = Some(colors);
+        Ok(true)
+    }
+
+    fn write_subset(
+        &self,
+        g: &Grid,
+        native: Option<&[Color]>,
+        indices: Option<&[usize]>,
+    ) -> Result<()> {
+        let first = self.send_frame(g, native, indices);
         if self.kind != Protocol::Lamp(LampProfile::SmkX51) || first.is_ok() {
             return first;
         }
@@ -596,10 +664,15 @@ impl<T: Transport> Device<T> {
         // Reacquire once and replay the entire staged image, not just its tail.
         wait(20);
         self.activate().map_err(|e| format!("X51 reacquire: {e}"))?;
-        self.send_frame(g, native)
+        self.send_frame(g, native, None)
     }
 
-    fn send_frame(&self, g: &Grid, native: Option<&[Color]>) -> Result<()> {
+    fn send_frame(
+        &self,
+        g: &Grid,
+        native: Option<&[Color]>,
+        indices: Option<&[usize]>,
+    ) -> Result<()> {
         let segment = |i: usize, n| native.map_or_else(|| zone(g, i, n), |px| px[i]);
         let color = |i: usize, cell: usize| {
             native.map_or_else(|| sample(g, cell % 22, cell / 22), |v| v[i])
@@ -712,28 +785,32 @@ impl<T: Transport> Device<T> {
                             .map_err(|e| format!("X51 range: {e}").into());
                     }
                 }
-                for (i, chunk) in self.map.chunks(8).enumerate() {
+                let count = indices.map_or(self.map.len(), <[usize]>::len);
+                for start in (0..count).step_by(8) {
+                    let len = (count - start).min(8);
                     let mut p = [0; 51];
                     p[..3].copy_from_slice(&[
                         profile.report(4),
-                        chunk.len() as u8,
-                        (8 * i + chunk.len() == self.map.len()) as u8,
+                        len as u8,
+                        (start + len == count) as u8,
                     ]);
-                    for (k, &cell) in chunk.iter().enumerate() {
-                        p[3 + 2 * k..5 + 2 * k]
-                            .copy_from_slice(&((8 * i + k) as u16).to_le_bytes());
+                    for k in 0..len {
+                        let index = indices.map_or(start + k, |ids| ids[start + k]);
+                        let cell = self.map[index];
+                        p[3 + 2 * k..5 + 2 * k].copy_from_slice(&(index as u16).to_le_bytes());
                         let j = 19 + 4 * k;
                         p[j..j + 3].copy_from_slice(&if esp && native.is_none() {
                             g[cell]
                         } else {
-                            color(8 * i + k, cell)
+                            color(index, cell)
                         });
                         p[j + 3] = 255
                     }
                     if profile == LampProfile::SmkX51 {
                         wait(2);
                     }
-                    feature(d, &p).map_err(|e| format!("LampArray frame group {i}: {e}"))?;
+                    feature(d, &p)
+                        .map_err(|e| format!("LampArray frame group {}: {e}", start / 8))?;
                 }
             }
             Protocol::Wooting(v3) => {
@@ -908,6 +985,8 @@ fn stream(
     let generation = state().resumes;
     let mut last_send = Instant::now();
     let mut check = Instant::now();
+    let x51 = device.kind == Protocol::Lamp(LampProfile::SmkX51) && device.map.len() == 87;
+    let mut history = X51History::default();
     loop {
         let (sample, (mut native, probe), canvas) = {
             let mut s = state();
@@ -942,19 +1021,29 @@ fn stream(
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
             || matches!(device.kind, Protocol::Peripheral("node", _))
                 && last_send.elapsed() >= Duration::from_secs(1);
-        if native != previous || (native.is_none() && g != last) || (g.is_some() && keepalive) {
+        if native != previous
+            || (native.is_none() && g != last)
+            || (g.is_some() && (keepalive || history.refresh_due(Instant::now())))
+        {
             if let Some(frame) = g {
                 if last.is_none() {
                     device.activate()?
                 }
-                if let Some(colors) = native.as_deref() {
+                let sent = if x51 {
+                    device.write_x51(&frame, native.as_deref(), &mut history, Instant::now())?
+                } else if let Some(colors) = native.as_deref() {
                     device.write_colors(&frame, Some(colors))?;
+                    true
                 } else {
                     device.frame(&frame)?;
+                    true
+                };
+                if sent {
+                    last_send = Instant::now();
+                    state().written(key, stamp.flatten(), last_send);
                 }
-                last_send = Instant::now();
-                state().written(key, stamp.flatten(), last_send);
             } else {
+                history = X51History::default();
                 device.release()
             }
             last = g;
@@ -994,7 +1083,8 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
     let allowed = choices.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let quit = stop.clone();
-    let handle = thread::spawn(move || {
+    let builder = thread::Builder::new().name(format!("RGB USB {}", allowed[0].id()));
+    let run = move || {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut hash = DefaultHasher::new();
         path.hash(&mut hash);
@@ -1090,7 +1180,8 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
             s.failures += 1;
             s.errors.insert(id, e.to_string());
         }
-    });
+    };
+    let handle = builder.spawn(run).expect("spawn USB output worker");
     Worker {
         stop,
         handle,
@@ -1437,6 +1528,56 @@ mod wire_tests {
             Ok(last.len() - 1)
         }
     }
+    #[test]
+    fn x51_delta_preserves_indices_black_and_final_commit() {
+        let dev = Device {
+            d: Fake::default(),
+            commit: None,
+            revision: 0,
+            kind: Protocol::Lamp(LampProfile::SmkX51),
+            map: CELLS.to_vec(),
+            restore: vec![],
+            interval: 20,
+        };
+        let mut history = X51History::default();
+        let now = Instant::now();
+        let mut colors = [[1, 2, 3]; 87];
+        colors[4] = [9, 8, 7];
+        dev.write_x51(&BLACK, Some(&colors), &mut history, now)
+            .unwrap();
+        assert_eq!(dev.d.0.take().len(), 11);
+        for i in [0, 3, 10, 11, 12, 29, 48, 85, 86] {
+            colors[i] = [0; 3];
+        }
+        dev.write_x51(&BLACK, Some(&colors), &mut history, now)
+            .unwrap();
+        let packets = dev.d.0.take();
+        assert_eq!(packets.len(), 2);
+        assert_eq!(&packets[0][..7], &[11, 8, 0, 0, 0, 3, 0]);
+        assert_eq!(&packets[1][..5], &[11, 1, 1, 86, 0]);
+        assert_eq!(&packets[1][19..23], &[0, 0, 0, 255]);
+        dev.write_x51(
+            &BLACK,
+            Some(&colors),
+            &mut history,
+            now + Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(dev.d.0.take().len(), 11);
+        let mut grid = BLACK;
+        grid[CELLS[4]] = [9, 8, 7];
+        dev.write_x51(&grid, None, &mut history, now + Duration::from_secs(4))
+            .unwrap();
+        dev.d.0.take();
+        grid[CELLS[77]] = [4, 5, 6];
+        dev.write_x51(&grid, None, &mut history, now + Duration::from_secs(4))
+            .unwrap();
+        let packets = dev.d.0.take();
+        assert_eq!(packets.len(), 1);
+        assert_eq!(&packets[0][..5], &[11, 1, 1, 77, 0]);
+        assert_eq!(&packets[0][19..23], &[4, 5, 6, 255]);
+    }
+
     #[test]
     fn x51_replays_full_frame_after_interruption() {
         struct Flaky(Fake);

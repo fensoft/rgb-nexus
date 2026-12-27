@@ -8,11 +8,16 @@ use tiny_skia::{
 // Dragging a point clones the scene, but shares its immutable PNG. Keep at
 // most one full scene of decoded artwork; never decode in the render loop.
 type Images = VecDeque<(Arc<str>, Option<Rc<Pixmap>>)>;
+thread_local! { static CACHE: RefCell<Images> = RefCell::new(VecDeque::new()); }
+
+pub(in super::super) fn clear_images() {
+    CACHE.with_borrow_mut(|cache| cache.clear());
+}
+
 fn image(custom: &Custom) -> Option<Rc<Pixmap>> {
     if custom.png.is_empty() {
         return None;
     }
-    thread_local! { static CACHE: RefCell<Images> = RefCell::new(VecDeque::new()); }
     CACHE.with_borrow_mut(|cache| {
         let entry = if let Some(i) = cache
             .iter()

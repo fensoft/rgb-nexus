@@ -95,6 +95,10 @@ fn photo_is_copied_locally_and_rejects_non_images() {
     fs::remove_dir(dir).unwrap();
 }
 impl Room {
+    pub(super) fn clear_image(&mut self) {
+        self.image.get_mut().take();
+    }
+
     fn x51(s: &State, i: usize) -> bool {
         let Some(item) = s.p.scene.items.get(i) else {
             return false;

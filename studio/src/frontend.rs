@@ -328,9 +328,11 @@ fn scene_size(w: i32, h: i32) -> (i32, i32) {
     }
 }
 
-fn preview_interval(visible: bool, animated: bool) -> Duration {
+fn preview_interval(visible: bool, animated: bool, focused: bool) -> Duration {
     Duration::from_millis(if !visible {
         500
+    } else if animated && !focused {
+        66
     } else if animated {
         33
     } else {
@@ -414,15 +416,24 @@ fn sync_full_scene(model: &VecModel<Node>, nodes: Vec<Node>, images_only: bool) 
 
 impl Session {
     fn new(ui: &Studio, app: App) -> Self {
-        let model = Rc::new(VecModel::default());
-        let parts = Rc::new(VecModel::default());
+        let session = Self::detached(app);
+        session.bind(ui);
+        session
+    }
+
+    fn bind(&self, ui: &Studio) {
         ui.set_cache_text(cfg!(target_os = "macos"));
-        ui.set_scene(model.clone().into());
-        ui.set_scene_parts(parts.clone().into());
+        ui.set_scene(self.model.clone().into());
+        ui.set_scene_parts(self.parts.clone().into());
+        ui.set_logical_w(self.app.layout.w);
+        ui.set_logical_h(self.app.layout.h);
+    }
+
+    fn detached(app: App) -> Self {
         Self {
             app,
-            model,
-            parts,
+            model: Rc::new(VecModel::default()),
+            parts: Rc::new(VecModel::default()),
             layers: Vec::new(),
             use_layers: experimental_layers_allowed(
                 std::env::var_os("NEXUS_STATIC_LAYERS").is_some(),
@@ -1661,7 +1672,75 @@ fn self_test() -> Result<(), slint::PlatformError> {
     ui.hide()
 }
 
+// A brief trip to the tray should not force a new graphics context.
+fn release_due(since: &mut Option<Instant>, eligible: bool, now: Instant) -> bool {
+    if !eligible {
+        *since = None;
+        return false;
+    }
+    now.duration_since(*since.get_or_insert(now)) >= Duration::from_secs(3)
+}
+
+#[derive(Default)]
+struct TrayWindow {
+    ui: Option<Studio>,
+    hidden_since: Option<Instant>,
+    bounds: Option<(slint::PhysicalPosition, slint::PhysicalSize)>,
+    maximized: bool,
+}
+
+impl TrayWindow {
+    fn reveal(&mut self, session: &Rc<RefCell<Session>>) -> Result<(), slint::PlatformError> {
+        self.hidden_since = None;
+        if let Some(ui) = &self.ui {
+            return show(ui);
+        }
+        let ui = Studio::new()?;
+        session.borrow().bind(&ui);
+        connect(&ui, session);
+        if let Some((pos, size)) = self.bounds {
+            ui.window().set_position(pos);
+            ui.window().set_size(size);
+        }
+        if self.maximized {
+            ui.window().set_maximized(true);
+        }
+        show(&ui)?;
+        self.ui = Some(ui);
+        Ok(())
+    }
+
+    fn collect(&mut self, now: Instant) -> bool {
+        let Some(ui) = &self.ui else { return false };
+        let w = ui.window();
+        // A minimized window still belongs to the taskbar. An open dialog
+        // owns unsaved field contents that are not in the session model.
+        if !release_due(
+            &mut self.hidden_since,
+            !w.is_visible() && ui.get_dialog().is_empty(),
+            now,
+        ) {
+            return false;
+        }
+        if !w.is_minimized() && !w.is_fullscreen() {
+            self.maximized = w.is_maximized();
+            if !self.maximized {
+                self.bounds = Some((w.position(), w.size()));
+            }
+        }
+        self.ui = None;
+        self.hidden_since = None;
+        true
+    }
+}
+
 pub fn run() -> Result<(), slint::PlatformError> {
+    // On Windows the GL driver retains its pools even after the last
+    // context is destroyed. Keep explicit backend choices intact.
+    #[cfg(windows)]
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        std::env::set_var("SLINT_BACKEND", "winit-software");
+    }
     // Slint 1.12's Metal backend otherwise redraws every text on every frame.
     // Set this before creating the platform or any worker threads, while
     // preserving an explicitly configured Slint renderer option.
@@ -1676,6 +1755,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         return self_test();
     }
     let smoke = std::env::args_os().any(|a| a == "--smoke-window");
+    #[cfg(target_os = "macos")]
     let ui = Studio::new()?;
     if !platform::install() {
         return Ok(());
@@ -1695,23 +1775,29 @@ pub fn run() -> Result<(), slint::PlatformError> {
     } else {
         App::new()
     };
-    let session = Rc::new(RefCell::new(Session::new(&ui, app)));
-    connect(&ui, &session);
+    let session = Rc::new(RefCell::new(Session::detached(app)));
+    let mut window = TrayWindow::default();
+    #[cfg(target_os = "macos")]
+    {
+        session.borrow().bind(&ui);
+        connect(&ui, &session);
+        window.ui = Some(ui);
+    }
     let direct = std::env::args_os().any(|a| a == "--marketplace" || a == "--play-effect");
     if smoke
         || direct
         || (!session.borrow().app.automation.config.hidden
             && !std::env::args_os().any(|a| a == "--tray"))
     {
-        show(&ui)?;
-        session.borrow_mut().draw(&ui);
+        window.reveal(&session)?;
+        session.borrow_mut().draw(window.ui.as_ref().unwrap());
     } else {
         #[cfg(target_os = "macos")]
         platform::hide();
     }
     let lifecycle = Timer::default();
     if smoke {
-        let weak = ui.as_weak();
+        let weak = window.ui.as_ref().unwrap().as_weak();
         let phase = std::cell::Cell::new(0);
         lifecycle.start(TimerMode::Repeated, Duration::from_secs(1), move || {
             let ui = weak.unwrap();
@@ -1734,23 +1820,21 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
     let timer = Rc::new(Timer::default());
     let clock = Rc::downgrade(&timer);
-    let weak = ui.as_weak();
     timer.start(
         TimerMode::Repeated,
-        preview_interval(true, true),
+        preview_interval(true, true, true),
         move || {
-            let Some(ui) = weak.upgrade() else { return };
-            let Ok(mut s) = session.try_borrow_mut() else {
-                return;
-            };
-            let paused = s.app.shared.lock().unwrap().paused;
+            let Ok(state) = session.try_borrow() else { return };
+            let paused = state.app.shared.lock().unwrap().paused;
+            drop(state);
             let command = platform::poll(paused);
-            let dialog = !ui.get_dialog().is_empty();
+            if matches!(command, 1 | 100) {
+                let _ = window.reveal(&session);
+            }
+            let mut s = session.borrow_mut();
+            let dialog = window.ui.as_ref().is_some_and(|ui| !ui.get_dialog().is_empty());
             let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some();
             match command {
-                1 | 100 => {
-                    let _ = show(&ui);
-                }
                 2 | 101 => toggle_pause(&s.app),
                 3 | 102 if !busy => {
                     s.app.automation.manual = true;
@@ -1771,13 +1855,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 }
                 _ => {}
             }
-            if s.app.automation.config.minimize_to_tray
-                && ui.window().is_visible()
-                && ui.window().is_minimized()
-            {
-                hide(&ui);
-            }
-            let visible = ui.window().is_visible() && !ui.window().is_minimized();
+            let visible = window.ui.as_ref().is_some_and(|ui| {
+                if s.app.automation.config.minimize_to_tray
+                    && ui.window().is_visible()
+                    && ui.window().is_minimized()
+                {
+                    hide(ui);
+                }
+                ui.window().is_visible() && !ui.window().is_minimized()
+            });
             if !busy
                 && !(visible && (s.app.palette.active || s.app.layer_settings || s.app.cal.editing))
             {
@@ -1827,7 +1913,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 let interval = if command != 0 {
                     Duration::from_millis(1)
                 } else {
-                    preview_interval(visible, animated)
+                    #[cfg(windows)]
+                    let focused = visible && platform::focused();
+                    #[cfg(not(windows))]
+                    let focused = true;
+                    preview_interval(visible, animated, focused)
                 };
                 if clock.interval() != interval {
                     clock.set_interval(interval);
@@ -1845,10 +1935,21 @@ pub fn run() -> Result<(), slint::PlatformError> {
                     s.model.set_vec(Vec::new());
                     s.layers.clear();
                     s.parts.set_vec(Vec::new());
-                    ui.set_split_scene(false);
+                    if let Some(ui) = &window.ui {
+                        ui.set_split_scene(false);
+                    }
+                }
+                if cfg!(windows) && window.collect(Instant::now()) {
+                    s.last_preview = Default::default();
+                    device_art::clear_shells();
+                    s.app.stage.clear_artwork();
+                    #[cfg(windows)]
+                    platform::window_released();
                 }
                 return;
             }
+            window.hidden_since = None;
+            let Some(ui) = &window.ui else { return };
             if dialog && s.model.row_count() > 0 {
                 return;
             }
@@ -1863,7 +1964,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 || scene_size(ui.get_client_w(), ui.get_client_h())
                     != (s.app.layout.w, s.app.layout.h)
             {
-                s.draw(&ui);
+                s.draw(ui);
             }
         },
     );

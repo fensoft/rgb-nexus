@@ -372,6 +372,33 @@ pub fn focus(window: &slint::Window) {
     }
 }
 
+pub fn focused() -> bool {
+    let owner = OWNER.get();
+    !owner.is_null() && unsafe { GetForegroundWindow() == owner }
+}
+
+pub fn window_released() {
+    OWNER.set(null_mut());
+    // Let Windows decommit unused heap pages once after teardown. Do not
+    // evict live effect data from the working set.
+    use windows_sys::Win32::System::{
+        Memory::{HeapOptimizeResources, HeapSetInformation},
+        SystemServices::{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, HEAP_OPTIMIZE_RESOURCES_INFORMATION},
+    };
+    let info = HEAP_OPTIMIZE_RESOURCES_INFORMATION {
+        Version: HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION,
+        Flags: 0,
+    };
+    unsafe {
+        HeapSetInformation(
+            null_mut(),
+            HeapOptimizeResources,
+            std::ptr::from_ref(&info).cast(),
+            size_of::<HEAP_OPTIMIZE_RESOURCES_INFORMATION>(),
+        );
+    }
+}
+
 pub fn cleanup() {
     shortcuts::cleanup();
     unsafe {

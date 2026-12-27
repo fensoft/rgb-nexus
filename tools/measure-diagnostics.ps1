@@ -6,6 +6,27 @@ param(
     [string]$Bridge = "RGB Bridge"
 )
 $ErrorActionPreference = 'Stop'
+# Winit's auxiliary event target can be reported as MainWindowHandle even
+# when the actual Studio window is in the tray.
+if (-not ('RgbStudioVisibility' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class RgbStudioVisibility {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint id);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    public static bool Visible(uint pid) {
+        var h = FindWindow(null, "RGB Nexus Studio");
+        uint owner;
+        return h != IntPtr.Zero && GetWindowThreadProcessId(h, out owner) != 0
+            && owner == pid && IsWindowVisible(h) && !IsIconic(h);
+    }
+}
+'@
+}
 $processes = @(foreach ($name in $Studio,$Bridge) {
     $match = @(Get-Process -Name $name)
     if ($match.Count -ne 1) { throw "Expected one process named $name" }
@@ -22,7 +43,10 @@ $samples = @(do {
     foreach ($p in $processes) {
         $p.Refresh()
         if ($p.HasExited) { throw "Process exited: $($p.Id)" }
-        [pscustomobject]@{ Id=$p.Id; MiB=$p.WorkingSet64/1MB; Visible=$p.MainWindowHandle -ne 0 }
+        [pscustomobject]@{
+            Id=$p.Id; MiB=$p.WorkingSet64/1MB; PrivateMiB=$p.PrivateMemorySize64/1MB
+            Visible=[RgbStudioVisibility]::Visible($p.Id)
+        }
     }
 } while ($clock.Elapsed.TotalSeconds -lt $Seconds))
 $elapsed = $clock.Elapsed.TotalSeconds
@@ -49,6 +73,7 @@ $stats = for ($i=0; $i -lt $processes.Count; $i++) {
     [pscustomobject]@{
         process=$p.ProcessName; cpuCorePercent=[Math]::Round(100*($p.CPU-$cpu[$i])/$elapsed,3)
         meanMiB=[Math]::Round($rss.Average,2); peakMiB=[Math]::Round($rss.Maximum,2)
+        meanPrivateMiB=[Math]::Round(($rows | Measure-Object PrivateMiB -Average).Average,2)
         visibleSamples=@($rows | Where-Object Visible).Count; samples=$rows.Count
     }
 }

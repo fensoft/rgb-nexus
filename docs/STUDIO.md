@@ -219,6 +219,10 @@ An older Windows bridge still accepts lighting frames but cannot report per-devi
 
 ## Build and verify
 
+On Windows, Studio defaults to the software renderer to avoid retaining GPU driver memory in the tray. To compare OpenGL, set `$env:SLINT_BACKEND = 'winit-femtovg'` in PowerShell before starting Studio. Quit the previous instance first. A hidden start (`--tray`) does not create a render window. After three seconds in the tray, Studio releases the window and artwork caches unless a dialog has unsaved fields. Minimizing to the taskbar keeps the window. An unfocused animated preview updates at about 15 FPS without changing the lighting engine's rate.
+
+To measure a running Windows build, run `./tools/measure-diagnostics.ps1 -Scenario hidden -Seconds 30` after the tray delay. Compare the same effect and window size across runs. CPU is a percentage of one logical core. Working set includes shared pages; private bytes measure committed memory, not additional RAM.
+
 Run from the repository root with Rust installed:
 
 ```sh
