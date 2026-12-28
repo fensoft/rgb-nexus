@@ -352,12 +352,12 @@ impl App {
                     c.rect(x - 2, y - 2, kw + 4, kh + 4, 12, tone(led, 0.27));
                     c.rect(x, y, kw, kh, 10, tone(led, 1.));
                     c.rect(x + 2, y + 2, kw - 4, kh - 4, 8, tone(led, 0.13) + 0x11151c);
-                    c.text(
+                    c.literal_text(
                         x,
                         y,
                         kw,
                         kh,
-                        if k.name.len() > 4 || kw < 31 { 11 } else { 14 },
+                        layout_art::legend_size(&k.name, kw),
                         WHITE,
                         &k.name,
                         true,

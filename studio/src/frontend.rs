@@ -197,18 +197,20 @@ impl Canvas {
                 ..Default::default()
             });
         } else {
-            self.items.borrow_mut().push(Node {
-                x,
-                y,
-                w,
-                h,
-                size,
-                ink: color(c),
-                label: tr(s).into(),
-                center,
-                ..Default::default()
-            });
+            self.literal_text(x, y, w, h, size, c, tr(s), center);
         }
+    }
+    // Physical key legends already belong to the selected keyboard layout.
+    pub(super) fn literal_text(
+        &self, x: i32, y: i32, w: i32, h: i32, size: i32, c: u32, s: &str, center: bool,
+    ) {
+        self.items.borrow_mut().push(Node {
+            x, y, w, h, size,
+            ink: color(c),
+            label: s.into(),
+            center,
+            ..Default::default()
+        });
     }
     pub(super) fn label(&self, x: i32, y: i32, w: i32, size: i32, c: u32, s: &str) {
         self.text(x, y, w, 32, size, c, s, false);

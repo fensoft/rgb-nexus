@@ -93,6 +93,14 @@ pub(super) fn controls(c: &Canvas, p: &Profile, n: usize) {
     c.rect(215, 589, 860, 66, 21, PANEL);
 }
 
+// Reserve the bevel and about 0.7 em per semibold character. Count glyphs
+// rather than UTF-8 bytes so accents don't shrink a short legend.
+pub(super) fn legend_size(label: &str, width: i32) -> i32 {
+    let count = label.chars().count().max(1) as i32;
+    let preferred = if count > 4 || width < 32 { 11 } else { 14 };
+    ((width - 4) * 10 / (7 * count)).clamp(8, preferred)
+}
+
 pub(super) fn keycap(
     c: &Canvas,
     x: i32,
@@ -125,16 +133,12 @@ pub(super) fn keycap(
         8,
         face,
     );
-    c.text(
+    c.literal_text(
         x + 1,
         y,
         w - 2,
         h - 4,
-        if label.chars().count() > 4 || w < 32 {
-            11
-        } else {
-            14
-        },
+        legend_size(label, w),
         if selected { MINT } else { WHITE },
         label,
         true,

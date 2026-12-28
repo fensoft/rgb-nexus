@@ -18,11 +18,31 @@ const COUNT: usize = 9;
 type Boards = BTreeMap<String, (String, Vec<String>)>;
 fn boards() -> &'static Boards {
     static DATA: std::sync::OnceLock<Boards> = std::sync::OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(include_str!("../../../../assets/locales/keyboards.json")).unwrap())
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../../assets/locales/keyboards.json")).unwrap()
+    })
 }
 pub fn legends(id: &str) -> Vec<Key> {
     let mut keys = layout();
     if let Some((_, letters)) = boards().get(id) {
+        // The catalog contains printable keys only. Use the same row as
+        // board_name so every layout advertised as QWERTY gets English caps.
+        if letters[13..19].join("").eq_ignore_ascii_case("QWERTY")
+            || id.ends_with("0409")
+            || matches!(id, "colemak" | "workman")
+        {
+            for (index, label) in [
+                (0, "Esc"), (13, "PrtSc"), (14, "ScrLk"), (29, "Backspace"),
+                (31, "Home"), (32, "PgUp"), (47, "Del"), (48, "End"),
+                (49, "PgDn"), (50, "Caps"), (62, "Enter"), (63, "Shift"),
+                (74, "Shift"), (79, "Space"),
+            ] {
+                keys[index].name = label.into();
+            }
+            if id == "00000409" {
+                keys[80].name = "Alt".into();
+            }
+        }
         for (i, ch) in (16..29)
             .chain(34..47)
             .chain(51..62)
@@ -301,6 +321,23 @@ impl Choices {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn qwerty_special_keys_follow_the_layout() {
+        for id in ["00000409", "00000809", "00020409", "0000040a"] {
+            let keys = legends(id);
+            assert_eq!(
+                [0, 13, 14, 29, 30, 31, 32, 47, 48, 49, 50, 62, 63, 74, 79]
+                    .map(|i| keys[i].name.as_str()),
+                ["Esc", "PrtSc", "ScrLk", "Backspace", "Ins", "Home", "PgUp",
+                 "Del", "End", "PgDn", "Caps", "Enter", "Shift", "Shift", "Space"],
+                "{id}"
+            );
+        }
+        assert_eq!(legends("00000409")[80].name, "Alt");
+        assert_eq!(legends("00000809")[80].name, "AltGr");
+        assert_eq!(legends("0000040c")[0].name, "Éch");
+    }
+
     #[test]
     fn maps() {
         for id in boards().keys() {

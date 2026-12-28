@@ -535,6 +535,42 @@ fn settings_switches_lighting_navigation_and_effect_header() {
 }
 
 #[test]
+fn keyboard_labels_are_independent_of_menu_language() {
+    for (language, keyboard, escape, shift) in [
+        ("fr", "00000409", "Esc", "Shift"),
+        ("en", "0000040c", "Éch", "Maj"),
+    ] {
+        let mut app = App::with_state(initial(Profile {
+            language: language.into(),
+            keyboard: keyboard.into(),
+            ..Profile::default()
+        }));
+        for tab in [0, 1] {
+            app.tab = tab;
+            let c = Canvas::default();
+            app.draw(&c);
+            let nodes = c.items.borrow();
+            for label in [escape, shift] {
+                assert!(nodes.iter().any(|n| n.y >= 76 && n.y < 356 && n.label.as_str() == label),
+                    "{language}/{keyboard}: missing {label} on tab {tab}");
+            }
+        }
+    }
+}
+
+#[test]
+fn compact_keyboard_fits_long_legends_inside_the_key() {
+    let app = App::with_state(initial(Profile::default()));
+    let canvas = Canvas::default();
+    app.draw(&canvas);
+    let nodes = canvas.items.borrow();
+    for label in ["Menu", "Pause"] {
+        let key = nodes.iter().find(|n| n.label.as_str() == label && n.y >= 76 && n.y < app.layout.bar()).unwrap();
+        assert!(key.size <= 9, "{label}: {}px in {}px", key.size, key.w);
+    }
+}
+
+#[test]
 fn typing_cards_do_not_stretch_low_resolution_color_grids() {
     let mut app = App::with_state(initial(Profile::default()));
     app.click(73, 166, false);
