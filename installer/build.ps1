@@ -34,16 +34,14 @@ try {
         if ($process.ExitCode) { throw 'Compiler extraction failed' }
         $Compiler = Join-Path $dest 'ISCC.exe'
     }
-    & cargo test --workspace --features rgb-hub/windows-bridge --release --locked --target-dir target
+    & cargo test --workspace --release --locked --target-dir target
     if ($LASTEXITCODE) { throw 'Rust tests failed' }
-    & cargo build --release --locked -p rgb-hub --features windows-bridge --bin bridge --target-dir target
-    if ($LASTEXITCODE) { throw 'Bridge build failed' }
     & cargo build --release --locked --bin nexus-studio --target-dir target
     if ($LASTEXITCODE) { throw 'Studio build failed' }
     $binary = 'target/release/nexus-studio.exe'
     $check = Start-Process $binary -ArgumentList '--self-test' -Wait -PassThru
     if ($check.ExitCode) { throw 'Studio self-test failed' }
-    $items = @{"$name.exe"=$binary; 'RGB Bridge.exe'='target/release/bridge.exe'; 'OUTPUTS.md'='docs/OUTPUTS.md'}
+    $items = @{"$name.exe"=$binary; 'OUTPUTS.md'='docs/OUTPUTS.md'}
     foreach ($row in (Get-Content assets/catalogs/lightscripts.json -Raw -Encoding UTF8 | ConvertFrom-Json).effects) {
         if ($row.local) {
             if ((Get-FileHash -LiteralPath "assets\$($row.local)").Hash -ne $row.sha256) {

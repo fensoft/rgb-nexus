@@ -1921,8 +1921,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     struct PlatformGuard;
     impl Drop for PlatformGuard {
         fn drop(&mut self) {
-            #[cfg(target_os = "macos")]
-            rgb_hub::mac_output::stop();
+            rgb_hub::output::stop();
             platform::cleanup();
         }
     }
@@ -1931,7 +1930,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let app = if smoke {
         App::with_state(initial(Profile::default()))
     } else {
-        App::new()
+        App::new().map_err(|error| {
+            #[cfg(windows)]
+            platform::output_error(&error);
+            slint::PlatformError::Other(error)
+        })?
     };
     let session = Rc::new(RefCell::new(Session::detached(app)));
     let mut window = TrayWindow::default();

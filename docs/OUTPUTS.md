@@ -13,9 +13,11 @@ Open RGB Nexus Studio, select an effect and check the matching USB output. If ma
 
 ## Windows
 
-The Bridge uses the native Rust Windows backend of `hidapi` for USB discovery and reports. The optional .NET Chroma game service is separate and is not required for Studio effects. Output workers cache the grid mapping, brightness lookup and strip parameters and rebuild them when the output configuration changes.
+The integrated output engine uses the native Rust Windows backend of `hidapi` for USB discovery and reports. The optional .NET Chroma game service is separate and is not required for Studio effects. Output workers cache the grid mapping, brightness lookup and strip parameters and rebuild them when the output configuration changes.
 
-Extract the entire Windows x64 portable ZIP, then start `RGB Nexus Studio.exe`. All outputs are enabled by default unless explicitly disabled. Use Show all to reveal missing or disabled outputs. USB × N counts open devices. TX indicates a successful send, not hardware confirmation. Exit from the tray to stop a bridge launched by this portable copy. A running installed bridge is shared; update it first. Preferences and downloaded effects use the same local app data as the installed app.
+Extract the entire Windows x64 portable ZIP, then start `RGB Nexus Studio.exe`. All outputs are enabled by default unless explicitly disabled. Use Show all to reveal missing or disabled outputs. USB × N counts open devices. TX indicates a successful send, not hardware confirmation. Closing to the tray keeps outputs active. Exit Studio to stop them. Close any older standalone Bridge before starting Studio: both require the same local port (54235). Preferences and downloaded effects use the same local app data as the installed app.
+
+Studio does not need a separate Bridge process. The optional Chroma service still sends game frames through the local broker pipe. The external `rgb-hub` CLI can use the `hub` output while Studio is running: its v1 grid overrides Studio until the CLI disconnects, but games retain priority. The old Studio-only v2 frame pipe is no longer used.
 
 No driver installation, vendor SDK, OpenRGB server or administrator access is required for keyboard output. The portable launcher skips game-input SDK setup. Close competing lighting software if Windows denies access. Some firmware retains the last frame until unplugged.
 
@@ -41,13 +43,13 @@ The [Fensoft fork](https://github.com/fensoft/sinowisp/tree/lamparray) provides 
 - **OEM**: X51 and APAYADO K61 REV 2001. **Restore OEM firmware** needs a matching verified local application. The [original release](https://github.com/fensoft/sinowisp/releases/tag/original) contains a K61 28 KiB ISP application, but its X51 physical ICP image is **not** an ISP application. Use the original X51 ISP backup instead. Private images are not distributed with Studio.
 - **Backup only**: the other 53 profiles have no Fensoft application. Studio does not offer a write for these profiles.
 
-Connect only the intended USB device and check the exact model and layout against its label. Several boards share IDs, including X51 and X77. Close other lighting/configuration tools. Review the selected image, confirm the model, then explicitly start. Even **Back up firmware** interrupts input: Bridge releases the matching USB output and Sinowisp sends the bootloader's enable command to permit reading. Do not disconnect power or close Studio during maintenance.
+Connect only the intended USB device and check the exact model and layout against its label. Several boards share IDs, including X51 and X77. Close other lighting/configuration tools. Review the selected image, confirm the model, then explicitly start. Even **Back up firmware** interrupts input: Studio releases the matching USB output and Sinowisp sends the bootloader's enable command to permit reading. Do not disconnect power or close Studio during maintenance.
 
 Studio compares two complete reads and stores the dump under **Open backups → backups** in the model's folder. Full dumps and bootloaders are not accepted as application files. A write requires a matching bootloader, application size and model-specific image fingerprint. Studio verifies the application before activation. Reconnect USB after success. If a write fails, **Restore verified backup** can attempt recovery on the original connection only. A disconnected device or damaged bootloader may need hardware recovery. Automated flash tests use a simulator, not physical hardware.
 
 ### Keyboard addressing and calibration
 
-Studio and Bridge v2 exchange a legacy image plus independent color lists for up to 32 attached keyboard interfaces, each with up to 512 addressable sites. The Bridge advertises the hardware layout and revision via local status. Each frame must match the current attachment ID, revision and site count. A stale list is discarded; it is not truncated or redirected to another device. macOS uses the same contract in memory. An older Windows Bridge uses the unchanged 396-byte v1 grid. Game inputs, WLED DRGB and accessories retain their existing grid adapters.
+Studio passes a legacy image and independent color lists in memory for up to 32 attached keyboard interfaces, each with up to 512 addressable sites. The output engine advertises the hardware layout and revision via local status. Each frame must match the current attachment ID, revision and site count. A stale list is discarded; it is not truncated or redirected to another device. Game inputs, WLED DRGB and accessories retain their existing grid adapters.
 
 | Output | Native addressing | Detection and limits |
 |---|---|---|
@@ -62,7 +64,7 @@ On the 87-lamp SMK X51, the bridge sends only changed addresses when that saves 
 
 **Output → Keyboards → ZUOYA X51 → ⚙** opens the connected device rather than the generic driver form. LampArray HID is still the protocol. If several arrays share the card, use the arrows to select one and **Identify** to blink it for two seconds while Studio is the active source. **Layout and calibration** targets the selected keyboard; **Canvas settings** selects its canvas item. The card's Enable/Disable switch and **LampArray HID settings** still apply to the entire family.
 
-**Autonomous** returns just this device to its own lighting, including during games. **Studio** resumes host control. This setting follows the local USB binding, so changing ports may require selecting the mode again. Both Studio and Bridge must support the mode switch. This does not install firmware, enter ISP or save an effect to the keyboard.
+**Autonomous** returns just this device to its own lighting, including during games. **Studio** resumes host control. This setting follows the local USB binding, so changing ports may require selecting the mode again. This does not install firmware, enter ISP or save an effect to the keyboard.
 
 With the SMK X51 host-mode firmware, Studio listens to the dedicated HID collection `258A:0016 / FF51:01`, including while hidden. **Fn / HID shortcuts** opens the shared Studio bindings. These shortcuts control Studio's active lighting across outputs, not the keyboard's EEPROM. In autonomous mode the firmware handles them locally.
 
@@ -87,11 +89,11 @@ Physical checks still needed: compare the two 1 keys on a full-size board, excha
 
 An enabled scene can override individual addresses with paint. These overrides follow physical LED indices, including when a strip is reversed or its first LED changes. Erasing paint restores the running effect at that address. The scene's per-device brightness multiplies the profile level and output gain. Visibility is editor-only: hiding a device does not turn it off. Game and WLED takeover still use their original mapping.
 
-Use the matching Studio and Bridge builds for **Layout → 2D canvas**. Older versions do not advertise canvas endpoints. The legacy grid remains available when the canvas is disabled, for game and WLED input, and as a fallback while a new output registers.
+The legacy grid remains available when the canvas is disabled, for game and WLED input, and as a fallback while a new output registers.
 
 The local status response advertises `surfaces` separately from keyboard calibration. Each carries an attachment ID, revision, family, site count and a local binding fingerprint. The scene uses the existing v2 batch with reserved high-bit IDs. It supports up to 32 scene slots, 512 keyboard lamps and 4096 pixels per supported network/serial destination (490 for WLED DRGB). Physical device limits still apply. Stale IDs, unexpected lengths and mismatched revisions do not override the fallback.
 
-Studio converts prior per-output regions, rotations and mirroring into initial placements. Full-frame mappings use device-specific defaults instead of stacking every item. Once enabled, the canvas applies placement and output brightness before transmission. The Bridge does not apply the region or brightness a second time. Rate limits, driver-specific channel selection, channel order and packet framing remain in the output workers.
+Studio converts prior per-output regions, rotations and mirroring into initial placements. Full-frame mappings use device-specific defaults instead of stacking every item. Once enabled, the canvas applies placement and output brightness before transmission. The output engine does not apply the region or brightness a second time. Rate limits, driver-specific channel selection, channel order and packet framing remain in the output workers.
 
 Bindings use the local HID path fingerprint and, when available, a serial fingerprint. An unambiguous serial can recover its position after a port change. A device without a serial may appear as a new item after moving to another port. Network outputs use one slot per protocol. The preview shows sampled RGB, not measured physical light or an acknowledgement from UDP devices.
 

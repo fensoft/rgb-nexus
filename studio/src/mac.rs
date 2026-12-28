@@ -100,7 +100,7 @@ pub fn install() -> bool {
         crate::desktop::ui::wake_platform_events();
     }
     let tray = std::env::args_os().any(|arg| arg == "--tray");
-    let installed = unsafe { studio_install(tray, rgb_hub::mac_output::suspend, wake) };
+    let installed = unsafe { studio_install(tray, rgb_hub::output::suspend, wake) };
     if installed {
         update_menu(false);
     }

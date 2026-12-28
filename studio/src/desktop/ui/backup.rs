@@ -186,8 +186,7 @@ pub(super) fn restore(app: &mut App, mut p: Profile) -> Result<(), String> {
     app.schema.clear();
     app.field_page = 0;
     app.error = false;
-    #[cfg(target_os = "macos")]
-    rgb_hub::mac_output::configure(&p.outputs);
+    rgb_hub::output::configure(&p.outputs);
     app.keyboard_enabled = false;
     app.screen_enabled = false;
     app.refresh_screens = false;

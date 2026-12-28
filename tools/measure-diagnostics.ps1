@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][ValidateSet("solid","animated","audio","hidden","absent")] [string]$Scenario,
     [ValidateRange(1,86400)] [int]$Seconds = 600,
     [string]$Studio = "RGB Nexus Studio",
-    [string]$Bridge = "RGB Bridge"
+    [string]$Bridge
 )
 $ErrorActionPreference = 'Stop'
 # Winit's auxiliary event target can be reported as MainWindowHandle even
@@ -30,6 +30,7 @@ public static class RgbStudioVisibility {
 '@
 }
 $processes = @(foreach ($name in $Studio,$Bridge) {
+    if (!$name) { continue }
     $match = @(Get-Process -Name $name)
     if ($match.Count -ne 1) { throw "Expected one process named $name" }
     $match[0]

@@ -30,7 +30,7 @@ fn age(ms: Option<u64>) -> String {
         Some(n) => format!("{} h", n / 3600000),
     }
 }
-fn source(s: &State) -> &str {
+pub(super) fn source(s: &State) -> &str {
     if s.suspended {
         return tr("Source inactive");
     }

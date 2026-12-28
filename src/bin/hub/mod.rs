@@ -1,4 +1,4 @@
-#![cfg_attr(windows, windows_subsystem = "windows")]
+//! In-process output engine shared by Studio on Windows and macOS.
 use rgb_hub::scene::{Batch, DeviceFrame, Topology};
 use rgb_hub::{diagnostics, CELLS};
 use serde_json::{json, Value};
@@ -9,21 +9,15 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-#[path = "hub/idle.rs"]
 mod idle;
-#[cfg(target_os = "macos")]
-#[path = "hub/mac.rs"]
-pub(crate) mod mac;
-#[path = "hub/outputs.rs"]
+pub mod output;
 mod outputs;
 #[cfg(target_os = "macos")]
-#[path = "hub/keys.rs"]
+#[path = "keys.rs"]
 mod pipes;
 #[cfg(windows)]
-#[path = "hub/pipes.rs"]
 mod pipes;
 #[cfg(windows)]
-#[path = "hub/rest.rs"]
 mod rest;
 type Grid = [[u8; 3]; 132];
 type NativeColors = (Option<Vec<[u8; 3]>>, Option<(usize, [u8; 3])>);
@@ -56,6 +50,7 @@ struct State {
     resumes: u64,
     suspended: bool,
     stopping: bool,
+    usb_workers: usize,
     idle: idle::Idle,
 }
 impl State {
@@ -188,9 +183,10 @@ impl State {
     fn winner(&self) -> Option<&(String, Grid)> {
         self.sources.iter().min_by_key(|v| match v.0.as_str() {
             "sdk" => 0,
-            "native" => 2,
-            "rust" => 3,
-            "desktop" => 4,
+            "cli" => 2,
+            "native" => 3,
+            "rust" => 4,
+            "desktop" => 5,
             _ => 1,
         })
     }
@@ -259,6 +255,9 @@ unsafe extern "system" fn power(
     _: *const std::ffi::c_void,
 ) -> u32 {
     let mut s = state();
+    if s.stopping {
+        return 0;
+    }
     match event {
         4 => s.suspended = true,
         7 | 18 => {
@@ -274,7 +273,7 @@ unsafe extern "system" fn power(
     0
 }
 #[cfg(windows)]
-fn main() {
+fn start_windows(server: tiny_http::Server) {
     use win::Win32::System::Power::*;
     let mut callback = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
         Callback: Some(power),
@@ -289,13 +288,9 @@ fn main() {
         );
     }
 
-    let Ok(server) = tiny_http::Server::http("127.0.0.1:54235") else {
-        return;
-    };
     pipes::start();
     thread::spawn(rest::ambient);
     thread::spawn(move || rest::serve(server));
-    outputs::run()
 }
 #[test]
 fn x51_mode_is_per_hid_binding_and_wakes_workers() {
@@ -400,6 +395,20 @@ fn v2_gates_each_instance_and_expires_calibration() {
     assert!(hub.native.is_empty());
     hub.set("native", None);
     assert!(hub.winner().is_none());
+}
+
+#[test]
+fn cli_can_override_studio_but_not_games() {
+    let mut hub = State::default();
+    hub.set("native", Some(BLACK));
+    hub.set("cli", Some([[2; 3]; 132]));
+    hub.set("aura", Some([[3; 3]; 132]));
+    assert_eq!(hub.winner().unwrap().0, "aura");
+    hub.set("aura", None);
+    assert_eq!(hub.winner().unwrap().0, "cli");
+    hub.set("cli", None);
+    assert_eq!(hub.winner().unwrap().0, "native");
+    assert_eq!(hub.studio_frames, 1);
 }
 
 #[test]

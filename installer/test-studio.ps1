@@ -30,12 +30,20 @@ $flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 $install = Start-Process $setup.FullName -ArgumentList "$flags /DIR=`"$installed`"" -Wait -PassThru
 if ($install.ExitCode) { throw "Setup failed: $($install.ExitCode)" }
 try {
-    foreach ($name in 'RGB Nexus Studio.exe', 'RGB Bridge.exe', 'assets\AudioSpectrum.html', 'OUTPUTS.md', 'portable.flag') {
+    # An upgrade must retire the previous package's helper, not just omit it
+    # from fresh ZIPs. Use an inert placeholder under this test installation.
+    $legacy = Join-Path $installed 'RGB Bridge.exe'
+    if (Test-Path -LiteralPath $legacy) { throw 'Unexpected Bridge in fresh install' }
+    [IO.File]::WriteAllText($legacy, 'legacy fixture')
+    $upgrade = Start-Process $setup.FullName -ArgumentList "$flags /DIR=`"$installed`"" -Wait -PassThru
+    if ($upgrade.ExitCode -or (Test-Path -LiteralPath $legacy)) { throw 'Legacy Bridge cleanup failed' }
+    foreach ($name in 'RGB Nexus Studio.exe', 'assets\AudioSpectrum.html', 'OUTPUTS.md', 'portable.flag') {
         $fromZip = Get-FileHash -LiteralPath (Join-Path $portable $name)
         $fromSetup = Get-FileHash -LiteralPath (Join-Path $installed $name)
         if ($fromZip.Hash -ne $fromSetup.Hash) { throw "Setup and ZIP differ: $name" }
     }
     foreach ($dir in $portable, $installed) {
+        if (Test-Path -LiteralPath (Join-Path $dir 'RGB Bridge.exe')) { throw 'Unexpected standalone Bridge' }
         $app = Join-Path $dir 'RGB Nexus Studio.exe'
         $check = Start-Process $app -ArgumentList '--self-test' -WorkingDirectory $dir -Wait -PassThru
         if ($check.ExitCode) { throw "Self-test failed: $app ($($check.ExitCode))" }

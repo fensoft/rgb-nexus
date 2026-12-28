@@ -6,15 +6,15 @@
 
 Studio and RGB Bridge were already running. A passive 600.04 s sample (120 observations, window hidden throughout) found Studio at **12.174% CPU / 64.32 MiB** and Bridge at **0.898% CPU / 9.25 MiB**. Peak sampled memory was 64.37 and 9.27 MiB, respectively. The selected profile used a Marketplace script, with a global output cap of 60 FPS. Both endpoint snapshots reported the Studio source and one each of Aura, LampArray HID and Kone. The Bridge reported **112.50 successful writes/s across all three outputs**, with no new errors. The pre-upgrade Bridge did not expose per-device FPS or Studio input counts. The machine was also used for compilation; do not compare this sample directly to isolated tests.
 
-To sample the currently running pair without changing the lights or profile, choose the desired scenario in Studio first, then run:
+To sample the currently running Studio process without changing the lights or profile, choose the desired scenario in Studio first, then run:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/measure-diagnostics.ps1 -Scenario hidden -Seconds 600
 ```
 
-The scenario label does not switch profiles. Use `-Studio nexus-studio -Bridge bridge` for executables named by Cargo. The updated Bridge supplies the mean received frame rate, per-interface write rates and counter deltas across the run, plus a final snapshot of recent latency. Run each physical scenario separately with the same devices, power settings and scene for before/after comparisons.
+The scenario label does not switch profiles. Use `-Studio nexus-studio` for the Cargo executable. Only specify `-Bridge` for historical two-process builds. The integrated engine supplies the mean received frame rate, per-interface write rates and counter deltas across the run, plus a final snapshot of recent latency. Run each physical scenario separately with the same devices, power settings and scene for before/after comparisons.
 
-For a fixed color with no animated layers, or a paused effect, identical packets are suppressed. Expect roughly one Studio packet per second as a connection check, not the animation rate. Changed packets are sent immediately on the next engine tick. Calibration, identification, fades and WLED input bypass this filter. A healthy fixed output can report zero hardware writes.
+For a fixed color with no animated layers, or a paused effect, identical packets are suppressed. Expect roughly one Studio packet per second as a periodic refresh, not the animation rate. Changed packets are sent immediately on the next engine tick. Calibration, identification, fades and WLED input bypass this filter. A healthy fixed output can report zero hardware writes.
 
 USB workers wait for a change after an unchanged sample, with a 250 ms housekeeping timeout. Devices with timed keepalives, active calibration probes and pending X51 full refreshes continue on their own clocks. To compare idle overhead, record thread context switches and CPU cycles as well as elapsed CPU time; short Windows samples may round CPU time to zero.
 
@@ -38,7 +38,7 @@ Run from the repository root in PowerShell, with the Windows Rust build tools av
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/benchmark-diagnostics.ps1 -Seconds 600 -Concurrent
 ```
 
-Without `-Concurrent` the script runs each case separately to minimize scheduling interference. Use `-Scenarios animated` to select one. The concurrent reference uses five independent pairs of release-mode test processes, each with a private named pipe. It exercises Studio’s render loop, the Slint software renderer at 1100 × 720, the Bridge input path, arbitration and latest-frame sampling. No HID writes, user settings changes or production pipe connections. The audio case uses the bundled AudioSpectrum script with the normal playback input (silence fallback). The absent case has a working Bridge but no output worker. Hidden uses the default animation without drawing the preview.
+Without `-Concurrent` the script runs each case separately to minimize scheduling interference. Use `-Scenarios animated` to select one. The historical reference above used two processes per scenario. The current benchmark uses one release-mode test process per scenario, including output CPU and memory in Studio totals. It exercises Studio’s render loop, the Slint software renderer at 1100 × 720, in-memory submission, arbitration and latest-frame sampling. No HID writes, user settings changes or production pipe connections. The audio case uses the bundled AudioSpectrum script with the normal playback input (silence fallback). The absent case has no simulated output worker. Hidden uses the default animation without drawing the preview.
 
 The test output samples every 16 ms and suppresses duplicate frames. Write FPS excludes startup, so a fixed color sent once can legitimately read zero. The visible cases use headless software drawing and are **not** estimates of normal desktop CPU use. No real device latency, tray cost, hardware discovery, HTTP polling by Studio or driver overhead is modeled here. Match the concurrency mode when repeating measurements.
 

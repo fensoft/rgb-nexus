@@ -14,6 +14,62 @@ use win::Win32::{
 include!("keys.rs");
 
 #[test]
+fn chroma_temporarily_overrides_in_process_studio() {
+    // Test the actual broker reader on a private pipe, never the installed service.
+    let name = format!("RgbHub-test-chroma-{}", std::process::id());
+    let server = pipe(&name, false).unwrap();
+    let mut client = std::fs::OpenOptions::new()
+        .write(true)
+        .open(format!(r"\\.\pipe\{name}"))
+        .unwrap();
+    connect(&server).unwrap();
+    let batch = |color| Batch { legacy: [color; 87], devices: vec![] };
+    output::configure(&json!({"hid": false}));
+    assert_eq!(output::CONFIG.lock().unwrap()["hid"], false);
+    assert!(output::send_batch(batch([1; 3])));
+    assert_eq!(output::status()["active"], "rust");
+    let mut color = [0u8; 19];
+    color[..3].copy_from_slice(&[3, 1, 1]);
+    color[7] = 1;
+    color[11..14].copy_from_slice(&[10, 20, 30]);
+    let mut send = |bytes: &[u8]| {
+        client.write_all(&(bytes.len() as u32).to_le_bytes()).unwrap();
+        client.write_all(bytes).unwrap();
+    };
+    let mut server = server;
+    send(&color);
+    read_chroma(&mut server).unwrap();
+    assert!(output::send_batch(batch([9; 3])));
+    assert_eq!(output::status()["active"], "sdk");
+    assert_eq!(state().winner().unwrap().1[1], [10, 20, 30]);
+    send(&[5]);
+    read_chroma(&mut server).unwrap();
+    assert_eq!(state().winner().unwrap().1[1], [9; 3]);
+    assert_eq!(output::status()["studioFrames"], 2);
+    unsafe { power(std::ptr::null(), 4, std::ptr::null()) };
+    assert!(!output::send_batch(batch([2; 3])));
+    unsafe { power(std::ptr::null(), 18, std::ptr::null()) };
+    assert!(output::send_batch(batch([3; 3])));
+    let lease = outputs::UsbLease::acquire().unwrap();
+    let opening = thread::spawn(move || {
+        while !state().stopping {
+            thread::yield_now();
+        }
+        assert!(outputs::UsbLease::acquire().is_none());
+        wait(30);
+        drop(lease);
+    });
+    output::stop();
+    assert_eq!(state().usb_workers, 0);
+    opening.join().unwrap();
+    unsafe { power(std::ptr::null(), 18, std::ptr::null()) };
+    assert!(!output::send_batch(batch([4; 3])));
+    assert!(output::status()["active"].is_null());
+    *state() = State::default();
+    output::configure(&json!({}));
+}
+
+#[test]
 fn v2_named_pipe_frames_are_independent() {
     let name = format!("RgbHub-test-v2-{}", std::process::id());
     let server = pipe(&name, false).unwrap();
@@ -39,47 +95,6 @@ fn v2_named_pipe_frames_are_independent() {
     }
 }
 
-// Separate process for the opt-in benchmark; never open HID or production pipes.
-#[test]
-#[ignore = "run via tools/benchmark-diagnostics.ps1"]
-fn benchmark_bridge() {
-    let name = format!("RgbBench-{}", std::process::id());
-    let absent = std::env::var("RGB_BENCH").unwrap() == "absent";
-    let seconds: u64 = std::env::var("RGB_SECONDS").unwrap().parse().unwrap();
-    thread::spawn(move || {
-        let _ = listen("rust", &name);
-    });
-    let key = ("sim", 1);
-    if !absent {
-        state().diagnostics.open(key);
-    }
-    let start = Instant::now();
-    let mut last = None;
-    let mut writes = 0u64;
-    let mut poll = start;
-    while start.elapsed().as_secs() < seconds + 8 {
-        if !absent {
-            let sample = state().read_frame(key);
-            if let Some((frame, stamp)) = sample {
-                if last != Some(frame) {
-                    last = Some(frame);
-                    state().written(key, stamp, Instant::now());
-                    if start.elapsed().as_secs() >= 4 && start.elapsed().as_secs() < seconds + 4 {
-                        writes += 1;
-                    }
-                }
-            }
-        }
-        if poll.elapsed().as_millis() >= 600 {
-            std::hint::black_box(state().status().to_string());
-            poll = Instant::now();
-        }
-        wait(if absent { 100 } else { 16 });
-    }
-    let status = state().status();
-    assert_eq!(status["active"], "rust");
-    println!("WRITES {writes}");
-}
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -168,6 +183,15 @@ fn broker(b: &[u8]) -> Option<Grid> {
     }
     Some(g)
 }
+fn read_chroma(f: &mut File) -> io::Result<()> {
+    let b = packet(f)?;
+    if b == [5] || b == [4, 1] {
+        state().set("sdk", None)
+    } else if let Some(g) = broker(&b) {
+        state().set("sdk", Some(g))
+    }
+    Ok(())
+}
 fn listen(id: &str, name: &str) -> io::Result<()> {
     if id == "icue" {
         return corsair();
@@ -175,22 +199,10 @@ fn listen(id: &str, name: &str) -> io::Result<()> {
     let mut f = pipe(name, id == "logitech")?;
     connect(&f)?;
     match id {
-        "native" => {
-            let mut reader = io::BufReader::new(f);
-            loop {
-                let batch = Batch::read_from(&mut reader)?;
-                state().submit(batch);
-            }
-        }
         "sdk" => {
             state().broker = true;
             loop {
-                let b = packet(&mut f)?;
-                if b == [5] || b == [4, 1] {
-                    state().set(id, None)
-                } else if let Some(g) = broker(&b) {
-                    state().set(id, Some(g))
-                }
+                read_chroma(&mut f)?;
             }
         }
         "logitech" => logitech(f),
@@ -206,8 +218,8 @@ pub fn start() {
         WTSGetActiveConsoleSessionId()
     });
     for (id, name) in [
-        ("native", "RgbHubEffects-v2"),
-        ("rust", "RgbHubEffects-v1"),
+        // External rgb-hub CLI only. Studio submits native batches directly.
+        ("cli", "RgbHubEffects-v1"),
         ("msi", "RgbHubMsi-v1"),
         ("aura", "RgbHubAura-v1"),
         ("sdk", "RgbHubChromaBroker"),

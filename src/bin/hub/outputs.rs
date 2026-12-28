@@ -1151,6 +1151,26 @@ fn stream(
     }
     Ok(())
 }
+// Count the whole lifetime of a USB handle, including initialization before
+// the device becomes visible in diagnostics. Shutdown closes admission first.
+pub(super) struct UsbLease;
+impl UsbLease {
+    pub(super) fn acquire() -> Option<Self> {
+        let mut hub = state();
+        if hub.stopping || hub.suspended {
+            return None;
+        }
+        hub.usb_workers += 1;
+        Some(Self)
+    }
+}
+impl Drop for UsbLease {
+    fn drop(&mut self) {
+        state().usb_workers -= 1;
+        POWER.notify_all();
+    }
+}
+
 struct Worker {
     usb: (u16,u16),
     stop: Arc<AtomicBool>,
@@ -1164,6 +1184,7 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
     let builder = thread::Builder::new().name(format!("RGB USB {}", allowed[0].id()));
     let run = move || {
         use std::hash::{DefaultHasher, Hash, Hasher};
+        let Some(_lease) = UsbLease::acquire() else { return };
         let mut hash = DefaultHasher::new();
         path.hash(&mut hash);
         let instance = hash.finish();
@@ -1201,6 +1222,10 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
                 break;
             }
             let dev = selected.ok_or("no compatible protocol")?;
+            if state().stopping {
+                dev.release();
+                return Ok(());
+            }
             let info = api.device_list().find(|i| i.path() == path.as_c_str());
             let mut topology = info.and_then(|i| dev.topology(i));
             {
@@ -1301,41 +1326,16 @@ pub fn run() {
     let mut snapshot: Option<Arc<HidApi>> = None;
     #[cfg(windows)]
     let mut snapshot: Option<(Vec<usize>, Arc<HidApi>, Instant)> = None;
-    #[cfg(not(target_os = "macos"))]
-    let file = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-        .join("RgbHub/studio.json");
     let mut workers = HashMap::<CString, Worker>::new();
     let mut config = Value::Null;
     let mut retry = HashMap::<CString, Instant>::new();
-    #[cfg(not(target_os = "macos"))]
-    let mut stamp = None;
-    loop {
+    while !state().stopping {
         idle.poll();
-        #[cfg(target_os = "macos")]
-        {
-            let next = mac::CONFIG.lock().unwrap().clone();
-            if config != next {
-                config = next;
-                retry.clear();
-                state().errors.clear();
-            }
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let modified = std::fs::metadata(&file).and_then(|v| v.modified()).ok();
-            if modified != stamp {
-                if let Some(v) = std::fs::read(&file)
-                    .ok()
-                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-                {
-                    if config != v["outputs"] {
-                        config = v["outputs"].clone();
-                        retry.clear();
-                        state().errors.clear()
-                    }
-                    stamp = modified;
-                }
-            }
+        let next = output::CONFIG.lock().unwrap().clone();
+        if config != next {
+            config = next;
+            retry.clear();
+            state().errors.clear();
         }
         state().configure_lamps(&config);
         let maintenance = rgb_hub::keyboards::firmware_target();

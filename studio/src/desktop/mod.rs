@@ -182,7 +182,6 @@ mod market;
 mod models;
 pub(crate) mod ui;
 mod workspace;
-use rgb_hub::plugins;
 pub use ui::run;
 use workspace::composition::{brightness, Plan, Playback};
 #[derive(Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -731,23 +730,6 @@ impl State {
     }
 }
 type Shared = Arc<Mutex<State>>;
-#[cfg(target_os = "macos")]
-fn status() -> Option<Value> {
-    Some(rgb_hub::mac_output::status())
-}
-#[cfg(not(target_os = "macos"))]
-pub(crate) fn status() -> Option<Value> {
-    use std::net::TcpStream;
-    let timeout = Duration::from_millis(350);
-    let mut stream = TcpStream::connect_timeout(&"127.0.0.1:54235".parse().ok()?, timeout).ok()?;
-    stream.set_read_timeout(Some(timeout)).ok()?;
-    stream
-        .write_all(b"GET /rgbhub/status HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        .ok()?;
-    let mut s = String::new();
-    stream.take(512 * 1024).read_to_string(&mut s).ok()?;
-    serde_json::from_str(s.split_once("\r\n\r\n")?.1).ok()
-}
 fn initial(p: Profile) -> Shared {
     Arc::new(Mutex::new(State {
         access: Default::default(),
@@ -804,22 +786,23 @@ fn initial(p: Profile) -> Shared {
     }))
 }
 
-fn start() -> Shared {
+fn start() -> Result<Shared, String> {
     let mut p = Profile::parse(&fs::read_to_string(Profile::path()).unwrap_or_default());
     if std::env::args_os().any(|a| a == "--play-effect") {
         p.launch_effect();
     }
-    #[cfg(target_os = "macos")]
-    {
-        rgb_hub::mac_output::configure(&p.outputs);
-        rgb_hub::mac_output::start();
-    }
+    rgb_hub::output::start(&p.outputs)?;
     let shared = initial(p);
     shared.lock().unwrap().rig = bindings::Rig::load();
+    start_engine(shared.clone());
+    Ok(shared)
+}
+
+fn start_engine(shared: Shared) {
     let s = shared.clone();
     thread::spawn(move || loop {
         let wait = {
-            let v = status().unwrap_or_default();
+            let v = rgb_hub::output::status();
             let mut g = s.lock().unwrap();
             let game = g.apply_status(v);
             if !g.visible {
@@ -832,26 +815,7 @@ fn start() -> Shared {
         };
         thread::sleep(Duration::from_millis(wait));
     });
-    start_engine(shared.clone(), open_output);
-    shared
-}
-
-fn open_output() -> Option<(bool, plugins::SceneOutput)> {
-    #[cfg(target_os = "macos")]
-    {
-        Some((
-            true,
-            Box::new(|frame| {
-                if rgb_hub::mac_output::send_batch(frame) {
-                    Ok(())
-                } else {
-                    Err(std::io::ErrorKind::Interrupted.into())
-                }
-            }),
-        ))
-    }
-    #[cfg(not(target_os = "macos"))]
-    plugins::scene_output().ok()
+    render_loop(shared);
 }
 
 fn refresh_engine_profile(snapshot: &mut Option<Profile>, current: &Profile) -> bool {
@@ -863,7 +827,7 @@ fn refresh_engine_profile(snapshot: &mut Option<Profile>, current: &Profile) -> 
     }
 }
 
-// Keep the pipe live and detect a restarted bridge without retransmitting
+// Refresh static output after wake or hardware changes without retransmitting
 // the same static frame on every input/automation tick.
 #[derive(Default)]
 struct StaticOutput(Option<(scene::Batch, Instant)>);
@@ -884,17 +848,13 @@ impl StaticOutput {
     }
 }
 
-fn start_engine(
-    s: Shared,
-    open: impl Fn() -> Option<(bool, plugins::SceneOutput)> + Send + 'static,
-) {
+fn render_loop(s: Shared) {
     thread::spawn(move || {
-        let mut out = None;
+        let mut connected = true;
         let mut static_output = StaticOutput::default();
         let mut feed = None;
         let mut udp = None;
         let mut retry = Instant::now();
-        let mut upgrade = retry;
         let mut mode = 0;
         let mut script = String::new();
         let mut frozen = None;
@@ -926,7 +886,6 @@ fn start_engine(
                 tap,
                 next_boards,
                 probe,
-                v2,
                 live_surfaces,
                 show_scene,
                 identify,
@@ -953,7 +912,6 @@ fn start_engine(
                     g.tap.take(),
                     g.rig.boards.clone(),
                     probe,
-                    g.rig.v2,
                     g.surfaces.clone(),
                     g.preview_scene && g.visible,
                     g.identify.is_some() || g.led_test.is_some(),
@@ -980,16 +938,6 @@ fn start_engine(
                 feed = None;
                 frozen = None;
                 mode = p.mode;
-            }
-            if out.is_none() {
-                out = open();
-                static_output = StaticOutput::default();
-            } else if v2 && matches!(out, Some((false, _))) && now >= upgrade {
-                upgrade = now + Duration::from_secs(1);
-                if let Some(new @ (true, _)) = open() {
-                    out = Some(new);
-                    static_output = StaticOutput::default();
-                }
             }
             if !p.wled {
                 udp = None;
@@ -1092,7 +1040,7 @@ fn start_engine(
                     || live.is_some()
                     || p.level == 0
                     || (!preview
-                        && (out.is_none()
+                        && (!connected
                             || if scene.enabled {
                                 surfaces.is_empty()
                             } else {
@@ -1125,7 +1073,7 @@ fn start_engine(
                 blocked
                     || live.is_some()
                     || p.level == 0
-                    || (!preview && (!scene.enabled || surfaces.is_empty() || out.is_none())),
+                    || (!preview && (!scene.enabled || surfaces.is_empty() || !connected)),
                 paused,
                 Duration::from_secs_f32(layer_clock),
                 now,
@@ -1219,47 +1167,45 @@ fn start_engine(
             );
             let rendered = Instant::now();
             let mut transmitted = false;
-            if let Some((native, send)) = &mut out {
-                let spatial = scene.enabled && coherent && !surfaces.is_empty();
-                let mut packet =
-                    bindings::batch(&f, if wled || spatial { &[] } else { &routes }, probe);
-                if spatial {
-                    packet.devices = tiles.iter().filter_map(|t| t.frame(&f, probe)).collect();
-                }
-                if *native && identify {
-                    let (active, test) = {
-                        let mut g = s.lock().unwrap();
-                        let now = Instant::now();
-                        let active = g.identifying(now, wled);
-                        let test = g.testing_led(now, wled).filter(|_| {
-                            Arc::ptr_eq(&g.surfaces, &surfaces)
-                                && Arc::ptr_eq(&g.p.scene, &scene)
-                                && g.p.level == p.level
-                                && coherent
-                        });
-                        (active, test)
-                    };
-                    if let Some((device, elapsed)) = active {
-                        if let Some(surface) = surfaces.iter().find(|t| t.device == device) {
-                            workspace::identify(&mut packet, surface, elapsed, p.level);
-                        }
-                    } else if let Some((index, led, elapsed)) = test {
-                        if let Some(tile) = tiles.get(index) {
-                            tile.blink(&mut packet, &f, led, elapsed, p.level);
-                        }
+            let spatial = scene.enabled && coherent && !surfaces.is_empty();
+            let mut packet =
+                bindings::batch(&f, if wled || spatial { &[] } else { &routes }, probe);
+            if spatial {
+                packet.devices = tiles.iter().filter_map(|t| t.frame(&f, probe)).collect();
+            }
+            if identify {
+                let (active, test) = {
+                    let mut g = s.lock().unwrap();
+                    let now = Instant::now();
+                    let active = g.identifying(now, wled);
+                    let test = g.testing_led(now, wled).filter(|_| {
+                        Arc::ptr_eq(&g.surfaces, &surfaces)
+                            && Arc::ptr_eq(&g.p.scene, &scene)
+                            && g.p.level == p.level
+                            && coherent
+                    });
+                    (active, test)
+                };
+                if let Some((device, elapsed)) = active {
+                    if let Some(surface) = surfaces.iter().find(|t| t.device == device) {
+                        workspace::identify(&mut packet, surface, elapsed, p.level);
+                    }
+                } else if let Some((index, led, elapsed)) = test {
+                    if let Some(tile) = tiles.get(index) {
+                        tile.blink(&mut packet, &f, led, elapsed, p.level);
                     }
                 }
-                let stable = !p.wled
-                    && !identify
-                    && probe.is_none()
-                    && !playback.active()
-                    && (paused || p.mode == 1 && !program.animated);
-                if static_output.should_send(&packet, stable, rendered) {
-                    if send(packet).is_err() {
-                        out = None;
-                    } else {
-                        transmitted = true;
-                    }
+            }
+            let stable = !p.wled
+                && !identify
+                && probe.is_none()
+                && !playback.active()
+                && (paused || p.mode == 1 && !program.animated);
+            if static_output.should_send(&packet, stable, rendered) {
+                connected = rgb_hub::output::send_batch(packet);
+                transmitted = connected;
+                if !connected {
+                    static_output = StaticOutput::default();
                 }
             }
             let sent = Instant::now();
@@ -1273,8 +1219,8 @@ fn start_engine(
                     .as_ref()
                     .filter(|_| p.mode == 2 && !wled)
                     .map(|f| f.render.clone());
-                g.connected = out.is_some();
-                g.native_channel = matches!(out, Some((true, _)));
+                g.connected = connected;
+                g.native_channel = connected;
                 if !g.native_channel {
                     g.identify = None;
                     g.led_test = None;
@@ -1314,11 +1260,11 @@ fn start_engine(
                 g.preview_points = points.clone();
             }
             next += FRAME_INTERVAL;
-            if out.is_none() && !preview
+            if !connected && !preview
                 || (!p.wled && !playback.active() && (paused || p.mode == 1 && !program.animated))
             {
                 next =
-                    now + Duration::from_millis(if out.is_none() && !preview { 500 } else { 80 });
+                    now + Duration::from_millis(if !connected && !preview { 500 } else { 80 });
             }
             next = next.max(Instant::now());
             thread::sleep(next.saturating_duration_since(Instant::now()));

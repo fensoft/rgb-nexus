@@ -33,3 +33,6 @@ Source: "{#StudioPayload}\*"; DestDir: "{app}"; Flags: recursesubdirs ignorevers
 
 [Icons]
 Name: "{userprograms}\RGB Nexus Studio"; Filename: "{app}\RGB Nexus Studio.exe"; WorkingDir: "{app}"
+
+[Code]
+#include "LegacyBridge.iss"

@@ -157,10 +157,8 @@ fn v2_full_iso_and_calibration_keep_individual_samples() {
 #[test]
 #[ignore = "run via tools/benchmark-diagnostics.ps1"]
 fn benchmark_studio() {
-    use std::fs::OpenOptions;
     let scenario = std::env::var("RGB_BENCH").unwrap();
     let seconds: u64 = std::env::var("RGB_SECONDS").unwrap().parse().unwrap();
-    let pid: u32 = std::env::var("RGB_BENCH_PID").unwrap().parse().unwrap();
     let mut p = Profile::default();
     if scenario == "solid" {
         p.mode = 1;
@@ -170,16 +168,10 @@ fn benchmark_studio() {
         p.script = "AudioSpectrum.html".into();
     }
     let shared = initial(p);
-    start_engine(shared.clone(), move || {
-        let mut pipe = OpenOptions::new()
-            .write(true)
-            .open(format!(r"\\.\pipe\RgbBench-{pid}"))
-            .ok()?;
-        Some((
-            false,
-            Box::new(move |f| pipe.write_all(grid(&f.legacy).as_flattened())),
-        ))
-    });
+    if scenario != "absent" {
+        rgb_hub::output::simulate_device();
+    }
+    start_engine(shared.clone());
     cache_ui_fonts();
     let (adapter, ui) = headless_window().unwrap();
     let mut buffer = vec![Rgb8Pixel::default(); (W * H) as usize];
@@ -187,7 +179,20 @@ fn benchmark_studio() {
     ui.show().unwrap();
     let start = Instant::now();
     let mut fps = Vec::new();
+    let mut baseline = None;
+    let mut writes = None;
     while start.elapsed().as_secs() < seconds + 5 {
+        let elapsed = start.elapsed().as_secs();
+        if elapsed >= 4 && baseline.is_none() {
+            baseline = rgb_hub::output::status()["delivered"].as_u64();
+        }
+        if elapsed >= seconds + 4 && writes.is_none() {
+            if let Some(first) = baseline {
+                let status = rgb_hub::output::status();
+                assert_eq!(status["active"], "rust");
+                writes = Some(status["delivered"].as_u64().unwrap() - first);
+            }
+        }
         let tick = Instant::now();
         if scenario != "hidden" {
             session.draw(&ui);
@@ -195,7 +200,7 @@ fn benchmark_studio() {
                 renderer.render(&mut buffer, W as usize);
             });
         }
-        if start.elapsed().as_secs() >= (fps.len() as u64 + 5) {
+        if start.elapsed().as_secs() >= (fps.len() as u64 + 4) {
             let s = shared.lock().unwrap();
             assert!(s.connected && s.render_error.is_none());
             let now = Instant::now();
@@ -213,6 +218,8 @@ fn benchmark_studio() {
         };
         thread::sleep(Duration::from_millis(ms).saturating_sub(tick.elapsed()));
     }
+    println!("WRITES {}", writes.unwrap());
+    rgb_hub::output::stop();
     assert!(!fps.is_empty());
     println!(
         "FPS {:.2} {:.2}",

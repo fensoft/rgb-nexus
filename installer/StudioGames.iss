@@ -33,9 +33,8 @@ Source: "..\docs\OUTPUTS.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "upgrade.ps1"; Flags: dontcopy
 Source: "upgrade.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 Source: "..\service\out\*"; DestDir: "{autopf}\RgbHubChroma"; Flags: recursesubdirs ignoreversion uninsneveruninstall; Check: Upgrading
-; Keep the executable names registered by the Studio Games login tasks.
+; Keep the executable name registered by the Studio Games login task.
 Source: "..\target\release\nexus-studio.exe"; DestDir: "{app}"; DestName: "RGB Nexus.exe"; Flags: ignoreversion
-Source: "..\target\release\bridge.exe"; DestDir: "{app}"; DestName: "RGB Bridge.exe"; Flags: ignoreversion
 Source: "..\assets\AudioSpectrum.html"; DestDir: "{app}\assets"; Flags: ignoreversion
 Source: "..\service\chroma.ps1"; DestDir: "{app}\service"; Flags: ignoreversion
 Source: "..\service\out\*"; DestDir: "{app}\service\out"; Flags: recursesubdirs ignoreversion deleteafterinstall; Check: FreshInstall
@@ -49,6 +48,8 @@ Name: "{commonprograms}\{#ProductName}"; Filename: "{app}\RGB Nexus.exe"; Workin
 [Code]
 var
   Existing, Stopped: Boolean;
+
+#include "LegacyBridge.iss"
 
 function Upgrading: Boolean;
 begin

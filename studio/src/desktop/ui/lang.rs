@@ -193,6 +193,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("Connexion au pont…","Connecting to bridge…"),("Ouvrir RGB Nexus","Open RGB Nexus"),("Effet suivant","Next effect"),
  ("‹  Sorties","‹  Outputs"),("Autonome","Autonomous"),("Appareil déconnecté","Device disconnected"),
  ("Réglages LampArray HID","LampArray HID settings"),("Réglages communs à tous les appareils LampArray HID.","Shared settings for all LampArray HID devices."),
+ ("Fermez l’ancien RGB Bridge ou libérez le port local, puis relancez Studio.","Close the old RGB Bridge or free the local port, then restart Studio."),
  ("Mets à jour RGB Bridge pour changer de mode.","Update RGB Bridge to switch modes."),
  ("Le firmware gère l’éclairage. Studio et les jeux ne transmettent plus de couleurs à cet appareil.","Firmware controls the lights. Studio and games no longer send colors to this device."),
  ("Studio et les jeux pilotent cet appareil. Le mode autonome rend la main au firmware.","Studio and games control this device. Autonomous mode returns control to its firmware."),

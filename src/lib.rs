@@ -1,17 +1,15 @@
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 extern crate self as rgb_hub;
 pub mod compositor;
 pub mod diagnostics;
 mod effects;
 pub mod keyboards;
-#[cfg(target_os = "macos")]
-#[path = "bin/bridge.rs"]
-mod mac_bridge;
+#[cfg(any(windows, target_os = "macos"))]
+#[path = "bin/hub/mod.rs"]
+mod bridge;
+#[cfg(any(windows, target_os = "macos"))]
+pub use bridge::output;
 pub mod output_form;
-#[cfg(target_os = "macos")]
-pub mod mac_output {
-    pub use crate::mac_bridge::mac::{configure, send, send_batch, start, status, stop, suspend};
-}
 pub mod plugins;
 pub mod power;
 pub mod scene;

@@ -130,11 +130,11 @@ impl App {
         }
     }
 
-    fn new() -> Self {
-        let mut app = Self::with_state(start());
+    fn new() -> Result<Self, String> {
+        let mut app = Self::with_state(start()?);
         app.automation = automation::Automation::load();
         app.tick_automation();
-        app
+        Ok(app)
     }
     fn with_state(shared: Shared) -> Self {
         let p = shared.lock().unwrap().p.clone();
@@ -196,8 +196,7 @@ impl App {
         let p = self.shared.lock().unwrap().p.clone();
         let p = self.automation.for_disk(p);
         self.error = p.save().is_err();
-        #[cfg(target_os = "macos")]
-        rgb_hub::mac_output::configure(&p.outputs);
+        rgb_hub::output::configure(&p.outputs);
     }
     fn turn(&mut self, step: i32) {
         if self.filters.open { return; }
@@ -823,7 +822,7 @@ impl App {
                 DIM,
                 &format!(
                     "{}   ·   {} frames   ·   {} errors   {}",
-                    active,
+                    telemetry::source(&self.shared.lock().unwrap()),
                     delivered,
                     failures,
                     errors["settings"].as_str().unwrap_or("")

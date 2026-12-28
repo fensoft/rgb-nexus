@@ -6,11 +6,9 @@ if (!(Test-Path "$dir\installation.json")) { throw 'Installation record not foun
 $record = Get-Content "$dir\installation.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $service = Get-CimInstance Win32_Service -Filter "Name='RgbHubChroma'"
 if ($service -and $service.PathName -ne $record.Binary) { throw 'Unexpected service image; refusing removal' }
-foreach ($task in 'RgbHubStudio','RgbHubBridge') {
-    if (Get-ScheduledTask -TaskPath '\' -TaskName $task -ErrorAction SilentlyContinue) {
-        Stop-ScheduledTask -TaskPath '\' -TaskName $task
-        Unregister-ScheduledTask -TaskPath '\' -TaskName $task -Confirm:$false
-    }
+if (Get-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio -ErrorAction SilentlyContinue) {
+    Stop-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio
+    Unregister-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio -Confirm:$false
 }
 if ($service) {
     Stop-Service RgbHubChroma

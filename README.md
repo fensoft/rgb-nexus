@@ -14,7 +14,7 @@ Choose the [Studio download](https://github.com/fensoft/rgb-nexus/releases/lates
 | --- | --- |
 | macOS universal (Apple silicon or Intel) | Open the Studio `.pkg`, then launch **RGB Nexus Studio** from Applications. The local build is not notarized. |
 | Windows x64, per-user | Run the Studio installer and open **RGB Nexus Studio** from Start. No system service is installed. |
-| Windows x64, portable | Extract the **entire ZIP**. Run `RGB Nexus Studio.exe` with the bridge and assets beside it. |
+| Windows x64, portable | Extract the **entire ZIP**. Run `RGB Nexus Studio.exe` with its assets beside it. Lighting runs inside Studio. |
 | Windows x64, game integration | Use the **game setup** installer as an administrator to install the game broker and login tasks. If the broker is already installed, the per-user app can use it. |
 
 1. Connect your device. In **Output**, select **Keyboards**, **Accessories** or **LAN / Serial**. Click **Show all** if the device is missing.

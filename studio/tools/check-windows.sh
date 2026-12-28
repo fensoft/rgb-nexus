@@ -47,4 +47,4 @@ if [[ "${STUDIO_WINDOWS_BUILD:-0}" == 1 ]]; then
     export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$tools/zig-link"
     exec cargo build --target x86_64-pc-windows-gnu "$@"
 fi
-exec cargo check --workspace --features rgb-hub/windows-bridge --target x86_64-pc-windows-gnu --all-targets "$@"
+exec cargo check --workspace --target x86_64-pc-windows-gnu --all-targets "$@"

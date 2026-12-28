@@ -15,7 +15,7 @@ use std::{
     mem::{size_of, zeroed},
     os::windows::{ffi::OsStringExt, process::CommandExt},
     path::PathBuf,
-    process::{Child, Command},
+    process::Command,
     ptr::{null, null_mut},
     thread,
     time::Duration,
@@ -143,7 +143,6 @@ thread_local! {
     static TRAY: Cell<HWND> = const { Cell::new(null_mut()) };
     static OWNER: Cell<HWND> = const { Cell::new(null_mut()) };
     static INSTANCE: Cell<HANDLE> = const { Cell::new(null_mut()) };
-    static BRIDGE: RefCell<Option<Child>> = const { RefCell::new(None) };
     static PAUSED: Cell<bool> = const { Cell::new(false) };
     static EVENTS: RefCell<VecDeque<i32>> = const { RefCell::new(VecDeque::new()) };
     static TASKBAR_CREATED: u32 = unsafe { RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()) };
@@ -326,14 +325,7 @@ pub fn install() -> bool {
     let portable = std::env::current_exe()
         .ok()
         .filter(|path| path.with_file_name("portable.flag").is_file());
-    if let Some(exe) = portable {
-        if crate::desktop::status().is_none() {
-            let child = Command::new(exe.with_file_name("RGB Bridge.exe"))
-                .spawn()
-                .ok();
-            BRIDGE.replace(child);
-        }
-    } else {
+    if portable.is_none() {
         ensure_chroma();
     }
     true
@@ -423,14 +415,17 @@ pub fn cleanup() {
             tray(hwnd, NIM_DELETE);
             DestroyWindow(hwnd);
         }
-        if let Some(mut child) = BRIDGE.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
         let mutex = INSTANCE.replace(null_mut());
         if !mutex.is_null() {
             CloseHandle(mutex);
         }
+    }
+}
+
+pub fn output_error(error: &str) {
+    let message = format!("{}\n\n127.0.0.1:54235 - {error}", tr("Fermez l’ancien RGB Bridge ou libérez le port local, puis relancez Studio."));
+    unsafe {
+        MessageBoxW(null_mut(), wide(&message).as_ptr(), wide("RGB Nexus").as_ptr(), MB_ICONWARNING);
     }
 }
 

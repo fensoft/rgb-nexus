@@ -46,5 +46,8 @@ cc = "1"
 [target.'cfg(not(windows))'.dependencies]
 hidapi = "2.6"
 
+[target.'cfg(windows)'.dev-dependencies]
+rgb-hub = { path = "..", features = ["simulated-output"] }
+
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 libc = "0.2"

@@ -5,15 +5,15 @@ if (![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell' }
 $dir = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'RgbHubChroma'
 $user = [Security.Principal.WindowsIdentity]::GetCurrent()
 $apps = 'HKLM:\SOFTWARE\WOW6432Node\Razer Chroma SDK\Apps'
-$tasks = @('RgbHubBridge','RgbHubStudio')
+$reserved = @('RgbHubBridge','RgbHubStudio')
 if ((Test-Path $dir) -or (Get-Service RgbHubChroma -ErrorAction SilentlyContinue) -or
-    (Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -In $tasks)) {
+    (Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -In $reserved)) {
     throw 'Existing installation or name conflict. Uninstall RGB Nexus first.'
 }
 & "$PSScriptRoot\chroma.ps1"
 if (!(Test-Path $apps)) { New-Item -Path $apps -Force | Out-Null }
 foreach ($file in "$PSScriptRoot\out\RgbHubChroma.dll","$env:windir\System32\RzChromaSDK64.dll",
-    "$native\RGB Nexus.exe","$native\RGB Bridge.exe") {
+    "$native\RGB Nexus.exe") {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
 }
 $previous = (Get-Item $apps).GetValue('Enable')
@@ -33,15 +33,12 @@ try {
     $principal = New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Limited
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user.Name
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([timespan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1)
-    foreach ($task in $tasks) {
-        $app = $task.Substring(6)
-        $action = if ($app -eq "Studio") { New-ScheduledTaskAction -Execute "$native\RGB Nexus.exe" -Argument "--tray" -WorkingDirectory $native } else { New-ScheduledTaskAction -Execute "$native\RGB Bridge.exe" -WorkingDirectory $native }
-        Register-ScheduledTask -TaskPath '\' -TaskName $task -Principal $principal -Action $action -Trigger $trigger -Settings $settings | Out-Null
-    }
+    $action = New-ScheduledTaskAction -Execute "$native\RGB Nexus.exe" -Argument "--tray" -WorkingDirectory $native
+    Register-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio -Principal $principal -Action $action -Trigger $trigger -Settings $settings | Out-Null
     Start-Service RgbHubChroma
     Start-Sleep -Seconds 2
     if ((Get-Service RgbHubChroma).Status -ne 'Running') { throw 'Broker failed to stay running; check the LocalService log' }
-    foreach ($task in $tasks) { Start-ScheduledTask -TaskName $task -TaskPath '\' }
+    Start-ScheduledTask -TaskName RgbHubStudio -TaskPath '\'
 } catch {
     $failure = $_
     & "$PSScriptRoot\uninstall.ps1"

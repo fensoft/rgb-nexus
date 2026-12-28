@@ -2,13 +2,9 @@
 name="rgb-hub"
 version="1.1.0"
 edition="2021"
-[features]
-windows-bridge = ["dep:tiny_http", "dep:win"]
 
-[[bin]]
-name = "bridge"
-path = "src/bin/bridge.rs"
-required-features = ["windows-bridge"]
+[features]
+simulated-output = []
 
 [dependencies]
 sha2 = "0.10"
@@ -29,8 +25,8 @@ core-foundation-sys = "0.8"
 io-kit-sys = "0.4"
 [target.'cfg(windows)'.dependencies]
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
-tiny_http = { version = "0.12", optional = true }
-win={optional=true,package="windows-sys",version="0.61",features=["Win32_Foundation","Win32_System_Pipes","Win32_System_IO","Win32_Security_Authorization","Win32_Storage_FileSystem","Win32_System_RemoteDesktop","Win32_System_Console","Win32_System_Diagnostics_ToolHelp","Win32_System_Power","Win32_System_Registry","Win32_System_SystemInformation","Win32_UI_Input","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging"]}
+tiny_http = { version = "0.12" }
+win={package="windows-sys",version="0.61",features=["Win32_Foundation","Win32_System_Pipes","Win32_System_IO","Win32_Security_Authorization","Win32_Storage_FileSystem","Win32_System_RemoteDesktop","Win32_System_Console","Win32_System_Diagnostics_ToolHelp","Win32_System_Power","Win32_System_Registry","Win32_System_SystemInformation","Win32_UI_Input","Win32_UI_Input_KeyboardAndMouse","Win32_UI_WindowsAndMessaging"]}
 [workspace]
 members = ["studio", "tools/transpiler"]
 default-members = ["studio"]

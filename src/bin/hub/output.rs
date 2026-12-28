@@ -1,4 +1,4 @@
-//! In-process macOS lighting output workers.
+//! Studio owns the output workers for the lifetime of the process.
 use super::*;
 
 pub(super) static CONFIG: LazyLock<Mutex<Value>> = LazyLock::new(|| Mutex::new(json!({})));
@@ -14,6 +14,7 @@ pub fn configure(outputs: &Value) {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub fn send(frame: &rgb_hub::Frame) -> bool {
     let mut s = state();
     if !s.suspended {
@@ -31,6 +32,31 @@ pub fn send_batch(batch: Batch) -> bool {
     !hub.suspended
 }
 
+/// Exercise the real latest-frame path without opening hardware or OS listeners.
+#[cfg(feature = "simulated-output")]
+pub fn simulate_device() {
+    let key = ("sim", 1);
+    state().diagnostics.open(key);
+    thread::spawn(move || {
+        let mut last = None;
+        loop {
+            {
+                let mut hub = state();
+                if hub.stopping {
+                    return;
+                }
+                if let Some((frame, stamp)) = hub.read_frame(key) {
+                    if last != Some(frame) {
+                        last = Some(frame);
+                        hub.written(key, stamp, Instant::now());
+                    }
+                }
+            }
+            wait(16);
+        }
+    });
+}
+
 pub fn stop() {
     {
         let mut s = state();
@@ -41,29 +67,33 @@ pub fn stop() {
     }
     POWER.notify_all();
     OUTPUT_CHANGED.notify_all();
-    // Workers remove their entry after releasing the HID handle. Never block
-    // application exit indefinitely on an unresponsive driver.
-    let deadline = Instant::now() + Duration::from_secs(1);
-    while Instant::now() < deadline
-        && state()
-            .outputs
-            .keys()
-            .any(|id| !outputs::lighting::remote(id))
-    {
-        wait(10);
-    }
+    // Include workers still opening devices, but bound the wait for stuck drivers.
+    drop(
+        POWER
+            .wait_timeout_while(state(), Duration::from_secs(1), |s| s.usb_workers != 0)
+            .unwrap(),
+    );
 }
 
-pub fn start() {
-    static START: std::sync::Once = std::sync::Once::new();
-    START.call_once(|| {
-        let _ = rgb_hub::keyboards::create_settings();
-        thread::spawn(outputs::run);
-    });
+pub fn start(outputs: &Value) -> Result<(), String> {
+    // Reserve the legacy endpoint before touching hardware. An older Bridge
+    // still running must not compete with Studio for the same HID interfaces.
+    #[cfg(windows)]
+    let server = tiny_http::Server::http("127.0.0.1:54235").map_err(|e| e.to_string())?;
+    configure(outputs);
+    let _ = rgb_hub::keyboards::create_settings();
+    #[cfg(windows)]
+    start_windows(server);
+    thread::spawn(outputs::run);
+    Ok(())
 }
 
+#[cfg(target_os = "macos")]
 pub extern "C" fn suspend(on: bool) {
     let mut s = state();
+    if s.stopping {
+        return;
+    }
     s.suspended = on;
     POWER.notify_all();
     OUTPUT_CHANGED.notify_all();
@@ -72,9 +102,10 @@ pub extern "C" fn suspend(on: bool) {
     }
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn studio_output_lifecycle() {
-    use super::mac as mac_output;
+    use super::output as mac_output;
     mac_output::configure(&json!({"lamp":false, "wled":true}));
     assert_eq!(CONFIG.lock().unwrap()["lamp"], false);
     let mut frame = [[0; 3]; 87];
@@ -91,11 +122,13 @@ fn studio_output_lifecycle() {
     assert!(state().suspended);
     mac_output::suspend(false);
     assert_eq!(state().resumes, 1);
+    let lease = outputs::UsbLease::acquire().unwrap();
     state().outputs.insert("lamp", 1);
-    let worker = thread::spawn(|| {
+    let worker = thread::spawn(move || {
         wait_frame(1000, 1);
         wait(125);
         state().outputs.remove("lamp");
+        drop(lease);
     });
     mac_output::stop();
     let drained = state().outputs.is_empty();

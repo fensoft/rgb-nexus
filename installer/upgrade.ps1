@@ -8,15 +8,17 @@ $root=[Environment]::GetFolderPath('ProgramFiles')
 $dir=Join-Path $root 'RgbHubChroma'
 $app = Join-Path $root 'RGB Nexus Studio Games'
 $names=@('RgbHubBridge','RgbHubStudio')
-$files=@('RGB Bridge.exe','RGB Nexus.exe')
-function Start-Hub {
+$files=@{RgbHubBridge='RGB Bridge.exe'; RgbHubStudio='RGB Nexus.exe'}
+function Start-Hub([switch]$StudioOnly) {
     Start-Service RgbHubChroma
     Start-Sleep 2
     if ((Get-Service RgbHubChroma).Status -ne 'Running') { throw 'Broker failed to start' }
-    foreach ($name in $names) { Start-ScheduledTask -TaskPath '\' -TaskName $name }
+    if ($legacy -and !$StudioOnly) { Start-ScheduledTask -TaskPath '\' -TaskName RgbHubBridge }
+    Start-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio
 }
 function Stop-Hub {
-    foreach ($name in 'RgbHubStudio','RgbHubBridge') { Stop-ScheduledTask -TaskPath '\' -TaskName $name }
+    Stop-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio
+    if ($legacy) { Stop-ScheduledTask -TaskPath '\' -TaskName RgbHubBridge }
     Stop-Service RgbHubChroma
     Start-Sleep 1
 }
@@ -39,16 +41,15 @@ try {
     $binary='"{0}\dotnet.exe" "{0}\RgbHubChroma.dll" {1}' -f $dir,$user.User.Value
     $record=Get-Content -LiteralPath "$dir\installation.json" -Raw | ConvertFrom-Json
     if ($record.Binary -ne $binary -or $service.PathName -ne $binary -or
-        $service.StartName -ne 'NT AUTHORITY\LocalService' -or $tasks.Count -ne 2) { throw 'Unrecognized broker or task registration' }
-    $original=@()
-    for ($i=0;$i -lt 2;$i++) {
-        $t=$tasks[$i]
+        $service.StartName -ne 'NT AUTHORITY\LocalService' -or $tasks.TaskName -notcontains 'RgbHubStudio' -or $tasks.Count -gt 2) { throw 'Unrecognized broker or task registration' }
+    $legacy = $tasks.TaskName -contains 'RgbHubBridge'
+    foreach ($t in $tasks) {
         $owner=$t.Principal.UserId
         if ($owner -notlike 'S-1-*') { $owner=([Security.Principal.NTAccount]::new($owner)).Translate([Security.Principal.SecurityIdentifier]).Value }
         if ($owner -ne $user.User.Value -or $t.Principal.RunLevel -ne 'Limited' -or
-            @($t.Actions).Count -ne 1 -or (Split-Path $t.Actions.Execute -Leaf) -ne $files[$i]) { throw 'Unexpected task owner or action' }
+            @($t.Actions).Count -ne 1 -or (Split-Path $t.Actions.Execute -Leaf) -ne $files[$t.TaskName]) { throw 'Unexpected task owner or action' }
         if ((Split-Path $t.Actions.Execute -Parent) -ne $app) { throw 'Broker belongs to another installation' }
-        $original+=$t.Actions[0]
+        if ($t.TaskName -eq 'RgbHubStudio') { $original = $t.Actions[0] }
     }
     switch ($Mode) {
         'check' { exit 10 }
@@ -59,18 +60,18 @@ try {
         'resume' { Start-Hub }
         'finish' {
             try {
-                for ($i=0;$i -lt 2;$i++) {
-                    $params=@{Execute=(Join-Path $app $files[$i]);WorkingDirectory=$app}
-                    if ($i -eq 1) { $params.Argument='--tray' }
-                    Set-ScheduledTask -TaskPath '\' -TaskName $names[$i] -Action (New-ScheduledTaskAction @params) | Out-Null
+                $action = New-ScheduledTaskAction -Execute (Join-Path $app 'RGB Nexus.exe') -WorkingDirectory $app -Argument '--tray'
+                Set-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio -Action $action | Out-Null
+                Start-Hub -StudioOnly
+                # Last fallible operation: until this succeeds, rollback can
+                # restart both verified tasks with their original executables.
+                if ($legacy) {
+                    Unregister-ScheduledTask -TaskPath '\' -TaskName RgbHubBridge -Confirm:$false
                 }
-                Start-Hub
             } catch {
                 $failure=$_
                 Stop-Hub
-                for ($i=0;$i -lt 2;$i++) {
-                    Set-ScheduledTask -TaskPath '\' -TaskName $names[$i] -Action $original[$i] | Out-Null
-                }
+                Set-ScheduledTask -TaskPath '\' -TaskName RgbHubStudio -Action $original | Out-Null
                 throw $failure
             }
         }
