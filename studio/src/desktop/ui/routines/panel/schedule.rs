@@ -166,22 +166,22 @@ impl Panel<'_> {
         let cfg = &self.a.config;
         let w = self.right - 212;
         if let Some(c) = self.c {
-            c.rect(212, 184, w, 176, 16, PANEL);
-            c.label(233, 192, w - 42, 16, DIM, "Heure locale");
-            c.rect(212, 372, w, 232, 16, PANEL);
+            c.rect(212, 122, w, 176, 16, PANEL);
+            c.label(233, 130, w - 42, 16, DIM, "Heure locale");
+            c.rect(212, 310, w, 232, 16, PANEL);
             c.label(
                 233,
-                383,
+                321,
                 w - 354,
                 17,
                 WHITE,
                 &format!("{}   ·   {}%", tr("Inactivité"), self.a.idle_percent),
             );
-            c.label(self.right - 304, 383, 282, 14, DIM, "0 min pour désactiver");
+            c.label(self.right - 304, 321, 282, 14, DIM, "0 min pour désactiver");
         }
         for (y, field, label, value, name, color) in [
-            (233, Day, "Jour", cfg.day_start, &cfg.day, 0xffcf88),
-            (297, Night, "Nuit", cfg.night_start, &cfg.night, 0xb7acff),
+            (171, Day, "Jour", cfg.day_start, &cfg.day, 0xffcf88),
+            (235, Night, "Nuit", cfg.night_start, &cfg.night, 0xb7acff),
         ] {
             if let Some(c) = self.c {
                 c.rect(234, y + 6, 4, 26, 2, color);
@@ -191,14 +191,14 @@ impl Panel<'_> {
             self.selector((606, y, self.right - 626, 38), Some(field), name.as_deref());
         }
         for (y, field, label, value) in [
-            (430, Dim, "Atténuer après", cfg.idle.dim_minutes),
+            (368, Dim, "Atténuer après", cfg.idle.dim_minutes),
             (
-                482,
+                420,
                 Level,
                 "Luminosité réduite",
                 cfg.idle.dim_percent.into(),
             ),
-            (534, Off, "Éteindre après", cfg.idle.off_minutes),
+            (472, Off, "Éteindre après", cfg.idle.off_minutes),
         ] {
             if let Some(c) = self.c {
                 c.label(235, y + 3, w - 342, 16, WHITE, label);

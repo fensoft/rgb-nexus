@@ -8,6 +8,25 @@ fn type_text(app: &mut App, text: &str) {
 }
 
 #[test]
+fn profile_switches_only_belong_to_profiles() {
+    let mut app = App::with_state(initial(Profile::default()));
+    for tab in [Tab::Apps, Tab::Schedule, Tab::Startup, Tab::Shortcuts] {
+        app.routines.tab = tab;
+        for x in [830, 980] {
+            assert!(!matches!(
+                app.routine_controls(None, Some((x, 148)), 0),
+                Some(Command::Run(Action::Use(_) | Action::Auto))
+            ));
+        }
+    }
+    app.routines.tab = Tab::Profiles;
+    app.routines_click(830, 148);
+    assert!(app.automation.manual);
+    app.routines_click(980, 148);
+    assert!(!app.automation.manual);
+}
+
+#[test]
 fn replacement_uses_the_lighting_at_the_time_of_the_request() {
     let mut app = App::with_state(initial(Profile::default()));
     app.automate(Action::Save("Desk".into()));
@@ -54,13 +73,13 @@ fn rule_editor_copies_the_last_application_only_on_request() {
     app.automation.observe_app(Some("org.example.game".into()));
     app.automation.observe_app(None);
     app.routines_click(471, 94);
-    app.routines_click(983, 250);
+    app.routines_click(983, 188);
     assert!(app.automation.config.apps.is_empty());
-    app.routines_click(691, 206);
+    app.routines_click(691, 144);
     app.automation.observe_app(Some("org.example.mail".into()));
-    app.routines_click(983, 250);
+    app.routines_click(983, 188);
     assert_eq!(app.automation.config.apps["org.example.game"], "");
-    app.routines_click(1010, 332);
+    app.routines_click(1010, 270);
     assert!(app.automation.config.apps.is_empty());
 }
 
@@ -72,13 +91,13 @@ fn typed_rule_and_clock_choose_the_saved_profile_not_the_current_one() {
     app.routines_click(980, 250);
     app.routines_click(830, 148); // pin the default
     app.routines_click(471, 94);
-    app.routines_click(310, 250);
+    app.routines_click(310, 188);
     type_text(&mut app, "Demo.exe");
-    app.routines_click(887, 250);
-    app.routines_click(983, 250);
+    app.routines_click(887, 188);
+    app.routines_click(983, 188);
     assert_eq!(app.automation.config.apps["demo.exe"], "Bureau");
     app.routines_click(645, 94);
-    app.routines_click(622, 316); // wrap backwards from disabled
+    app.routines_click(622, 254); // wrap backwards from disabled
     assert_eq!(app.automation.config.night.as_deref(), Some("Bureau"));
     assert!(app.automation.manual);
     assert!(app.automation.current.is_none());
@@ -88,18 +107,18 @@ fn typed_rule_and_clock_choose_the_saved_profile_not_the_current_one() {
 fn day_and_night_can_select_the_default_or_disable_independently() {
     let mut app = App::with_state(initial(Profile::default()));
     app.routines_click(645, 94);
-    app.routines_click(1040, 252);
+    app.routines_click(1040, 190);
     assert_eq!(app.automation.config.day.as_deref(), Some(""));
     assert_eq!(app.automation.config.night, None);
-    app.routines_click(1040, 316);
-    app.routines_click(1040, 252);
+    app.routines_click(1040, 254);
+    app.routines_click(1040, 190);
     assert_eq!(app.automation.config.day, None);
     assert_eq!(app.automation.config.night.as_deref(), Some(""));
-    app.routines_click(482, 252);
+    app.routines_click(482, 190);
     type_text(&mut app, "23:59");
     app.routines_key(char::from(Key::Return));
     assert_eq!(app.automation.config.day_start, 1439);
-    app.routines_click(482, 252);
+    app.routines_click(482, 190);
     type_text(&mut app, "24:60");
     app.routines_key(char::from(Key::Return));
     assert_eq!(app.automation.config.day_start, 1439);
@@ -109,7 +128,7 @@ fn day_and_night_can_select_the_default_or_disable_independently() {
 fn idle_fields_preserve_other_settings_and_refuse_inverted_thresholds() {
     let mut app = App::with_state(initial(Profile::default()));
     app.routines_click(645, 94);
-    for (y, value) in [(449, "12"), (552, "30"), (501, "17"), (449, "40")] {
+    for (y, value) in [(387, "12"), (490, "30"), (439, "17"), (387, "40")] {
         app.routines_click(911, y);
         type_text(&mut app, value);
         app.routines_key(char::from(Key::Return));
@@ -149,9 +168,9 @@ fn installer_managed_login_does_not_lock_unrelated_tray_options() {
         app.automation.config.close_to_tray,
     );
     app.routines_click(818, 94);
-    app.routines_click(1010, 247);
-    app.routines_click(1010, 328);
-    app.routines_click(1010, 409);
+    app.routines_click(1010, 185);
+    app.routines_click(1010, 266);
+    app.routines_click(1010, 347);
     assert_eq!(app.automation.login, initial.0);
     assert_eq!(app.automation.config.hidden, initial.1);
     assert_ne!(app.automation.config.close_to_tray, initial.2);

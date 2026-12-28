@@ -56,8 +56,17 @@ pub(super) struct Editor {
     draft: Option<Hotkey>,
 }
 
-fn rows(l: Layout) -> usize {
-    ((l.h - 406) / 60).max(1) as usize
+fn library_top(tab: Tab) -> i32 {
+    if tab == Tab::Profiles {
+        184
+    } else {
+        122
+    }
+}
+
+fn rows(l: Layout, tab: Tab) -> usize {
+    let list = library_top(tab) + 120;
+    ((l.h - list - 102) / 60).max(1) as usize
 }
 
 impl Editor {
@@ -169,7 +178,7 @@ impl App {
                 cfg.apps.keys().position(|id| id == &key)
             };
             let Some(index) = index else { return };
-            editor.page = index / rows(self.layout);
+            editor.page = index / rows(self.layout, editor.tab);
         }
         editor.focus = None;
         editor.text.clear();

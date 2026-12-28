@@ -143,14 +143,6 @@ impl Panel<'_> {
         }
         let a = self.a;
         if let Some(c) = self.c {
-            c.rect(212, 122, w, 52, 15, PANEL);
-            c.rect(231, 144, 9, 9, 5, if a.manual { WARN } else { MINT });
-            let status = if a.status.is_empty() {
-                profile(a.current.as_deref().unwrap_or(""))
-            } else {
-                a.status.clone()
-            };
-            c.label(251, 132, w - 370, 16, WHITE, &status);
             let hint = if let Some(field) = self.editor.focus {
                 let range = match field {
                     Field::Day | Field::Night => "00:00 – 23:59    ·    ".into(),
@@ -194,6 +186,20 @@ impl Panel<'_> {
                 );
             }
         }
+    }
+
+    fn profile_bar(&mut self, w: i32) {
+        let a = self.a;
+        if let Some(c) = self.c {
+            c.rect(212, 122, w, 52, 15, PANEL);
+            c.rect(231, 144, 9, 9, 5, if a.manual { WARN } else { MINT });
+            let status = if a.status.is_empty() {
+                profile(a.current.as_deref().unwrap_or(""))
+            } else {
+                a.status.clone()
+            };
+            c.label(251, 132, w - 370, 16, WHITE, &status);
+        }
         self.button(
             (self.right - 312, 130, 145, 36),
             "Par défaut",
@@ -218,13 +224,18 @@ impl Panel<'_> {
         } else {
             (cfg.profiles.len(), 32)
         };
-        let per = rows(layout);
+        let per = rows(layout, e.tab);
         let pages = count.div_ceil(per).max(1);
         let page = e.page.min(pages - 1);
         let r = self.right - 16;
         let w = self.right - 212;
+        if !apps {
+            self.profile_bar(w);
+        }
+        let top = library_top(e.tab);
+        let list = top + 120;
         if let Some(c) = self.c {
-            c.rect(212, 184, w, 108, 16, PANEL);
+            c.rect(212, top, w, 108, 16, PANEL);
             let title = if apps {
                 format!(
                     "{}   ·   {count}/{limit}",
@@ -238,7 +249,7 @@ impl Panel<'_> {
             };
             c.label(
                 230,
-                191,
+                top + 7,
                 w - if apps { 450 } else { 205 },
                 17,
                 WHITE,
@@ -246,7 +257,7 @@ impl Panel<'_> {
             );
             c.text(
                 r - 117,
-                191,
+                top + 7,
                 81,
                 32,
                 14,
@@ -260,7 +271,7 @@ impl Panel<'_> {
             (r - 34, "›", (page + 1) % pages),
         ] {
             self.button(
-                (x, 191, 34, 32),
+                (x, top + 7, 34, 32),
                 label,
                 Command::Page(dst),
                 if pages > 1 { Plain } else { Disabled },
@@ -279,7 +290,7 @@ impl Panel<'_> {
                 "Nom exact du programme (.exe)"
             };
             self.button(
-                (r - 402, 191, 229, 32),
+                (r - 402, top + 7, 229, 32),
                 "Dernière application",
                 Command::LastApp,
                 if a.last_app.is_empty() {
@@ -289,10 +300,14 @@ impl Panel<'_> {
                 },
             );
             let split = 228 + (w - 204) / 2;
-            self.field((228, 232, split - 238, 38), Field::App, hint);
-            self.selector((split, 232, r - 162 - split, 38), None, Some(&e.target));
+            self.field((228, top + 48, split - 238, 38), Field::App, hint);
+            self.selector(
+                (split, top + 48, r - 162 - split, 38),
+                None,
+                Some(&e.target),
+            );
         } else {
-            self.field((228, 232, r - 390, 38), Field::Name, "Nom du profil");
+            self.field((228, top + 48, r - 390, 38), Field::Name, "Nom du profil");
         }
         let label = if existing {
             "Remplacer"
@@ -303,7 +318,7 @@ impl Panel<'_> {
         };
         let enabled = !value.is_empty() && (existing || count < limit);
         self.button(
-            (r - 150, 232, 150, 38),
+            (r - 150, top + 48, 150, 38),
             label,
             Command::Submit,
             if enabled { Primary } else { Disabled },
@@ -311,9 +326,9 @@ impl Panel<'_> {
 
         if count == 0 {
             if let Some(c) = self.c {
-                let h = self.bottom - 342;
-                let mid = 304 + h / 2;
-                c.rect(212, 304, w, h, 16, PANEL);
+                let h = self.bottom - list - 38;
+                let mid = list + h / 2;
+                c.rect(212, list, w, h, 16, PANEL);
                 c.text(
                     212,
                     mid - 53,
@@ -343,7 +358,7 @@ impl Panel<'_> {
         let from = page * per;
         if apps {
             for (i, (id, name)) in cfg.apps.iter().skip(from).take(per).enumerate() {
-                let y = 304 + i as i32 * 60;
+                let y = list + i as i32 * 60;
                 if let Some(c) = self.c {
                     c.rect(212, y, w, 54, 13, PANEL);
                     c.label(
@@ -372,7 +387,7 @@ impl Panel<'_> {
             }
         } else {
             for (i, (name, look)) in cfg.profiles.iter().skip(from).take(per).enumerate() {
-                let y = 304 + i as i32 * 60;
+                let y = list + i as i32 * 60;
                 let active = a.current.as_ref() == Some(name);
                 if let Some(c) = self.c {
                     c.rect(212, y, w, 54, 13, if active { ACTIVE } else { PANEL });
@@ -446,7 +461,7 @@ impl Panel<'_> {
         let cfg = &a.config;
         let w = self.right - 212;
         if let Some(c) = self.c {
-            c.rect(212, 184, w, 420, 16, PANEL);
+            c.rect(212, 122, w, 420, 16, PANEL);
         }
         for (i, (label, on, action)) in [
             (
@@ -473,7 +488,7 @@ impl Panel<'_> {
         .into_iter()
         .enumerate()
         {
-            let y = 216 + i as i32 * 81;
+            let y = 154 + i as i32 * 81;
             let locked = i < 2 && a.managed;
             if let Some(c) = self.c {
                 c.label(
@@ -523,7 +538,7 @@ impl Panel<'_> {
             if a.managed {
                 c.label(
                     241,
-                    554,
+                    492,
                     w - 58,
                     15,
                     WARN,
