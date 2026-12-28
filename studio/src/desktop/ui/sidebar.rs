@@ -192,6 +192,7 @@ impl App {
             self.leave_stage();
         }
         self.end_calibration();
+        self.lamp_device = None;
         self.picker = None;
         self.palette.active = false;
         self.layer_settings = false;

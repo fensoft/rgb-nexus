@@ -222,7 +222,7 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
         TRAY_MESSAGE if l as u32 == WM_LBUTTONUP => 1,
         TRAY_MESSAGE if l as u32 == WM_RBUTTONUP => menu(hwnd),
         SHOW_MESSAGE => 1,
-        WM_HOTKEY if (1..=16).contains(&w) => 100 + w as i32,
+        WM_HOTKEY if (1..=2 * crate::desktop::SHORTCUT_COUNT).contains(&w) => 100 + w as i32,
         WM_CLOSE => 4,
         m if (m == WM_TIMER && w == 1) || (m != 0 && TASKBAR_CREATED.with(|id| *id == m)) => {
             register_tray(hwnd);

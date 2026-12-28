@@ -611,6 +611,14 @@ impl Session {
                     return;
                 }
                 5 if app.firmware.open => {}
+                5 if app.lamp_device.is_some() => {
+                    if lamp_devices::mapping_hit(x, y) {
+                        if let Some(f) = keyboards::FAMILIES.iter().find(|f| f.id == "hid") {
+                            self.edit.output(ui, f);
+                        }
+                        return;
+                    }
+                }
                 5 if !app.diagnostics => {
                     let family = {
                         let s = app.shared.lock().unwrap();
@@ -623,6 +631,9 @@ impl Session {
                         output_gear(app.layout, &rows, x, y)
                     };
                     if let Some(f) = family {
+                        if f.id == "hid" && app.open_lamps() {
+                            return;
+                        }
                         self.edit.output(ui, f);
                         return;
                     }
@@ -668,36 +679,16 @@ impl Session {
         }
     }
 
-    fn next_effect(&mut self) {
-        let app = &mut self.app;
-        let mut s = app.shared.lock().unwrap();
-        let ids = app.ids(&s.p);
-        if ids.is_empty() {
-            return;
-        }
-        let next = ids
-            .iter()
-            .position(|&i| app.selected_id(&s.p, i))
-            .map_or(0, |i| (i + 1) % ids.len());
-        app.choose(&mut s.p, ids[next]);
-        if s.p.solo {
-            app.layers.close();
-            app.palette = Default::default();
-            app.layer_settings = false;
-            app.hover = -1;
-        }
-        app.page = next / app.layout.count();
-        s.paused = false;
-        drop(s);
-        app.save();
-    }
-
     fn key(&mut self, ui: &Studio, text: &str) {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
             if app.tab==5 && app.firmware.open {
                 app.firmware.key(ch);
+                continue;
+            }
+            if app.tab == 5 && app.lamp_device.is_some() && ch == char::from(K::Escape) {
+                app.lamp_device = None;
                 continue;
             }
             if app.filters.open {
@@ -1102,11 +1093,74 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..48 {
-        if tab >= 46 {
+    for tab in (0..45).chain([48, 49, 52, 53, 50, 51, 56, 54, 55]).chain(45..48) {
+        if tab == 56 || tab == 54 || tab == 55 {
+            let mut s=session.borrow_mut();
+            if tab==56 {
+                s.press(&ui,531,33,false);
+                assert!(s.app.firmware.open);
+            } else if tab==54 {
+                s.press(&ui,510,190,false);
+            } else {
+                s.press(&ui,310,242,false);
+                assert!(!s.app.firmware.running());
+            }
+            s.draw(&ui);
+            if tab==55 {
+                s.app.firmware.dismiss();
+                s.app.firmware.dismiss();
+                s.app.firmware.dismiss();
+                assert!(!s.app.firmware.open);
+            }
+        } else if tab == 52 || tab == 53 {
+            let mut s = session.borrow_mut();
+            if tab == 52 {
+                assert!(s.app.capture_x51(10));
+                s.app.click(950, 180, false);
+                assert!(matches!(s.app.picker.as_ref().map(|list| list.kind), Some(Kind::Preset(10))));
+            } else {
+                for ch in "plasma".chars() {
+                    s.app.picker.as_mut().unwrap().input(ch as u32);
+                }
+                s.app.click(420, 154, false);
+                assert_eq!(s.app.automation.config.fn_action(10), automation::FnAction::Preset("plasma".into()));
+            }
+            s.draw(&ui);
+        } else if tab == 50 || tab == 51 {
+            let mut s = session.borrow_mut();
+            if tab == 50 {
+                s.app.tab = 5;
+                s.app.diagnostics = false;
+                s.app.show_all = false;
+                s.app.output_page = 0;
+                let mut g = s.app.shared.lock().unwrap();
+                let leds: Vec<_> = CELLS.iter().enumerate().map(|(i,c)| (i,*c)).collect();
+                g.apply_status(json!({"active":"rust","effectsVersion":2,"detected":["hid"],
+                    "outputActive":true,"outputs":{"hid":1},"autonomousHid":[],"surfaces":[workspace::fixture("hid",87,1)],
+                    "keyboards":[{"device":1,"revision":7,"name":"SMK Keyboard · 258A:0016","stable":null,
+                    "model":"tkl:smk-x51","leds":leds,"zones":0}]}));
+                g.x51_inputs = 1;
+                g.connected = true;
+                g.native_channel = true;
+                g.visible = true;
+            } else {
+                s.press(&ui, 215 + (W-234)/2 - 107, 114, false);
+                assert!(s.app.lamp_device.is_some());
+            }
+            s.draw(&ui);
+        } else if tab == 48 || tab == 49 {
+            let mut s = session.borrow_mut();
+            s.app.routines_click(if tab == 48 { 840 } else { 995 }, 145);
+            if tab == 49 {
+                assert!(s.app.capture_x51(4));
+            }
+            s.draw(&ui);
+        } else if tab >= 46 {
             let mut s = session.borrow_mut();
             let app = &mut s.app;
             if tab == 46 {
+                // The layer demo reduced the catalog to one fake row. Show only
+                // built-in cards here, never the user's imported scripts.
                 app.market = market::Market::for_profile(&Profile::default());
                 app.market.rows.retain(|row| row.native);
                 app.click(73, 112, false);
@@ -1915,6 +1969,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         });
     }
     let timer = Rc::new(Timer::default());
+    let shortcuts = (!smoke).then(|| x51::listen(session.borrow().app.shared.clone()));
     let shutdown = session.clone();
     let clock = Rc::downgrade(&timer);
     timer.start(
@@ -1932,20 +1987,46 @@ pub fn run() -> Result<(), slint::PlatformError> {
             let dialog = window.ui.as_ref().is_some_and(|ui| !ui.get_dialog().is_empty());
             s.app.firmware.poll();
             let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some() || s.app.firmware.running();
+            let mut shortcut_changed = false;
+            let mut captured = false;
+            if let Some(rx) = &shortcuts {
+                for id in rx.try_iter().take(32) {
+                    if !busy {
+                        let editing = window.ui.as_ref().is_some_and(|ui| {
+                            ui.window().is_visible() && !ui.window().is_minimized()
+                        });
+                        #[cfg(windows)]
+                        let editing = editing && platform::focused();
+                        if editing && s.app.capture_x51(id) {
+                            captured = true;
+                        } else {
+                            shortcut_changed |= s.app.x51_command(id);
+                        }
+                    }
+                }
+                if shortcut_changed {
+                    s.app.save();
+                }
+            }
             match command {
                 2 | 101 => toggle_pause(&s.app),
-                3 | 102 if !busy => {
+                3 if !busy => {
                     s.app.automation.manual = true;
-                    s.next_effect();
+                    s.app.step_effect(false);
+                    s.app.save();
                 }
                 5 | 103 | 104 if !busy => {
                     let action = s.app.automation.cycle(if command == 104 { -1 } else { 1 });
                     s.app.automate(action);
                 }
                 6 | 105 if !busy => s.app.automate(automation::Action::Auto),
-                106 | 107 if !busy => {
-                    s.app
-                        .change_brightness(if command == 106 { -10 } else { 10 })
+                100.. if !busy => {
+                    if let Some((action, _, _)) = automation::rgb_shortcuts()
+                        .find(|row| row.2 == (command - 100) as usize)
+                    {
+                        s.app.rgb_command(action);
+                        s.app.save();
+                    }
                 }
                 4 => {
                     let _ = slint::quit_event_loop();
@@ -2052,6 +2133,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 return;
             }
             if stage_changed
+                || captured
+                || shortcut_changed
                 || imported
                 || s.model.row_count() == 0
                 || preview_changed

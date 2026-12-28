@@ -119,6 +119,114 @@ pub struct Hotkey {
     pub key: u8,
 }
 
+pub(crate) const SHORTCUT_COUNT: usize = 21;
+
+fn read_rgb_shortcuts<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<[Hotkey; SHORTCUT_COUNT - 8], D::Error> {
+    let mut keys = Vec::<Hotkey>::deserialize(d)?;
+    // Older versions lack Previous and/or Reverse. Keep every existing slot.
+    if matches!(keys.len(), 11 | 12) {
+        keys.resize(SHORTCUT_COUNT - 8, Hotkey::default());
+    }
+    keys.try_into()
+        .map_err(|_| serde::de::Error::custom("invalid RGB shortcut count"))
+}
+
+pub(crate) fn shortcut_key(key: u8) -> bool {
+    matches!(key, b'A'..=b'Z' | b'0'..=b'9' | 112..=123 | 33 | 34 | 37..=40 | 187 | 189)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FnAction {
+    Next,
+    Previous,
+    Reverse,
+    Preset(String),
+    SavedProfile(String),
+    Brighter,
+    Dimmer,
+    Slower,
+    Faster,
+    ColorForward,
+    ColorBack,
+    Left,
+    Right,
+    Radial,
+    Horizontal,
+    Vertical,
+    Solid,
+    Off,
+    ResetLight,
+    Disabled,
+}
+
+// Wire order (0x01..0x0e). The first three actions already have global slots.
+pub const RGB: [(FnAction, &str, usize); 14] = {
+    use FnAction::*;
+    [
+        (Next, "F9", 2),
+        (Brighter, "PgUp", 7),
+        (Dimmer, "PgDn", 6),
+        (Slower, "−", 8),
+        (Faster, "=", 9),
+        (ColorForward, "↑", 10),
+        (ColorBack, "↓", 11),
+        (Left, "←", 12),
+        (Right, "→", 13),
+        (Radial, "1", 14),
+        (Horizontal, "2", 15),
+        (Vertical, "3", 16),
+        (Solid, "4", 17),
+        (Off, "5", 18),
+    ]
+};
+
+pub const EXTRA_RGB: [(FnAction, &str, usize); 2] =
+    [(FnAction::Previous, "", 19), (FnAction::Reverse, "", 20)];
+
+pub fn rgb_shortcuts() -> impl Iterator<Item = (FnAction, &'static str, usize)> {
+    RGB.into_iter().chain(EXTRA_RGB)
+}
+
+// Fn+Delete is a firmware-only input. It has no global hotkey slot.
+pub fn x51_default(id: u8) -> Option<FnAction> {
+    if id == 15 {
+        Some(FnAction::ResetLight)
+    } else {
+        RGB.get(id.checked_sub(1)? as usize)
+            .map(|row| row.0.clone())
+    }
+}
+
+impl FnAction {
+    pub fn label(&self) -> &'static str {
+        use FnAction::*;
+        tr(match self {
+            Next => "Effet suivant",
+            Previous => "Effet précédent",
+            Reverse => "Inverser le sens",
+            Preset(_) => "Préréglages",
+            SavedProfile(_) => "Profils",
+            Brighter => "Luminosité +",
+            Dimmer => "Luminosité −",
+            Slower => "Vitesse −",
+            Faster => "Vitesse +",
+            ColorForward => "Couleur +",
+            ColorBack => "Couleur −",
+            Left => "Vers la gauche",
+            Right => "Vers la droite",
+            Radial => "Radial",
+            Horizontal => "Horizontal",
+            Vertical => "Vertical",
+            Solid => "Couleur fixe",
+            Off => "Éteindre",
+            ResetLight => "Réinitialiser la lumière",
+            Disabled => "Désactivé",
+        })
+    }
+}
+
 pub fn shortcut_label(slot: usize) -> &'static str {
     tr([
         "Ouvrir RGB Nexus",
@@ -151,6 +259,7 @@ pub enum Action {
     CloseToTray(bool),
     MinimizeToTray(bool),
     Shortcut(usize, Hotkey),
+    X51(u8, FnAction),
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -168,6 +277,9 @@ pub struct Config {
     pub close_to_tray: bool,
     pub minimize_to_tray: bool,
     pub shortcuts: [Hotkey; 8],
+    #[serde(deserialize_with = "read_rgb_shortcuts")]
+    pub rgb_shortcuts: [Hotkey; SHORTCUT_COUNT - 8],
+    pub x51: BTreeMap<u8, FnAction>,
 }
 
 impl Default for Config {
@@ -185,6 +297,8 @@ impl Default for Config {
             close_to_tray: true,
             minimize_to_tray: false,
             shortcuts: Default::default(),
+            rgb_shortcuts: Default::default(),
+            x51: Default::default(),
         }
     }
 }
@@ -197,12 +311,39 @@ fn text_ok(id: &str, limit: usize) -> bool {
 }
 
 impl Config {
+    pub fn shortcut(&self, slot: usize) -> Hotkey {
+        self.shortcuts
+            .iter()
+            .chain(&self.rgb_shortcuts)
+            .nth(slot)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn fn_action(&self, id: u8) -> FnAction {
+        self.x51
+            .get(&id)
+            .cloned()
+            .or_else(|| x51_default(id))
+            .unwrap_or(FnAction::Disabled)
+    }
+
     fn known(&self, name: &str) -> bool {
         name.is_empty() || self.profiles.contains_key(name)
     }
 
     fn validate(&self) -> Result<(), String> {
         if self.version != 1
+            || self.x51.iter().any(|(id, action)| match action {
+                FnAction::Preset(key) => {
+                    !(10..=14).contains(id)
+                        || !(EFFECTS.iter().any(|fx| fx.id == key) || compositor::script_id(key))
+                }
+                FnAction::SavedProfile(name) => {
+                    !(10..=14).contains(id) || !self.profiles.contains_key(name)
+                }
+                _ => x51_default(*id).is_none(),
+            })
             || !self.idle.valid()
             || self.day_start >= 1440
             || self.night_start >= 1440
@@ -225,17 +366,14 @@ impl Config {
         {
             return Err(tr("Réglages invalides").into());
         }
-        for (i, key) in self.shortcuts.iter().enumerate() {
+        for (i, key) in self.shortcuts.iter().chain(&self.rgb_shortcuts).enumerate() {
             if *key == Hotkey::default() {
                 continue;
             }
-            if key.modifiers > 15
-                || key.modifiers & 11 == 0
-                || !matches!(key.key,b'A'..=b'Z'|b'0'..=b'9'|112..=123)
-            {
+            if key.modifiers > 15 || key.modifiers & 11 == 0 || !shortcut_key(key.key) {
                 return Err(tr("Raccourci invalide").into());
             }
-            if self.shortcuts[..i].contains(key) {
+            if (0..i).any(|j| self.shortcut(j) == *key) {
                 return Err(tr("Raccourci déjà utilisé ou indisponible").into());
             }
         }

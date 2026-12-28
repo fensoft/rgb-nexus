@@ -6,6 +6,7 @@ mod catalog;
 mod choices;
 mod controls;
 mod device_art;
+mod lamp_devices;
 mod effect_filters;
 mod firmware;
 #[path = "../frontend.rs"]
@@ -21,6 +22,7 @@ mod sidebar;
 mod stage;
 mod switching;
 mod telemetry;
+mod x51;
 pub use frontend::run;
 pub(crate) use frontend::wake_platform_events;
 use frontend::{about_logo, Canvas};
@@ -63,6 +65,7 @@ struct App {
     fields: Vec<Value>,
     show_all: bool,
     output_page: usize,
+    lamp_device: Option<u64>,
     firmware: firmware::Manager,
     diagnostics: bool,
     diagnostic_page: usize,
@@ -155,6 +158,7 @@ impl App {
             fields: vec![],
             show_all: false,
             output_page: 0,
+            lamp_device: None,
             firmware: Default::default(),
             diagnostics: false,
             diagnostic_page: 0,
@@ -271,7 +275,7 @@ impl App {
             },
         );
         if let Some(list) = &self.picker {
-            list.draw(c, &p);
+            list.draw(c, &p, self);
             return;
         }
         if self.tab == 0 {
@@ -647,18 +651,23 @@ impl App {
             if !self.diagnostics {
                 c.button(l.w - 620, 19, 170, "Firmware", false);
             }
+            if self.lamp_device.is_some() {
+                self.draw_lamp(c);
+                return;
+            }
             c.button(l.w - 436, 19, 164, "Diagnostics", self.diagnostics);
             if self.diagnostics {
                 self.draw_diagnostics(c);
                 return;
             }
-            let (outputs, errors, notes, detected) = {
+            let (outputs, errors, notes, detected, lamp_card) = {
                 let s = self.shared.lock().unwrap();
                 (
                     s.output_status.clone(),
                     s.output_errors.clone(),
                     s.output_notes.clone(),
                     s.detected.clone(),
+                    lamp_devices::card(&s),
                 )
             };
             let width = (l.w - 234) / 2;
@@ -679,6 +688,9 @@ impl App {
                 let x = 215 + (i as i32 % 2) * (width + 10);
                 let y = 84 + (i as i32 / 2) * 63;
                 let on = keyboards::enabled(&p.outputs, family.id);
+                let lamp = lamp_card.as_ref().filter(|_| family.id == "hid" && on);
+                let title = lamp.map_or(family.title, |(name, _)| name.as_str());
+                let subtitle = lamp.map_or(family.models, |(_, detail)| detail.as_str());
                 let count = outputs[family.id].as_u64().unwrap_or(0);
                 let reason = errors[family.id].as_str();
                 let note = notes[family.id].as_str();
@@ -702,7 +714,7 @@ impl App {
                     26,
                     17,
                     if available { WHITE } else { muted },
-                    family.title,
+                    title,
                     false,
                 );
                 c.text(
@@ -715,7 +727,7 @@ impl App {
                     if !supported(family.id) {
                         "Windows only"
                     } else if available && on {
-                        reason.or(note.filter(|_| setup)).unwrap_or(family.models)
+                        reason.or(note.filter(|_| setup)).unwrap_or(subtitle)
                     } else {
                         family.models
                     },
@@ -1094,6 +1106,10 @@ impl App {
             if !self.diagnostics && (19..55).contains(&y)
                 && (l.w-620..l.w-450).contains(&x) {
                 self.firmware.show();
+                return false;
+            }
+            if self.lamp_device.is_some() {
+                self.lamp_click(x, y);
                 return false;
             }
             if (19..55).contains(&y) && (l.w - 436..l.w - 272).contains(&x) {

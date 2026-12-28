@@ -5,6 +5,7 @@ pub enum Kind {
     Keyboard,
     Model,
     Language,
+    Preset(u8),
 }
 pub struct Choices {
     pub kind: Kind,
@@ -48,6 +49,44 @@ fn fold(s: &str) -> String {
         .replace('ç', "c")
 }
 impl Choices {
+    pub(super) fn presets(app: &App, key: u8) -> Self {
+        let mut items: Vec<_> = app
+            .automation
+            .config
+            .profiles
+            .keys()
+            .map(|name| (format!("profile:{name}"), name.clone(), fold(name)))
+            .collect();
+        let state = app.shared.lock().unwrap();
+        let mut effects = Vec::new();
+        for i in 0..=EFFECTS.len() + app.market.rows.len() {
+            let id = if let Some(fx) = EFFECTS.get(i) {
+                fx.id
+            } else if i == EFFECTS.len() {
+                continue; // Solid color is already a dedicated action.
+            } else if let Some(id) = app.market.rows[i - EFFECTS.len() - 1].playback_id(&state.p) {
+                id
+            } else {
+                continue;
+            };
+            let name = preset_name(&app.market, i);
+            effects.push((!app.favorite(&state.p, i), id.to_owned(), name));
+        }
+        drop(state);
+        effects.sort_by_cached_key(|(regular, _, name)| (*regular, fold(name)));
+        items.extend(effects.into_iter().map(|(_, id, name)| {
+            let search = fold(&format!("{name} {id}"));
+            (id, name, search)
+        }));
+        Self {
+            kind: Kind::Preset(key),
+            query: String::new(),
+            page: 0,
+            hits: (0..items.len()).collect(),
+            items,
+        }
+    }
+
     pub fn new(kind: Kind) -> Self {
         let mut items = Vec::new();
         let priority: &[&str] = if kind == Kind::Model {
@@ -80,7 +119,8 @@ impl Choices {
             ]
         } else {
             let langs: BTreeMap<String, String> =
-                serde_json::from_str(include_str!("../../../../assets/locales/languages.json")).unwrap();
+                serde_json::from_str(include_str!("../../../../assets/locales/languages.json"))
+                    .unwrap();
             for (id, name) in langs {
                 items.push((id.clone(), name.clone(), fold(&format!("{id} {name}"))));
             }
@@ -128,10 +168,18 @@ impl Choices {
     pub fn pick(&self, i: usize) -> Option<String> {
         Some(self.items[*self.hits.get(self.page * COUNT + i)?].0.clone())
     }
-    pub fn draw(&self, c: &Canvas, p: &Profile) {
+    pub(super) fn draw(&self, c: &Canvas, p: &Profile, app: &App) {
         c.rect(204, 66, 883, 597, 16, BG);
         c.rect(215, 78, 684, 42, 12, MINT);
         c.rect(216, 79, 682, 40, 12, PANEL);
+        let prompt = match self.kind {
+            Kind::Preset(key) => format!(
+                "Fn + {}   ·   {}",
+                key - 9,
+                tr("Rechercher un effet ou un profil")
+            ),
+            _ => tr("Rechercher").into(),
+        };
         c.label(
             231,
             83,
@@ -141,7 +189,7 @@ impl Choices {
             &format!(
                 "{}  │",
                 if self.query.is_empty() {
-                    tr("Rechercher")
+                    &prompt
                 } else {
                     &self.query
                 }
@@ -157,12 +205,42 @@ impl Choices {
         {
             let (id, name, _) = &self.items[i];
             let y = 136 + j as i32 * 51;
+            if let Kind::Preset(key) = self.kind {
+                let on = match app.automation.config.fn_action(key) {
+                    automation::FnAction::Preset(effect) => *id == effect,
+                    automation::FnAction::SavedProfile(name) => {
+                        id.strip_prefix("profile:") == Some(&name)
+                    }
+                    _ => false,
+                };
+                c.rect(215, y, 858, 46, 12, if on { 0x203b37 } else { PANEL });
+                if id.starts_with("profile:") {
+                    c.label(230, y + 7, 105, 14, MINT, "Profils");
+                } else if let Some(index) = preset_index(&app.market, id) {
+                    let (_, frame) = app.thumbnail(index, None, p.fixed);
+                    let mut pixels = [0; 102];
+                    for (&cell, color) in CELLS.iter().zip(frame) {
+                        pixels[cell / 22 * 17 + cell % 22 - 1] = tone(color, 1.);
+                    }
+                    c.bitmap(230, y + 8, 64, 30, 17, 6, &pixels);
+                }
+                c.label(
+                    345,
+                    y + 7,
+                    705,
+                    16,
+                    if on { MINT } else { WHITE },
+                    &format!("{name}\u{200b}"),
+                );
+                continue;
+            }
             let lang = self.kind == Kind::Language;
             let on = id
                 == match self.kind {
                     Kind::Model => &p.model,
                     Kind::Language => &p.language,
                     Kind::Keyboard => &p.keyboard,
+                    Kind::Preset(_) => unreachable!(),
                 };
             c.rect(215, y, 858, 46, 12, if on { 0x203b37 } else { PANEL });
             c.label(

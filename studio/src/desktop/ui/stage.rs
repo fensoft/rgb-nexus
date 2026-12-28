@@ -92,6 +92,15 @@ fn device_name(
     }
 }
 impl Stage {
+    pub(super) fn focus_device(&mut self, scene: &scene::Scene, index: usize) {
+        self.dismiss();
+        self.open = true;
+        self.tool = Tool::Properties;
+        self.edit.selected.clear();
+        self.edit.select(scene, index, false);
+        self.camera = None;
+    }
+
     pub(super) fn clear_artwork(&mut self) {
         custom::clear_images();
         self.room.clear_image();

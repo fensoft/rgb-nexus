@@ -11,6 +11,7 @@ use std::{
 const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
 mod audio;
 mod automation;
+pub(crate) use automation::{shortcut_key, SHORTCUT_COUNT};
 mod bindings;
 mod builtin;
 mod canvas;
@@ -184,6 +185,49 @@ mod workspace;
 use rgb_hub::plugins;
 pub use ui::run;
 use workspace::composition::{brightness, Plan, Playback};
+#[derive(Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Motion {
+    left: bool,
+    hue: u8,
+    restore_level: u8,
+}
+
+impl Motion {
+    fn advance(self, delta: f32) -> f32 {
+        if self.left { -delta } else { delta }
+    }
+
+    // SMK advances the wheel in eighths, from red towards blue. Preserve
+    // intensity and saturation instead of tinting black or white pixels.
+    fn recolor(self, pixels: &mut [[u8; 3]]) {
+        let shift = (self.hue % 8) as f32 * 0.75;
+        if shift == 0. {
+            return;
+        }
+        for pixel in pixels {
+            let [r, g, b] = pixel.map(f32::from);
+            let max = r.max(g).max(b);
+            let min = r.min(g).min(b);
+            let range = max - min;
+            if range == 0. {
+                continue;
+            }
+            let h = if max == r {
+                (g - b) / range
+            } else if max == g {
+                2. + (b - r) / range
+            } else {
+                4. + (r - g) / range
+            };
+            *pixel = [0., 4., 2.].map(|offset| {
+                let c = ((h - shift + offset).rem_euclid(6.) - 3.).abs() - 1.;
+                (min + range * c.clamp(0., 1.)).round() as u8
+            });
+        }
+    }
+}
+
 #[derive(Clone, PartialEq)]
 pub struct Profile {
     composition: composition_modes::Modes,
@@ -193,6 +237,7 @@ pub struct Profile {
     pub effect: usize,
     pub level: i32,
     speed: i32,
+    motion: Motion,
     pub offsets: Vec<(i32, i32)>,
     auto_model: bool,
     snap: bool,
@@ -219,6 +264,7 @@ impl Default for Profile {
             effect: 20,
             level: 55,
             speed: 100,
+            motion: Motion::default(),
             offsets: vec![(0, 0); 104],
             auto_model: true,
             snap: true,
@@ -292,7 +338,7 @@ impl Profile {
     }
 
     pub fn encode(&self) -> String {
-        json!({"version":2,"composition":self.composition,"solo":self.solo,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
+        json!({"version":2,"composition":self.composition,"solo":self.solo,"mix":self.mix.as_ref(),"scene":self.scene.as_ref(),"auto_model":self.auto_model,"outputs":self.outputs,"params":self.params,"fixed":self.fixed,"positions":self.positions.as_ref(),"model":self.model,"keyboard":self.keyboard,"language":self.language,"wled":self.wled,"extra_favs":self.extra_favs,"script":self.script,"effect":EFFECTS[self.effect].id,"level":self.level,"speed":self.speed,"motion":self.motion,"keys":self.offsets.as_slice(),"snap":self.snap,"mode":self.mode,"favorites":self.favorites.iter().map(|&i|EFFECTS[i].id).collect::<Vec<_>>()}).to_string()
     }
     pub fn parse(s: &str) -> Self {
         let mut p = Self::default();
@@ -323,6 +369,7 @@ impl Profile {
             .unwrap_or(p.effect);
         p.level = v["level"].as_i64().unwrap_or(55).clamp(0, 100) as i32;
         p.speed = v["speed"].as_i64().unwrap_or(100).clamp(10, 300) as i32;
+        p.motion = serde_json::from_value(v["motion"].clone()).unwrap_or_default();
         p.snap = v["snap"].as_bool().unwrap_or(true);
         p.mode = v["mode"].as_u64().unwrap_or(0).min(3) as usize;
         p.fixed = v["fixed"].as_u64().unwrap_or(0xffffff).min(0xffffff) as u32;
@@ -923,7 +970,8 @@ fn start_engine(
             let p = profile.as_ref().expect("profile snapshot initialized");
             let now = Instant::now();
             if !paused {
-                clock += (now - last).as_secs_f32() * p.speed as f32 / 100.;
+                let delta = (now - last).as_secs_f32() * p.speed as f32 / 100.;
+                clock += p.motion.advance(delta);
                 layer_clock += (now - last).as_secs_f32();
             }
             last = now;
@@ -1157,6 +1205,9 @@ fn start_engine(
             };
             let coherent = !wled && f.len() == points.len();
             if coherent {
+                if p.mode != 1 {
+                    p.motion.recolor(&mut f);
+                }
                 program.render_with(&points, &mut f, layer_clock, &layer_frames);
             }
             playback.apply(

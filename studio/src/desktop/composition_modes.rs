@@ -10,6 +10,8 @@ pub struct Lighting {
     pub(super) mode: usize,
     pub level: i32,
     speed: i32,
+    #[serde(default)]
+    motion: Motion,
     pub(super) fixed: u32,
     pub(super) solo: bool,
     pub(super) mix: Arc<Mix>,
@@ -24,6 +26,7 @@ impl Lighting {
             mode: p.mode,
             level: p.level,
             speed: p.speed,
+            motion: p.motion,
             fixed: p.fixed,
             solo: p.solo,
             mix: p.mix.clone(),
@@ -40,6 +43,7 @@ impl Lighting {
         p.mode = self.mode;
         p.level = self.level;
         p.speed = self.speed;
+        p.motion = self.motion;
         p.fixed = self.fixed;
         p.solo = self.solo;
         p.mix = self.mix.clone();

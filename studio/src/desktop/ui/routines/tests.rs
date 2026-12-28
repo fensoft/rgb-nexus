@@ -141,20 +141,267 @@ fn idle_fields_preserve_other_settings_and_refuse_inverted_thresholds() {
 }
 
 #[test]
+fn navigation_and_direction_segments_keep_distinct_bindings() {
+    use automation::FnAction::*;
+    let mut app = App::with_state(initial(Profile::default()));
+    app.open_x51_shortcuts();
+    for (x, y, action) in [
+        (720, 218, Previous),
+        (950, 218, Next),
+        (690, 366, Left),
+        (840, 366, Reverse),
+        (985, 366, Right),
+    ] {
+        app.routines_click(x, y);
+        assert_eq!(app.automation.config.fn_action(1), action);
+    }
+    app.routines_click(840, 145);
+    for (x, y, slot) in [
+        (310, 154, 19),
+        (490, 154, 2),
+        (280, 360, 12),
+        (400, 360, 20),
+        (520, 360, 13),
+    ] {
+        app.routines_click(x, y);
+        assert_eq!(app.routines.slot, slot);
+    }
+    app.routines_click(680, 145);
+    app.routines_click(310, 271);
+    assert_eq!(app.routines.slot, 19);
+    app.routines_click(490, 271);
+    assert_eq!(app.routines.slot, 2);
+}
+
+#[test]
+fn split_controls_bind_minus_and_plus_independently() {
+    use automation::FnAction::*;
+    let mut app = App::with_state(initial(Profile::default()));
+    app.open_x51_shortcuts();
+    for (row, actions) in [
+        [Dimmer, Brighter],
+        [Slower, Faster],
+        [ColorBack, ColorForward],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for (side, action) in actions.into_iter().enumerate() {
+            app.routines_click(730 + side as i32 * 220, 255 + row as i32 * 37);
+            assert_eq!(app.automation.config.fn_action(1), action);
+        }
+    }
+    app.routines_click(840, 145);
+    for (row, slots) in [[6, 7], [8, 9], [11, 10]].into_iter().enumerate() {
+        for (side, slot) in slots.into_iter().enumerate() {
+            app.routines_click(310 + side as i32 * 180, 206 + row as i32 * 51);
+            assert_eq!(app.routines.slot, slot);
+        }
+    }
+    app.routines_click(680, 145);
+    app.routines_click(310, 505);
+    assert_eq!(app.routines.slot, 6);
+    app.routines_click(490, 505);
+    assert_eq!(app.routines.slot, 7);
+}
+
+#[test]
+fn rgb_shortcuts_share_global_slots_and_accept_standard_keys() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.routines_click(993, 94);
+    app.routines_click(870, 145); // RGB
+    app.routines_click(310, 257); // Speed down
+    app.routines_click(650, 214); // Ctrl
+    app.routines_click(982, 432); // minus
+    app.routines_click(960, 508);
+    let cfg = &app.automation.config;
+    assert_eq!((cfg.shortcut(8).modifiers, cfg.shortcut(8).key), (1, 189));
+    assert_eq!(cfg.shortcuts[0].key, 0);
+    let restored: Config = serde_json::from_str(&serde_json::to_string(cfg).unwrap()).unwrap();
+    assert_eq!(restored.shortcut(8).key, 189);
+    let mut legacy = serde_json::to_value(cfg).unwrap();
+    legacy.as_object_mut().unwrap().remove("rgb_shortcuts");
+    let old: Config = serde_json::from_value(legacy).unwrap();
+    assert_eq!(old.shortcut(8).key, 0);
+    app.routines_click(490, 148); // Next effect is shared with the Studio view.
+    app.routines_click(650, 214);
+    app.routines_click(982, 432);
+    app.routines_click(960, 508);
+    assert!(!app.automation.message.is_empty());
+    assert_eq!(app.automation.config.shortcuts[2].key, 0);
+}
+
+#[test]
+fn reverse_direction_toggles_from_either_direction_and_keeps_speed() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.open_x51_shortcuts();
+    app.routines_click(840, 366); // Bind Fn+F9 to reverse direction.
+    app.x51_command(5);
+    for (id, left) in [
+        (1, true),
+        (1, false),
+        (8, true),
+        (1, false),
+        (9, false),
+        (1, true),
+    ] {
+        assert!(app.x51_command(id));
+        let s = app.shared.lock().unwrap();
+        assert_eq!((s.p.motion.left, s.p.speed), (left, 110));
+    }
+    app.routines_click(840, 145); // RGB · Any keyboard
+    app.routines_click(400, 360);
+    app.routines_click(650, 214);
+    app.routines_click(1030, 276);
+    app.routines_click(960, 508);
+    assert_eq!(app.automation.config.shortcut(20).key, 123);
+    let mut legacy = serde_json::to_value(&app.automation.config).unwrap();
+    legacy["rgb_shortcuts"].as_array_mut().unwrap().truncate(12);
+    let cfg: Config = serde_json::from_value(legacy).unwrap();
+    assert_eq!(cfg.shortcut(20).key, 0);
+}
+
+#[test]
+fn previous_effect_wraps_in_filtered_library_and_preserves_old_bindings() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.only_favs = true;
+    {
+        let mut g = app.shared.lock().unwrap();
+        g.p.favorites = vec![1, 7, 9];
+        g.p.effect = 1;
+    }
+    app.open_x51_shortcuts();
+    app.routines_click(730, 218);
+    assert!(app.x51_command(1));
+    assert_eq!(app.shared.lock().unwrap().p.effect, 9);
+    assert!(app.x51_command(1));
+    assert_eq!(app.shared.lock().unwrap().p.effect, 7);
+    let mut legacy = serde_json::to_value(&app.automation.config).unwrap();
+    legacy["rgb_shortcuts"].as_array_mut().unwrap().truncate(11);
+    let cfg: Config = serde_json::from_value(legacy).unwrap();
+    assert_eq!(cfg.shortcut(19).key, 0);
+}
+
+#[test]
+fn x51_number_keys_pick_independent_effects_without_playing_during_setup() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.open_x51_shortcuts();
+    let initial = app.shared.lock().unwrap().p.effect;
+    for (id, name) in (10..=14).zip(["plasma", "vortex", "scanner", "honeycomb", "aurora"]) {
+        assert!(app.capture_x51(id));
+        app.click(950, 180, false);
+        let picker = app.picker.as_mut().expect("preset search");
+        for ch in name.chars() {
+            picker.input(ch as u32);
+        }
+        app.click(415, 154, false);
+        assert!(app.picker.is_none());
+        assert_eq!(app.shared.lock().unwrap().p.effect, initial);
+    }
+    app.automation.config =
+        serde_json::from_str(&serde_json::to_string(&app.automation.config).unwrap()).unwrap();
+    for (id, name) in (10..=14).zip(["plasma", "vortex", "scanner", "honeycomb", "aurora"]) {
+        assert!(app.x51_command(id));
+        let s = app.shared.lock().unwrap();
+        assert_eq!(EFFECTS[s.p.effect].id, name);
+        assert_ne!(s.p.level, 0);
+    }
+    app.routines_click(730, 553);
+    assert_eq!(
+        app.automation.config.fn_action(14),
+        automation::FnAction::Off
+    );
+}
+
+#[test]
+fn x51_script_preset_tracks_installation_not_catalog_order() {
+    let mut app = App::with_state(initial(Profile::default()));
+    let script = app
+        .market
+        .rows
+        .iter()
+        .find_map(|r| r.local.clone())
+        .unwrap();
+    app.automate(Action::X51(
+        12,
+        automation::FnAction::Preset(script.clone()),
+    ));
+    app.market.rows.reverse();
+    app.x51_command(14);
+    assert!(app.x51_command(12));
+    {
+        let g = app.shared.lock().unwrap();
+        assert_eq!((g.p.mode, &g.p.script, g.p.level), (2, &script, 55));
+    }
+    app.market.rows.clear();
+    app.x51_command(11);
+    assert!(!app.x51_command(12));
+    assert_eq!(app.shared.lock().unwrap().p.mode, 0);
+}
+
+#[test]
+fn x51_preset_can_recall_a_saved_look_and_survive_its_removal() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.automate(Action::Save("Desk blue".into()));
+    app.open_x51_shortcuts();
+    app.capture_x51(10);
+    app.click(950, 180, false);
+    app.pick_choice(0);
+    app.shared.lock().unwrap().p.level = 21;
+    assert!(app.x51_command(10));
+    assert_eq!(app.shared.lock().unwrap().p.level, 55);
+    app.automate(Action::Delete("Desk blue".into()));
+    assert_eq!(
+        app.automation.config.fn_action(10),
+        automation::FnAction::Radial
+    );
+}
+
+#[test]
+fn x51_bindings_select_by_id_persist_and_reset() {
+    use automation::FnAction;
+    let mut app = App::with_state(initial(Profile::default()));
+    app.tab = 6;
+    app.routines_click(993, 94);
+    app.routines_click(990, 145);
+    assert!(app.capture_x51(4));
+    app.routines_click(950, 292); // Speed up
+    let cfg: Config =
+        serde_json::from_str(&serde_json::to_string(&app.automation.config).unwrap()).unwrap();
+    assert_eq!(cfg.fn_action(4), FnAction::Faster);
+    assert_eq!(cfg.fn_action(5), FnAction::Faster);
+    app.automation.config = cfg;
+    assert!(app.x51_command(4));
+    assert_eq!(app.shared.lock().unwrap().p.speed, 110);
+    app.routines_click(930, 511); // Disabled
+    assert_eq!(app.automation.config.fn_action(4), FnAction::Disabled);
+    assert!(!app.x51_command(4));
+    assert_eq!(app.shared.lock().unwrap().p.speed, 110);
+    app.routines_click(730, 553); // Restore this ID
+    assert_eq!(app.automation.config.fn_action(4), FnAction::Slower);
+    assert!(app.automation.config.x51.is_empty());
+    assert!(app.x51_command(4));
+    assert_eq!(app.shared.lock().unwrap().p.speed, 100);
+    app.routines_click(685, 145);
+    assert!(!app.capture_x51(4));
+    assert_eq!(app.automation.config.shortcuts[0].key, 0);
+}
+
+#[test]
 fn shortcut_grid_stages_a_valid_chord_before_binding_its_selected_slot() {
     let mut app = App::with_state(initial(Profile::default()));
     app.routines_click(993, 94);
-    app.routines_click(302, 307);
-    app.routines_click(1030, 338); // F12
-    app.routines_click(960, 570);
+    app.routines_click(490, 271);
+    app.routines_click(1030, 276); // F12
+    app.routines_click(960, 508);
     assert_eq!(app.automation.config.shortcuts[2].key, 0);
-    app.routines_click(625, 277); // Ctrl
+    app.routines_click(625, 215); // Ctrl
     assert_eq!(app.automation.config.shortcuts[2].key, 0);
-    app.routines_click(960, 570);
+    app.routines_click(960, 508);
     let bound = app.automation.config.shortcuts[2];
     assert_eq!((bound.modifiers, bound.key), (1, 123));
     assert_eq!(app.automation.config.shortcuts[0].key, 0);
-    app.routines_click(645, 570);
+    app.routines_click(645, 508);
     assert_eq!(app.automation.config.shortcuts[2].key, 0);
 }
 

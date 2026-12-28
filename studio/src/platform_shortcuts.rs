@@ -1,5 +1,6 @@
 //! Both native event loops and all registrations run on the Slint thread.
 use super::{native_shortcut, tr};
+use crate::desktop::{shortcut_key, SHORTCUT_COUNT};
 use std::cell::RefCell;
 
 thread_local! {
@@ -15,13 +16,13 @@ pub(super) fn action(id: i32) -> i32 {
 }
 
 pub(super) fn cleanup() {
-    for slot in 0..8 {
+    for slot in 0..SHORTCUT_COUNT {
         let _ = set_shortcut(slot, 0, 0);
     }
 }
 
 #[derive(Default)]
-struct Shortcuts([Option<(i32, u8, u8)>; 8]);
+struct Shortcuts([Option<(i32, u8, u8)>; SHORTCUT_COUNT]);
 
 impl Shortcuts {
     fn set(
@@ -32,10 +33,7 @@ impl Shortcuts {
         mut native: impl FnMut(i32, u8, u8) -> bool,
     ) -> Result<(), String> {
         if slot >= self.0.len()
-            || (key != 0
-                && (modifiers > 15
-                    || modifiers & (1 | 2 | 8) == 0
-                    || !matches!(key, b'A'..=b'Z' | b'0'..=b'9' | 112..=123)))
+            || (key != 0 && (modifiers > 15 || modifiers & (1 | 2 | 8) == 0 || !shortcut_key(key)))
         {
             return Err(tr("Raccourci invalide").into());
         }
@@ -58,7 +56,7 @@ impl Shortcuts {
             // old one, so another process cannot claim our fallback on failure.
             let first = 1 + slot as i32;
             let id = if old.is_some_and(|(id, _, _)| id == first) {
-                first + 8
+                first + SHORTCUT_COUNT as i32
             } else {
                 first
             };
@@ -171,9 +169,21 @@ mod tests {
     }
 
     #[test]
+    fn last_rgb_slot_can_be_rebound_without_colliding_with_global_keys() {
+        let mut keys = Shortcuts::default();
+        let slot = SHORTCUT_COUNT - 1;
+        keys.set(0, 1, b'K', |_, _, _| true).unwrap();
+        keys.set(slot, 2, 33, |_, _, _| true).unwrap();
+        keys.set(slot, 2, 40, |_, _, _| true).unwrap();
+        assert_eq!(keys.action(1), 100);
+        assert_eq!(keys.action(SHORTCUT_COUNT as i32), 0);
+        assert_eq!(keys.action(2 * SHORTCUT_COUNT as i32), 120);
+    }
+
+    #[test]
     fn invalid_bindings_never_reach_the_os() {
         for (slot, mods, key) in [
-            (8, 2, b'K'),
+            (SHORTCUT_COUNT, 2, b'K'),
             (1, 17, b'A'),
             (0, 1, 124),
             (2, 1, b'a'),

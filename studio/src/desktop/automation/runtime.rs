@@ -50,7 +50,7 @@ pub struct Automation {
     pub last_app: String,
     pub login: bool,
     pub managed: bool,
-    pub shortcut_errors: [String; 8],
+    pub shortcut_errors: [String; SHORTCUT_COUNT],
     pub idle_percent: u8,
     pub live: bool,
     pub minute: u16,
@@ -98,7 +98,8 @@ impl Automation {
                 return a;
             }
         }
-        for (i, key) in a.config.shortcuts.iter().enumerate() {
+        for i in 0..SHORTCUT_COUNT {
+            let key = a.config.shortcut(i);
             if key.key != 0 {
                 if let Err(e) = platform::set_shortcut(i, key.modifiers, key.key) {
                     a.shortcut_errors[i] = e;
@@ -213,6 +214,8 @@ impl Automation {
                     return Err(invalid());
                 }
                 next.apps.retain(|_, v| v != &name);
+                next.x51
+                    .retain(|_, action| !matches!(action, FnAction::SavedProfile(n) if n == &name));
                 for slot in [&mut next.day, &mut next.night] {
                     if slot.as_ref() == Some(&name) {
                         *slot = None;
@@ -246,8 +249,20 @@ impl Automation {
             CloseToTray(on) => next.close_to_tray = on,
             MinimizeToTray(on) => next.minimize_to_tray = on,
             Shortcut(slot, key) => {
-                *next.shortcuts.get_mut(slot).ok_or_else(invalid)? = key;
+                *next
+                    .shortcuts
+                    .iter_mut()
+                    .chain(&mut next.rgb_shortcuts)
+                    .nth(slot)
+                    .ok_or_else(invalid)? = key;
                 update = Some(slot);
+            }
+            X51(id, binding) => {
+                if x51_default(id).ok_or_else(invalid)? == binding {
+                    next.x51.remove(&id);
+                } else {
+                    next.x51.insert(id, binding);
+                }
             }
             _ => return Err(invalid()),
         }
@@ -259,7 +274,7 @@ impl Automation {
                     platform::set_login(true, cfg.hidden)?;
                 }
                 if let Some(i) = update {
-                    let key = cfg.shortcuts[i];
+                    let key = cfg.shortcut(i);
                     platform::set_shortcut(i, key.modifiers, key.key)?;
                 }
                 Ok(())

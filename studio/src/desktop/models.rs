@@ -18,7 +18,7 @@ const GROUPS:&[(&str,&str,&str)]=&[
 pub fn items() -> Vec<(String, String, String)> {
     let mut v = vec![];
     for (id, title) in [
-        ("tkl:smk-x51", "TKL · SMK X51"),
+        ("tkl:smk-x51", "TKL · ZUOYA X51"),
         ("tkl:wooting-80he", "TKL · Wooting 80HE"),
         ("full:logitech-g513", "100% · Logitech G513"),
         ("full:logitech-g810", "100% · Logitech G810"),

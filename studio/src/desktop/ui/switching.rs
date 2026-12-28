@@ -2,6 +2,30 @@ use super::*;
 use automation::Action;
 
 impl App {
+    pub(super) fn step_effect(&mut self, previous: bool) {
+        let mut s = self.shared.lock().unwrap();
+        let ids = self.ids(&s.p);
+        if ids.is_empty() {
+            return;
+        }
+        let step = if previous { ids.len() - 1 } else { 1 };
+        let next = ids
+            .iter()
+            .position(|&i| self.selected_id(&s.p, i))
+            .map_or(if previous { ids.len() - 1 } else { 0 }, |i| {
+                (i + step) % ids.len()
+            });
+        self.choose(&mut s.p, ids[next]);
+        if s.p.solo {
+            self.layers.close();
+            self.palette = Default::default();
+            self.layer_settings = false;
+            self.hover = -1;
+        }
+        self.page = next / self.layout.count();
+        s.paused = false;
+    }
+
     // A plug-in can be uninstalled while a profile or its other mode is inactive.
     pub(super) fn fallback_missing_base(&self, p: &mut Profile) -> bool {
         if p.mode != 2 || self.market.rows.iter().any(|r| r.installed_as(&p.script)) {
@@ -56,14 +80,5 @@ impl App {
             a.observe_app(crate::platform::foreground_app());
         }
         self.apply_rule(None, false);
-    }
-
-    pub(super) fn change_brightness(&mut self, step: i32) {
-        {
-            let mut state = self.shared.lock().unwrap();
-            state.p.level = (state.p.level + step).clamp(0, 100);
-        }
-        self.automation.manual = true;
-        self.save();
     }
 }

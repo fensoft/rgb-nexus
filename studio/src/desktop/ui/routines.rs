@@ -17,6 +17,14 @@ enum Tab {
     Shortcuts,
 }
 
+#[derive(Clone, Copy, Default, PartialEq)]
+enum ShortcutView {
+    #[default]
+    Global,
+    Rgb,
+    Hid,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Field {
     Name,
@@ -35,6 +43,8 @@ enum Command {
     LastApp,
     Target(String),
     Slot(usize),
+    ChoosePreset(u8),
+    Shortcuts(ShortcutView),
     Edit(Hotkey),
     Submit,
     Confirm(Action),
@@ -53,6 +63,7 @@ pub(super) struct Editor {
     prompt: Option<Action>,
     pending: Option<Profile>,
     slot: usize,
+    view: ShortcutView,
     draft: Option<Hotkey>,
 }
 
@@ -113,10 +124,20 @@ impl Editor {
                 self.focus = Some(Field::App);
             }
             Target(name) => self.target = name,
+            Shortcuts(view) => {
+                self.view = view;
+                self.slot = if view == ShortcutView::Rgb {
+                    automation::RGB[0].2
+                } else {
+                    0
+                };
+                self.draft = None;
+            }
             Slot(slot) => {
                 self.slot = slot;
                 self.draft = None;
             }
+            ChoosePreset(_) => unreachable!("handled by the library picker"),
             Edit(key) => self.draft = Some(key),
             Submit => return self.submit(&a.config),
             Confirm(action) => {
@@ -138,6 +159,29 @@ impl Editor {
 }
 
 impl App {
+    pub(super) fn open_x51_shortcuts(&mut self) {
+        self.tab = 6;
+        self.routines = Editor {
+            tab: Tab::Shortcuts,
+            view: ShortcutView::Hid,
+            ..Default::default()
+        };
+    }
+
+    pub(super) fn capture_x51(&mut self, id: u8) -> bool {
+        if self.tab == 6
+            && self.routines.tab == Tab::Shortcuts
+            && self.routines.view == ShortcutView::Hid
+            && automation::x51_default(id).is_some()
+        {
+            if self.picker.is_none() {
+                self.routines.slot = id as usize - 1;
+            }
+            return true;
+        }
+        false
+    }
+
     pub(super) fn draw_routines(&self, c: &Canvas, p: &Profile) {
         self.routine_controls(Some(c), None, p.level);
     }
@@ -149,6 +193,10 @@ impl App {
     }
 
     fn routine_command(&mut self, cmd: Command) {
+        if let Command::ChoosePreset(id) = cmd {
+            self.picker = Some(Choices::presets(self, id));
+            return;
+        }
         let Some(action) = self.routines.handle(cmd, &self.automation) else {
             if matches!(self.routines.prompt, Some(Action::Save(_)))
                 && self.routines.pending.is_none()

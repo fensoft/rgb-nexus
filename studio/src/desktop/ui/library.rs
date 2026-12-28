@@ -47,6 +47,27 @@ fn switching_composition_does_not_restore_an_uninstalled_base() {
 }
 pub const TINT: [u32; 6] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff, 0xffc674];
 
+pub(super) fn preset_index(market: &market::Market, key: &str) -> Option<usize> {
+    EFFECTS.iter().position(|fx| fx.id == key).or_else(|| {
+        market
+            .rows
+            .iter()
+            .position(|row| row.installed_as(key))
+            .map(|index| EFFECTS.len() + 1 + index)
+    })
+}
+
+pub(super) fn preset_name(market: &market::Market, index: usize) -> String {
+    if let Some(fx) = EFFECTS.get(index) {
+        let name = fx.id.replace('-', " ");
+        name[0..1].to_uppercase() + &name[1..]
+    } else {
+        market.rows[index - EFFECTS.len() - 1]
+            .display_title()
+            .to_owned()
+    }
+}
+
 fn static_native_thumbnail(i: usize) -> &'static (String, Frame) {
     static CACHE: std::sync::OnceLock<Vec<std::sync::OnceLock<(String, Frame)>>> =
         std::sync::OnceLock::new();
@@ -301,8 +322,19 @@ impl App {
     pub(super) fn pick_choice(&mut self, index: usize) {
         let Some(list) = &self.picker else { return };
         let Some(id) = list.pick(index) else { return };
+        if let Kind::Preset(key) = list.kind {
+            let action = if let Some(name) = id.strip_prefix("profile:") {
+                automation::FnAction::SavedProfile(name.to_owned())
+            } else {
+                automation::FnAction::Preset(id)
+            };
+            self.picker = None;
+            self.automate(automation::Action::X51(key, action));
+            return;
+        }
         let mut s = self.shared.lock().unwrap();
         match list.kind {
+            Kind::Preset(_) => unreachable!(),
             Kind::Keyboard => {
                 self.keys = models::shape(&s.p.model, legends(&id));
                 s.p.keyboard = id;

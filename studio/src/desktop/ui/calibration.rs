@@ -9,8 +9,15 @@ pub(super) struct Calibration {
     message: &'static str,
 }
 
-fn ready(s: &State) -> bool {
+fn autonomous(s: &State, target: Option<u64>) -> bool {
+    s.autonomous_hid.as_ref().is_some_and(|local| {
+        s.surfaces.iter().any(|d| d.family == "hid" && d.keyboard == target && local.contains(&d.binding))
+    })
+}
+
+fn ready(s: &State, target: Option<u64>) -> bool {
     s.connected
+        && !autonomous(s, target)
         && s.native_channel
         && s.rig.v2
         && !s.suspended
@@ -40,7 +47,7 @@ impl App {
             };
             s.rig.probe = None;
         }
-        if self.cal.editing && (!ready(&s) || !s.visible) {
+        if self.cal.editing && (!ready(&s, self.cal.target) || !s.visible) {
             drop(s);
             self.end_calibration();
             return;
@@ -91,7 +98,7 @@ impl App {
                 String::new()
             };
             c.rect(233, 618, 8, 8, 8, MINT);
-            let name = t.name.split(" · ").next().unwrap_or(&t.name);
+            let name = lamp_devices::display_name(t);
             c.text(
                 254,
                 602,
@@ -118,7 +125,9 @@ impl App {
             }
             if t.zones > 0 {
                 c.label(860, 606, 210, 14, DIM, "Zones uniquement");
-            } else if ready(&s) {
+            } else if autonomous(&s, self.cal.target) {
+                c.label(860, 606, 210, 14, DIM, "Autonome");
+            } else if ready(&s, self.cal.target) {
                 c.button(851, 604, 208, "Calibrer les LED", true);
             } else {
                 c.label(851, 606, 214, 14, DIM, "Source Studio requise");
@@ -132,7 +141,7 @@ impl App {
             630,
             19,
             WHITE,
-            &format!("{}   ·   {}", tr("Calibration"), t.name),
+            &format!("{}   ·   {}", tr("Calibration"), lamp_devices::display_name(t)),
         );
         c.button(910, 390, 145, "Fermer", false);
         c.label(
@@ -259,14 +268,14 @@ impl App {
                         self.selected.clear();
                     }
                 }
-            } else if (851..1059).contains(&x) && b.t.zones == 0 && ready(&s) {
+            } else if (851..1059).contains(&x) && b.t.zones == 0 && ready(&s, self.cal.target) {
                 self.cal.editing = true;
                 self.selected.clear();
                 self.drag = -1;
             }
             return true;
         }
-        if !ready(&s) || ((910..1055).contains(&x) && (390..426).contains(&y)) {
+        if !ready(&s, self.cal.target) || ((910..1055).contains(&x) && (390..426).contains(&y)) {
             drop(s);
             self.end_calibration();
             return true;

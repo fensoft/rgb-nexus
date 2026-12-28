@@ -100,7 +100,8 @@ uint16_t studio_local_minute(void) {
 
 // Register only the configured chords; a hotkey does not need Input Monitoring.
 static EventHandlerRef shortcutHandler;
-static EventHotKeyRef shortcuts[16];
+enum { ShortcutTokens = 2 * 21 }; // Two registrations per Rust SHORTCUT_COUNT slot.
+static EventHotKeyRef shortcuts[ShortcutTokens];
 static OSStatus shortcutPressed(EventHandlerCallRef next, EventRef event, void *context) {
     EventHotKeyID hotkey;
     if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
@@ -112,6 +113,16 @@ static OSStatus shortcutPressed(EventHandlerCallRef next, EventRef event, void *
 
 // Resolve letters in the selected keyboard layout, not just US QWERTY.
 static int keyCodeForShortcut(uint8_t key) {
+    switch (key) {
+        case 33: return kVK_PageUp;
+        case 34: return kVK_PageDown;
+        case 37: return kVK_LeftArrow;
+        case 38: return kVK_UpArrow;
+        case 39: return kVK_RightArrow;
+        case 40: return kVK_DownArrow;
+        case 189: return kVK_ANSI_Minus;
+        case 187: return kVK_ANSI_Equal;
+    }
     static const int functions[] = {kVK_F1,kVK_F2,kVK_F3,kVK_F4,kVK_F5,kVK_F6,
                                     kVK_F7,kVK_F8,kVK_F9,kVK_F10,kVK_F11,kVK_F12};
     static const int digits[] = {kVK_ANSI_0,kVK_ANSI_1,kVK_ANSI_2,kVK_ANSI_3,kVK_ANSI_4,
@@ -142,7 +153,7 @@ static int keyCodeForShortcut(uint8_t key) {
 }
 
 bool studio_shortcut(int token, uint8_t modifiers, uint8_t key) {
-    if (!menu || token < 1 || token > 16) return false;
+    if (!menu || token < 1 || token > ShortcutTokens) return false;
     EventHotKeyRef *ref = &shortcuts[token - 1];
     if (!key) {
         if (*ref && UnregisterEventHotKey(*ref) != noErr) return false;
@@ -274,7 +285,7 @@ void studio_focus(void) {
 void studio_cleanup(void) {
     @autoreleasepool {
         if (!menu) return;
-        for (int token = 1; token <= 16; ++token) studio_shortcut(token, 0, 0);
+        for (int token = 1; token <= ShortcutTokens; ++token) studio_shortcut(token, 0, 0);
         if (shortcutHandler) RemoveEventHandler(shortcutHandler);
         shortcutHandler = NULL;
         [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kCoreEventClass
