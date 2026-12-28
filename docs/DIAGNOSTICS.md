@@ -42,6 +42,16 @@ Without `-Concurrent` the script runs each case separately to minimize schedulin
 
 The test output samples every 16 ms and suppresses duplicate frames. Write FPS excludes startup, so a fixed color sent once can legitimately read zero. The visible cases use headless software drawing and are **not** estimates of normal desktop CPU use. No real device latency, tray cost, hardware discovery, HTTP polling by Studio or driver overhead is modeled here. Match the concurrency mode when repeating measurements.
 
+### Compare individual effects on Windows
+
+From a PowerShell session in the repository root, pass an array of native preset IDs from [effects.rs](../src/effects.rs), or `solid` and `audio` for the fixed-color control and AudioSpectrum:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ./tools/benchmark-diagnostics.ps1 -Seconds 15 -Effects solid,rainbow,breath,aurora,fire,plasma,matrix,nebula,light-rail,kaleido-bloom,audio"
+```
+
+Each effect runs in a fresh process with the preview hidden and simulated output. Leave off `-Concurrent` for sequential comparisons. After a four-second startup allowance, the runner samples once per second, including both endpoints. `cycles` is the change in Windows `QueryProcessCycleTime` across all threads; `cyclesPerSecond` divides by the measured interval. These are whole-process counts, not instructions or isolated pixel costs. `studioMiB` and `peakSampleMiB` are the mean and maximum sampled resident working set, including shared pages, not lifetime peak or heap allocations. Check `sentFPS` and `writeFPS` alongside cycles: identical output can suppress writes, especially with silent audio.
+
 ## Native Rust pack rendering
 
 The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Built-ins resolve offline by catalog ID. External HTML must match the verified revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).

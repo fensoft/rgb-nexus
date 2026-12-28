@@ -158,16 +158,26 @@ fn v2_full_iso_and_calibration_keep_individual_samples() {
 #[ignore = "run via tools/benchmark-diagnostics.ps1"]
 fn benchmark_studio() {
     let scenario = std::env::var("RGB_BENCH").unwrap();
+    let effect = scenario.strip_prefix("effect-");
+    let hidden = scenario == "hidden" || effect.is_some();
     let seconds: u64 = std::env::var("RGB_SECONDS").unwrap().parse().unwrap();
     let mut p = Profile::default();
-    if scenario == "solid" {
-        p.mode = 1;
-    }
-    if scenario == "audio" {
-        p.mode = 2;
-        p.script = "AudioSpectrum.html".into();
+    match effect.unwrap_or(&scenario) {
+        "solid" => p.mode = 1,
+        "audio" => {
+            p.mode = 2;
+            p.script = "AudioSpectrum.html".into();
+        }
+        id if effect.is_some() => {
+            p.effect = EFFECTS
+                .iter()
+                .position(|e| e.id == id)
+                .unwrap_or_else(|| panic!("unknown benchmark effect: {id}"));
+        }
+        _ => {}
     }
     let shared = initial(p);
+    shared.lock().unwrap().visible = !hidden;
     if scenario != "absent" {
         rgb_hub::output::simulate_device();
     }
@@ -194,7 +204,7 @@ fn benchmark_studio() {
             }
         }
         let tick = Instant::now();
-        if scenario != "hidden" {
+        if !hidden {
             session.draw(&ui);
             adapter.draw_if_needed(|renderer| {
                 renderer.render(&mut buffer, W as usize);
@@ -213,7 +223,7 @@ fn benchmark_studio() {
         }
         let ms = match scenario.as_str() {
             "solid" => 500,
-            "hidden" => 125,
+            _ if hidden => 125,
             _ => 33,
         };
         thread::sleep(Duration::from_millis(ms).saturating_sub(tick.elapsed()));
