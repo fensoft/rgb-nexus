@@ -21,6 +21,10 @@ regex = "1"
 rquickjs = "0.11"
 rustfft = "6"
 sha2 = "0.10"
+sinowisp = { version = "=2.1.0", default-features = false }
+hidra = "=0.0.4"
+hidparser = "1.0.3"
+md5 = "0.8"
 tiny-skia = "0.11"
 resvg = { version = "0.45.1", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png","jpeg","gif"] }
@@ -29,6 +33,7 @@ tree-sitter-javascript = "0.23"
 [target.'cfg(target_os = "macos")'.dependencies]
 slint = { version = "=1.12.1", default-features = false, features = ["renderer-skia"] }
 [target.'cfg(windows)'.dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 slint = { version = "=1.12.1", default-features = false, features = ["renderer-femtovg"] }
 raw-window-handle = "0.6"
 windows = { version = "0.61.3", features = ["Win32_System_Com", "Win32_System_Ole", "Win32_System_TaskScheduler", "Win32_System_Variant"] }
@@ -37,6 +42,9 @@ windows-sys={version="0.59",features=["Win32_Foundation","Win32_System_Memory","
 [build-dependencies]
 sha2 = "0.10"
 cc = "1"
+
+[target.'cfg(not(windows))'.dependencies]
+hidapi = "2.6"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 libc = "0.2"

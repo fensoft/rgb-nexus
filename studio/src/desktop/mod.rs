@@ -494,6 +494,10 @@ struct State {
     usb: bool,
     detected: Vec<String>,
     output_status: Value,
+    autonomous_hid: Option<Vec<String>>,
+    x51_inputs: usize,
+    firmware_released: Option<(u16,u16)>,
+    firmware_supported: bool,
     output_notes: Value,
     output_errors: Value,
     bridge_online: bool,
@@ -657,6 +661,9 @@ impl State {
         self.usb = v["outputActive"] == true || v["usb"] == true;
         self.detected = serde_json::from_value(v["detected"].clone()).unwrap_or_default();
         self.output_status = v["outputs"].clone();
+        self.autonomous_hid = serde_json::from_value(v["autonomousHid"].take()).ok();
+        self.firmware_supported = v.get("firmwareReleased").is_some();
+        self.firmware_released = serde_json::from_value(v["firmwareReleased"].take()).ok();
         self.output_notes = v["outputNotes"].clone();
         self.output_errors = v["outputErrors"].clone();
         self.delivered = v["delivered"].as_u64().unwrap_or(0);
@@ -720,6 +727,10 @@ fn initial(p: Profile) -> Shared {
         usb: false,
         detected: vec![],
         output_status: Value::Null,
+        autonomous_hid: None,
+        x51_inputs: 0,
+        firmware_released: None,
+        firmware_supported: false,
         output_notes: Value::Null,
         output_errors: Value::Null,
         bridge_online: false,

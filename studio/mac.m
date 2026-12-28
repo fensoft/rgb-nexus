@@ -300,7 +300,8 @@ void studio_open_url(const char *text) {
 int studio_choose_backup(bool save, unsigned char kind, char **path) {
     @autoreleasepool {
         NSSavePanel *panel = save ? NSSavePanel.savePanel : NSOpenPanel.openPanel;
-        panel.allowedContentTypes = kind == 6 ? @[UTTypePNG, UTTypeJPEG, UTTypeGIF] :
+        panel.allowedContentTypes = kind == 7 ? @[[UTType typeWithFilenameExtension:@"bin"], [UTType typeWithFilenameExtension:@"hex"]] :
+            kind == 6 ? @[UTTypePNG, UTTypeJPEG, UTTypeGIF] :
             kind == 5 ? @[UTTypeHTML] :
             kind == 4 ? @[UTTypePNG, UTTypeSVG] :
             (kind == 1 ? @[UTTypePNG, UTTypeJPEG] : @[UTTypeJSON]);

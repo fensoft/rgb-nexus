@@ -610,6 +610,7 @@ impl Session {
                     platform::open_url("https://github.com/fensoft");
                     return;
                 }
+                5 if app.firmware.open => {}
                 5 if !app.diagnostics => {
                     let family = {
                         let s = app.shared.lock().unwrap();
@@ -695,6 +696,10 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.tab==5 && app.firmware.open {
+                app.firmware.key(ch);
+                continue;
+            }
             if app.filters.open {
                 if ch == char::from(K::Escape) || ch == char::from(K::Return) {
                     app.filters.open = false;
@@ -895,6 +900,8 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             {
                 let pages = app.fields.len().div_ceil(app.fields_per_page()).max(1);
                 app.field_page = (app.field_page as i32 + step).clamp(0, pages as i32 - 1) as usize;
+            } else if app.tab==5 && app.firmware.open {
+                app.firmware.scroll(step);
             } else if app.picker.is_some() || matches!(app.tab, 0 | 4) {
                 app.turn(step);
             }
@@ -1908,6 +1915,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         });
     }
     let timer = Rc::new(Timer::default());
+    let shutdown = session.clone();
     let clock = Rc::downgrade(&timer);
     timer.start(
         TimerMode::Repeated,
@@ -1922,7 +1930,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
             let mut s = session.borrow_mut();
             let dialog = window.ui.as_ref().is_some_and(|ui| !ui.get_dialog().is_empty());
-            let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some();
+            s.app.firmware.poll();
+            let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some() || s.app.firmware.running();
             match command {
                 2 | 101 => toggle_pause(&s.app),
                 3 | 102 if !busy => {
@@ -2060,5 +2069,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     install_platform_waker(&timer);
     let result = slint::run_event_loop_until_quit();
     timer.stop();
+    // Wait for the maintenance worker even if a platform callback still owns a session.
+    drop(std::mem::take(&mut shutdown.borrow_mut().app.firmware));
     result
 }

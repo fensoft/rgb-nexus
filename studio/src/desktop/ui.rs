@@ -7,6 +7,7 @@ mod choices;
 mod controls;
 mod device_art;
 mod effect_filters;
+mod firmware;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
@@ -62,6 +63,7 @@ struct App {
     fields: Vec<Value>,
     show_all: bool,
     output_page: usize,
+    firmware: firmware::Manager,
     diagnostics: bool,
     diagnostic_page: usize,
     field_page: usize,
@@ -153,6 +155,7 @@ impl App {
             fields: vec![],
             show_all: false,
             output_page: 0,
+            firmware: Default::default(),
             diagnostics: false,
             diagnostic_page: 0,
             field_page: 0,
@@ -637,6 +640,13 @@ impl App {
             }
         }
         if self.tab == 5 {
+            if self.firmware.open {
+                self.draw_firmware(c);
+                return;
+            }
+            if !self.diagnostics {
+                c.button(l.w - 620, 19, 170, "Firmware", false);
+            }
             c.button(l.w - 436, 19, 164, "Diagnostics", self.diagnostics);
             if self.diagnostics {
                 self.draw_diagnostics(c);
@@ -908,6 +918,14 @@ impl App {
         c.label(l.w - 119, l.h - 43, 104, 14, DIM, "RGB NEXUS");
     }
     fn click(&mut self, x: i32, y: i32, ctrl: bool) -> bool {
+        if self.tab == 5 && self.firmware.open {
+            if x >= 190 || self.firmware.running() {
+                self.firmware_click(x,y);
+                return false;
+            }
+            self.firmware.dismiss();
+            self.firmware.open = false;
+        }
         if self.filters.open {
             self.filter_menu_click(x, y);
             return false;
@@ -1073,6 +1091,11 @@ impl App {
             }
         }
         if self.tab == 5 {
+            if !self.diagnostics && (19..55).contains(&y)
+                && (l.w-620..l.w-450).contains(&x) {
+                self.firmware.show();
+                return false;
+            }
             if (19..55).contains(&y) && (l.w - 436..l.w - 272).contains(&x) {
                 self.diagnostics = !self.diagnostics;
                 self.diagnostic_page = 0;

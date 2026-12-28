@@ -493,6 +493,9 @@ pub fn choose_silhouette() -> Result<Option<PathBuf>, String> {
 pub fn choose_script() -> Result<Option<PathBuf>, String> {
     choose_file(false, "script")
 }
+pub fn choose_firmware() -> Result<Option<PathBuf>, String> {
+    choose_file(false, "firmware")
+}
 fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
     let image = matches!(kind, "image" | "silhouette" | "media");
     let layout = kind == "layout";
@@ -507,7 +510,9 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
         });
         buf[..name.len()].copy_from_slice(&name);
     }
-    let filter = wide(if kind == "media" {
+    let filter = wide(if kind == "firmware" {
+        "Firmware (*.bin;*.hex)\0*.bin;*.hex\0"
+    } else if kind == "media" {
         "Images (*.gif;*.png;*.jpg;*.jpeg)\0*.gif;*.png;*.jpg;*.jpeg\0"
     } else if kind == "script" {
         "Lightscript HTML (*.html;*.htm)\0*.html;*.htm\0"
@@ -522,7 +527,9 @@ fn choose_file(save: bool, kind: &str) -> Result<Option<PathBuf>, String> {
     } else {
         "RGB Nexus settings (*.json)\0*.json\0"
     });
-    let ext = wide(if kind == "script" {
+    let ext = wide(if kind == "firmware" {
+        "bin"
+    } else if kind == "script" {
         "html"
     } else if image || kind == "media" {
         "png"
