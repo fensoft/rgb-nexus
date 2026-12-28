@@ -485,7 +485,9 @@ impl Session {
         let search = {
             let state = app.shared.lock().unwrap();
             let p = &state.p;
-            if app.tab != 0 || app.picker.is_some() || app.palette.active {
+            if app.tab == 2 && app.games.open {
+                Some((&app.games.query, false))
+            } else if app.tab != 0 || app.picker.is_some() || app.palette.active {
                 None
             } else if app.typing_active(p) {
                 Some((&app.search.typing, false))
@@ -502,7 +504,9 @@ impl Session {
         ui.set_filters_open(app.filters.open);
         if let Some((query, footer)) = search {
             let l = app.layout;
-            let (x, y, width) = if footer {
+            let (x, y, width) = if app.tab == 2 {
+                (635, 19, l.w - 900)
+            } else if footer {
                 (212 + l.width() / 2 + 110, l.h - 94, l.width() / 2 - 110)
             } else {
                 let x = l.header_search_x();
@@ -511,7 +515,7 @@ impl Session {
             ui.set_search_x(x);
             ui.set_search_y(y);
             ui.set_search_width(width);
-            ui.set_search_hint(tr("Rechercher").into());
+            ui.set_search_hint(tr(if app.tab == 2 { "Jeu ou API RGB" } else { "Rechercher" }).into());
             if ui.get_search_query().as_str() != query.as_str() {
                 ui.set_search_query(query.as_str().into());
             }
@@ -604,7 +608,7 @@ impl Session {
                     }
                 }
                 #[cfg(target_os = "macos")]
-                2 if (644..828).contains(&x) && (19..55).contains(&y) => {
+                2 if !app.games.open && (644..828).contains(&x) && (19..55).contains(&y) => {
                     self.edit.audio(ui);
                     return;
                 }
@@ -691,6 +695,10 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.tab == 2 && app.games.open {
+                app.games.key(ch);
+                continue;
+            }
             if app.tab==5 && app.firmware.open {
                 app.firmware.key(ch);
                 continue;
@@ -812,7 +820,9 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
     ui.on_search_edited(move |query| {
         let Some(ui) = weak.upgrade() else { return };
         let mut s = state.borrow_mut();
-        if s.app.layers.open {
+        if s.app.tab == 2 && s.app.games.open {
+            s.app.games.search(query.as_str());
+        } else if s.app.layers.open {
             s.app.search_typing(query.as_str());
         } else {
             s.app.search_effects(query.as_str());
@@ -882,7 +892,9 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             s.last_scroll = Some(Instant::now());
             let app = &mut s.app;
             let step = if dy > 0. { -1 } else { 1 };
-            if app.tab == 0 && app.layers.open
+            if app.tab == 2 && app.games.open {
+                app.games.turn(step);
+            } else if app.tab == 0 && app.layers.open
                 && !(app.layer_settings && x >= app.layout.panel())
             {
                 if !app.search.typing.trim().is_empty()
@@ -1101,8 +1113,14 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in (0..45).chain([48, 49, 52, 53, 50, 51, 56, 54, 55]).chain(45..48) {
-        if tab == 56 || tab == 54 || tab == 55 {
+    for tab in (0..3).chain([57, 58]).chain(3..45).chain([48, 49, 52, 53, 50, 51, 56, 54, 55]).chain(45..48) {
+        if tab == 57 {
+            ui.invoke_pointer(1, 505, 35, false);
+            assert!(session.borrow().app.games.open && ui.get_search_width() > 0);
+        } else if tab == 58 {
+            ui.invoke_search_edited("Diablo IV".into());
+            assert_eq!(ui.get_search_query().as_str(), "Diablo IV");
+        } else if tab == 56 || tab == 54 || tab == 55 {
             let mut s=session.borrow_mut();
             if tab==56 {
                 s.press(&ui,531,33,false);

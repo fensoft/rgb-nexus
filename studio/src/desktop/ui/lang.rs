@@ -46,6 +46,13 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Catalogue RGB","RGB catalog"),("‹  Retour aux entrées","‹  Back to inputs"),
+ ("Jeu ou API RGB","Game or RGB API"),("Compatibilité du jeu","Game compatibility"),
+ ("Documenté","Documented"),("Historique","Historical"),("Mod requis","Mod required"),
+ ("Répertorié","Listed only"),("Annoncé","Announced"),("Non vérifié","Unverified"),
+ ("Non vérifié ne signifie pas incompatible.","Unverified does not mean incompatible."),
+ ("Essaie un titre ou une API comme Chroma.","Try a title or an API such as Chroma."),
+ ("Sources du 16/12/2026 · Intégrations documentées, non testées dans Studio.","Sources checked 16 Dec 2026 · Documented integrations, not tested in Studio."),
  ("Calque par défaut","Default layer"),("Calque personnalisé","Custom layer"),
  ("Mode de calque","Layer mode"),
  ("Par défaut : un effet et une réaction de frappe facultative.","Default: one effect and an optional typing reaction."),

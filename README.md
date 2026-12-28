@@ -132,6 +132,8 @@ DDP supports up to 4,096 LEDs here. DRGB supports up to 490. See the [device and
 
 ### Windows games
 
+Open **Inputs / Games → RGB catalog** to browse 492 games offline. Search by title, vendor or API (for example, `Diablo IV Corsair`). Select a result to see the documented integrations. The catalog reflects documentation checked on 16 December 2026, not tests with Studio. **Unverified** does not mean incompatible.
+
 Start a supported game with lighting integration enabled. Check its row for the active game name or **Live**. **Waiting** means Studio has no active signal from that integration. Exit the game to return control to the next source.
 
 ![Windows Inputs / Games screen showing the game integrations and WLED UDP control](docs/screenshots/inputs-windows.png)

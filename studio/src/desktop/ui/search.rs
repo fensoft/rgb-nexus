@@ -13,15 +13,15 @@ pub(super) struct Search {
     pub page: usize,
 }
 
-fn folded(text: &str) -> String {
+pub(super) fn folded(text: &str) -> String {
     let mut result = String::new();
     for ch in text.chars().flat_map(char::to_lowercase) {
         match ch {
-            'à' | 'â' | 'ä' => result.push('a'),
+            'à' | 'á' | 'â' | 'ä' | 'ã' => result.push('a'),
             'é' | 'è' | 'ê' | 'ë' => result.push('e'),
-            'î' | 'ï' => result.push('i'),
-            'ô' | 'ö' => result.push('o'),
-            'ù' | 'û' | 'ü' => result.push('u'),
+            'î' | 'ï' | 'í' | 'ì' => result.push('i'),
+            'ô' | 'ö' | 'ó' | 'ò' | 'õ' => result.push('o'),
+            'ù' | 'û' | 'ü' | 'ú' => result.push('u'),
             'ç' => result.push('c'),
             'œ' => result.push_str("oe"),
             c if c.is_alphanumeric() => result.push(c),
@@ -31,7 +31,7 @@ fn folded(text: &str) -> String {
     result
 }
 
-fn terms(query: &str) -> Vec<String> {
+pub(super) fn terms(query: &str) -> Vec<String> {
     query
         .split_whitespace()
         .map(folded)

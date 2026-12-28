@@ -9,6 +9,7 @@ mod device_art;
 mod lamp_devices;
 mod effect_filters;
 mod firmware;
+mod games;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
@@ -76,6 +77,7 @@ struct App {
     filter: usize,
     filters: effect_filters::Filters,
     search: search::Search,
+    games: games::Catalog,
     market: market::Market,
     shared: Shared,
     keys: Vec<Key>,
@@ -169,6 +171,7 @@ impl App {
             filter: 0,
             filters: Default::default(),
             search: Default::default(),
+            games: Default::default(),
             market: market::Market::for_profile(&p),
             shared,
             keys: models::shape(&p.model, legends(&p.keyboard)),
@@ -563,6 +566,11 @@ impl App {
             self.hardware_panel(c);
         }
         if self.tab == 2 {
+            if self.games.open {
+                self.games.draw(c, l);
+                return;
+            }
+            c.button(450, 19, 170, "Catalogue RGB", false);
             #[cfg(target_os = "macos")]
             c.button(644, 19, 184, "Audio input…", false);
             c.rect(215, 558, 858, 83, 15, PANEL);
@@ -993,6 +1001,9 @@ impl App {
         }
         if self.tab == 3 && (153..190).contains(&y) {
             self.picker = Some(Choices::new(Kind::Language));
+            return false;
+        }
+        if self.tab == 2 && self.games.click(self.layout, x, y) {
             return false;
         }
         if self.tab == 2 && (581..618).contains(&y) && (887..1049).contains(&x) {

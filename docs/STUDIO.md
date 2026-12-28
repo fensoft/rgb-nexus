@@ -231,6 +231,14 @@ Open **Outputs → Diagnostics**. Select Diagnostics again to return to the devi
 
 The Windows status endpoint remains available at `http://127.0.0.1:54235/rgbhub/status` for external tools. Studio reads state directly from memory. See [measurements and reproduction](DIAGNOSTICS.md).
 
+## Updating the RGB game catalog
+
+Edit [games.csv](../assets/catalogs/games.csv) and save as comma-separated UTF-8. Use one unique game title per row. Keep the header names; column order is flexible. Quote titles containing commas, for example `"I, Zombie"`. In Excel, import the Game column as text to preserve numeric titles.
+
+Use `YES` (documented), `HIST` (historical), `MOD` (mod required), `PLAN` (announced), `LISTED` (listed without RGB details) or `?` (unverified). These describe the game's integrations, not testing in Studio.
+
+Rebuild Studio to apply edits. Cargo validates the catalog and compiles the rows into the executable. No catalog file needs to be distributed. Run `cargo test --locked -p nexus-studio --test game_catalog` to check the importer.
+
 ## Build and verify
 
 To recheck same-name Lightscripts, run `cargo test --release --locked -p nexus-studio compare_homonyms -- --ignored --nocapture`. For `compare_pixel_fill`, set `RGB_COMPARE_DIR` to a directory containing both catalog revisions named `<sha256>.html`. The test verifies their hashes before rendering them. Screen Ambience is compared with a synthetic image in the regular test suite.

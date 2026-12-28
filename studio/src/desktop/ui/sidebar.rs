@@ -191,6 +191,7 @@ impl App {
         }
         self.end_calibration();
         self.lamp_device = None;
+        self.games.open = false;
         self.picker = None;
         self.palette.active = false;
         self.layer_settings = false;

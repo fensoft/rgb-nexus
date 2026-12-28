@@ -1,4 +1,7 @@
+mod game_catalog;
+
 fn main() {
+    games();
     lights();
     println!("cargo:rustc-env=SLINT_STYLE=fluent-dark");
     windows_resource();
@@ -36,6 +39,23 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=CoreAudio");
         println!("cargo:rerun-if-changed=mac.m");
     }
+}
+
+fn games() {
+    use std::{env, fs, path::PathBuf};
+    const SOURCE: &str = "../assets/catalogs/games.csv";
+    println!("cargo:rerun-if-changed={SOURCE}");
+    println!("cargo:rerun-if-changed=game_catalog.rs");
+    let rows = game_catalog::read(fs::File::open(SOURCE).expect(SOURCE))
+        .unwrap_or_else(|e| panic!("{SOURCE}: {e}"));
+    let labels = game_catalog::APIS.map(|(_, label)| label);
+    // Rust's string debug formatting escapes quotes, backslashes and controls.
+    let code = format!(
+        "const APIS: [&str; {}] = {labels:?};\n\
+         static ROWS: &[(&str, [&str; APIS.len()])] = &{rows:?};\n",
+        labels.len()
+    );
+    fs::write(PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("games.rs"), code).unwrap();
 }
 
 fn windows_resource() {
