@@ -52,7 +52,7 @@ Studio and Bridge v2 exchange a legacy image plus independent color lists for up
 | Output | Native addressing | Detection and limits |
 |---|---|---|
 | Logitech G810, G910, G512, G513 | 104 HID usages, including 17 keypad keys | G810 report tests distinguish top-row 1 from keypad 1. G410 and Pro use 87. Ambiguous control interfaces are skipped. |
-| SMK X51, ESP32-S2, other LampArray | Reported lamp indices | X51 (258A:0016) identified on Windows by a read-only query: 87 lamps, 360 × 120 mm. Generic devices require manual template choice. The 512-lamp case was simulated. |
+| SMK X51, SMK Zero X51, ESP32-S2, other LampArray | Reported lamp indices | X51 (258A:0016, 360 × 120 mm) and SMK Zero X51 (258A:001A, 380 × 120 mm) each have 87 lamps. The Zero uses reports 8–13 and places Left GUI at lamp 86. It uses the TKL template without the separate Fn HID collection. Generic devices require manual template choice. The 512-lamp case was simulated. |
 | Ducky, Corsair RGB except K55, HyperX Alloy FPS RGB, XPG Summoner | Driver-specific tables | Known sizes select a template. Extra, ISO and shared positions can need calibration. |
 | Razer, Wooting, supported ASUS ROG | Matrix report positions | Report slots can include unused locations. Known Razer and Wooting IDs select templates; ASUS uses manual choice. |
 | VialRGB, QMK OpenRGB | Firmware-reported addresses | Manual template; protocol-specific limits still apply. |

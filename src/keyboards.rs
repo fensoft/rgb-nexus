@@ -5,6 +5,8 @@
 pub fn detected_model(vid: u16, pid: u16, driver: &str, count: usize) -> Option<&'static str> {
     Some(match (vid, pid, driver, count) {
         (0x258a, 0x0016, "hid", 87) => "tkl:smk-x51",
+        // SMK Zero has no separate X51 Fn collection.
+        (0x258a, 0x001a, "hid", 87) => "tkl",
         (0xcafe, 0x4010, "lamp", 87) => "tkl",
         (0x046d, 0xc336, "logi", 0) => "full:logitech-g213",
         (0x046d, 0xc330 | 0xc339, "logi", 87) => "tkl",

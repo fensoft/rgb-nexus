@@ -15,6 +15,9 @@ use std::{
 };
 #[path = "layouts.rs"]
 mod layouts;
+#[path = "outputs/locks.rs"]
+mod locks;
+use locks::LockLamps;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[path = "extras.rs"]
 mod extras;
@@ -101,7 +104,7 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
                 .collect()
         }
         (0xcafe, 0x4010, _, 0x59, _) => Lamp(LampProfile::Esp),
-        (0x258a, 0x0016, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
+        (0x258a, 0x0016 | 0x001a, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
         (0x258a, 0x002a | 0x001f, _, 0x59, 1) | (0x05ac, 0x024f, _, 0x59, 1) =>
             return vec![Lamp(LampProfile::Smk),Lamp(LampProfile::Standard)],
         (_, _, _, 0x59, 1) => Lamp(LampProfile::Standard),
@@ -358,12 +361,14 @@ struct Device<T = HidDevice> {
     revision: u8,
     kind: Protocol,
     map: Vec<usize>,
+    locks: LockLamps,
     restore: Vec<u8>,
     interval: u64,
 }
 impl<T: Transport> Device<T> {
     fn open(d: T, kind: Protocol) -> Result<Self> {
         let mut map = Vec::new();
+        let mut locks = LockLamps::default();
         let mut restore = vec![];
         let mut interval = 16;
         let mut revision = 0;
@@ -410,13 +415,18 @@ impl<T: Transport> Device<T> {
                     return Err("unsupported LampArray".into());
                 }
                 interval = 5.max((word(&a[19..]) as u64).div_ceil(1000).min(1000));
-                // SMK X51 enumerates the same 87 ANSI positions as Nexus, in row order.
                 if profile == LampProfile::SmkX51
                     && n == 87
-                    && word(&a[3..]) == 360000
+                    && matches!(word(&a[3..]), 360000 | 380000)
                     && word(&a[7..]) == 120000
                 {
                     map.extend_from_slice(&CELLS);
+                    // The 380 mm SMK Zero reports Left GUI (usage E3) last,
+                    // after Right Arrow, rather than between Ctrl and Alt.
+                    if word(&a[3..]) == 380000 {
+                        map[77..].rotate_left(1);
+                    }
+                    locks = LockLamps::TKL;
                 } else {
                     let mut coords = Vec::new();
                     for id in 0..n {
@@ -431,6 +441,9 @@ impl<T: Transport> Device<T> {
                             || b[..3] != [profile.report(3), lo, hi]
                         {
                             return Err("lamp descriptor mismatch".into());
+                        }
+                        if word(&a[15..]) == 1 {
+                            locks.bind(id as usize, b[28]);
                         }
                         coords.push((word(&b[3..]), word(&b[7..])));
                     }
@@ -452,6 +465,14 @@ impl<T: Transport> Device<T> {
                             return Err("lamp bounds".into());
                         }
                         map.push(22 * y + x)
+                    }
+                    if esp {
+                        locks.caps = locks.caps.or_else(|| map.iter().position(|&c| c == CELLS[50]));
+                        locks.scroll = locks.scroll.or_else(|| map.iter().position(|&c| c == CELLS[14]));
+                    } else if matches!(profile, LampProfile::Smk | LampProfile::SmkX51)
+                        && matches!(n, 87 | 88) && locks == LockLamps::default()
+                    {
+                        locks = LockLamps::TKL;
                     }
                 }
             }
@@ -514,6 +535,7 @@ impl<T: Transport> Device<T> {
             d,
             kind,
             map,
+            locks,
             restore,
             interval,
             commit: None,
@@ -1047,6 +1069,10 @@ fn stream(
                 colors[i] = color;
             }
         }
+        let track_locks = cfg!(windows) && device.locks != LockLamps::default() && g.is_some();
+        if let (true, Some(grid), None) = (track_locks, &g, probe) {
+            device.overlay_locks(grid, &mut native, locks::active());
+        }
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
             || matches!(device.kind, Protocol::Peripheral("node", _))
                 && last_send.elapsed() >= Duration::from_secs(1);
@@ -1105,9 +1131,10 @@ fn stream(
             && interval < 250
             && !matches!(device.kind, Protocol::Peripheral("a1" | "node", _))
         {
+            let timeout = if track_locks { 75 } else { 250 };
             drop(
                 OUTPUT_CHANGED
-                    .wait_timeout_while(state(), Duration::from_millis(250), |s| {
+                    .wait_timeout_while(state(), Duration::from_millis(timeout), |s| {
                         s.output_epoch == epoch
                             && s.resumes == generation
                             && !s.suspended
@@ -1389,7 +1416,7 @@ pub fn run() {
                     info.usage(),
                 );
                 for k in &mut candidates {
-                    if *k==Protocol::Lamp(LampProfile::SmkX51) && !x51_input {
+                    if usb == (0x258a, 0x0016) && *k == Protocol::Lamp(LampProfile::SmkX51) && !x51_input {
                         *k=Protocol::Lamp(LampProfile::Smk);
                     }
                     detected.insert(k.id());
@@ -1500,6 +1527,63 @@ mod tests {
 mod wire_tests {
     use super::*;
     #[test]
+    fn lamp_locks_track_toggles_on_static_and_native_frames() {
+        let dev = Device {
+            d: Fake::default(), commit: None, revision: 0,
+            kind: Protocol::Lamp(LampProfile::SmkX51),
+            map: CELLS.to_vec(), restore: vec![], interval: 20,
+            locks: LockLamps::TKL,
+        };
+        let grid = [[0, 0, 90]; 132];
+        let mut history = X51History::default();
+        let now = Instant::now();
+        for (active, lit) in [
+            ([false, false], &[][..]),
+            ([true, false], &[50][..]),
+            ([true, true], &[50, 14][..]),
+            ([false, true], &[14][..]),
+            ([false, false], &[][..]),
+        ] {
+            let mut native = None;
+            dev.overlay_locks(&grid, &mut native, active);
+            assert!(dev.write_x51(&grid, native.as_deref(), &mut history, now).unwrap());
+            for (i, color) in history.last.unwrap().iter().enumerate() {
+                let on = lit.contains(&i);
+                assert_eq!(*color, if on { [90, 0, 0] } else { [0, 0, 90] });
+            }
+        }
+        let mut native = Some(vec![[60, 0, 0]; 87]);
+        dev.overlay_locks(&grid, &mut native, [true, false]);
+        assert_eq!(native.unwrap()[50], [0, 60, 60]);
+        let mut off = Some(vec![[0; 3]; 87]);
+        dev.overlay_locks(&grid, &mut off, [true, true]);
+        assert_eq!(off.unwrap(), vec![[0; 3]; 87]);
+    }
+    #[test]
+    fn lamp_locks_use_hid_bindings_even_for_shared_coordinates() {
+        let mut locks = LockLamps::default();
+        locks.bind(0, 0x47);
+        locks.bind(1, 0x04);
+        locks.bind(2, 0x39);
+        let dev = Device {
+            d: Fake::default(),
+            commit: None,
+            revision: 0,
+            kind: Protocol::Lamp(LampProfile::Standard),
+            map: vec![1; 3],
+            restore: vec![],
+            interval: 16,
+            locks,
+        };
+        let grid = [[0, 80, 0]; 132];
+        let mut colors = None;
+        dev.overlay_locks(&grid, &mut colors, [true, false]);
+        assert_eq!(colors.unwrap(), [[0, 80, 0], [0, 80, 0], [80, 0, 0]]);
+        let mut colors = None;
+        dev.overlay_locks(&grid, &mut colors, [false, true]);
+        assert_eq!(colors.unwrap(), [[80, 0, 0], [0, 80, 0], [0, 80, 0]]);
+    }
+    #[test]
     fn canvas_colors_reach_mouse_strip_and_zones_without_grid_resampling() {
         let colors = [[7, 8, 9], [0, 0, 0], [10, 11, 12]];
         for kind in [
@@ -1508,6 +1592,7 @@ mod wire_tests {
             Protocol::Corsair(0x1b3d),
         ] {
             let dev = Device {
+                locks: LockLamps::default(),
                 d: Fake::default(),
                 commit: None,
                 revision: 0,
@@ -1535,6 +1620,7 @@ mod wire_tests {
     #[test]
     fn v2_distinguishes_top_row_and_numpad_in_hid_packets() {
         let dev = Device {
+            locks: LockLamps::default(),
             d: Fake::default(),
             commit: Some(Fake::default()),
             revision: 0,
@@ -1560,6 +1646,7 @@ mod wire_tests {
     #[test]
     fn v2_lamp_does_not_merge_shared_positions_or_replace_black() {
         let dev = Device {
+            locks: LockLamps::default(),
             d: Fake::default(),
             commit: None,
             revision: 0,
@@ -1600,6 +1687,7 @@ mod wire_tests {
     #[test]
     fn x51_firmware_mode_uses_lamparray_control() {
         let dev = Device {
+            locks: LockLamps::TKL,
             d: Fake::default(), commit: None, revision: 0,
             kind: Protocol::Lamp(LampProfile::SmkX51),
             map: CELLS.to_vec(), restore: vec![], interval: 20,
@@ -1613,6 +1701,7 @@ mod wire_tests {
     #[test]
     fn x51_delta_preserves_indices_black_and_final_commit() {
         let dev = Device {
+            locks: LockLamps::default(),
             d: Fake::default(),
             commit: None,
             revision: 0,
@@ -1682,6 +1771,7 @@ mod wire_tests {
             }
         }
         let dev = Device {
+            locks: LockLamps::default(),
             d: Flaky(Fake::default()),
             commit: None,
             revision: 0,
@@ -1703,11 +1793,37 @@ mod wire_tests {
         assert_eq!(p, vec![vec![12, 1, 0, 0, 86, 0, 255, 128, 0, 255]]);
     }
     #[test]
+    fn smk_zero_x51_maps_left_gui_after_arrows() {
+        struct Zero;
+        impl Transport for Zero {
+            fn get_feature_report(&self, b: &mut [u8]) -> Result<usize> {
+                assert_eq!(b[0], 8);
+                // Array attributes captured on 258A:001A.
+                b.copy_from_slice(&[
+                    8, 87, 0, 0x60, 0xcc, 5, 0, 0xc0, 0xd4, 1, 0, 0x20, 0x4e, 0, 0,
+                    1, 0, 0, 0, 0x20, 0x4e, 0, 0,
+                ]);
+                Ok(b.len())
+            }
+            fn write(&self, _: &[u8]) -> Result<usize> { unreachable!() }
+            fn send_feature_report(&self, _: &[u8]) -> Result<()> { unreachable!() }
+            fn read_timeout(&self, _: &mut [u8], _: i32) -> Result<usize> { unreachable!() }
+        }
+        let kind = identify(0x258a, 0x001a, 1, 0x59, 1)[0];
+        let dev = Device::open(Zero, kind).unwrap();
+        assert_eq!(&dev.map[..77], &CELLS[..77]);
+        assert_eq!(&dev.map[77..86], &CELLS[78..]);
+        assert_eq!(dev.map[86], CELLS[77]);
+        assert_eq!(rgb_hub::keyboards::detected_model(0x258a, 0x001a, "hid", 87), Some("tkl"));
+    }
+
+    #[test]
     fn lamp_report_ids() {
-        for (vid, pid, id) in [(0x258a, 0x0016, 11), (0x258a,0x002a,11),
+        for (vid, pid, id) in [(0x258a, 0x0016, 11), (0x258a, 0x001a, 11), (0x258a,0x002a,11),
             (0x258a,0x001f,11), (0x05ac,0x024f,11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
             let kind = identify(vid, pid, 1, 0x59, 1)[0];
             let dev = Device {
+                locks: LockLamps::default(),
                 d: Fake::default(),
                 commit: None,
                 revision: 0,
@@ -1803,6 +1919,7 @@ mod wire_tests {
 
     fn render(kind: Protocol, n: usize, revision: u8) -> Vec<Vec<u8>> {
         let dev = Device {
+            locks: LockLamps::default(),
             d: Fake::default(),
             commit: Some(Fake::default()),
             revision,
