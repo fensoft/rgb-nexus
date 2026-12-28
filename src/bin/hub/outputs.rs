@@ -105,7 +105,7 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
         }
         (0xcafe, 0x4010, _, 0x59, _) => Lamp(LampProfile::Esp),
         (0x258a, 0x0016 | 0x001a, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
-        (0x258a, 0x002a | 0x001f, _, 0x59, 1) | (0x05ac, 0x024f, _, 0x59, 1) =>
+        (0x258a, 0x002a | 0x001f | 0x013b, _, 0x59, 1) | (0x05ac, 0x024f, _, 0x59, 1) =>
             return vec![Lamp(LampProfile::Smk),Lamp(LampProfile::Standard)],
         (_, _, _, 0x59, 1) => Lamp(LampProfile::Standard),
         (0x31e3, _, _, 0x1337 | 0xff55, _)
@@ -1818,9 +1818,38 @@ mod wire_tests {
     }
 
     #[test]
+    #[ignore = "read-only check of the attached SMK APAYADO K61 attributes"]
+    fn k61_detect_read_only() {
+        let api = HidApi::new().unwrap();
+        let info = api.device_list().find(|d| {
+            (d.vendor_id(), d.product_id(), d.usage_page(), d.usage()) == (0x258a, 0x013b, 0x59, 1)
+                && d.product_string() == Some("SMK APAYADO K61")
+        }).unwrap();
+        let kind = identify(0x258a, 0x013b, info.interface_number(), 0x59, 1)[0];
+        let dev = Device::open(info.open_device(&api).unwrap(), kind).unwrap();
+        assert_eq!(dev.map.len(), 61);
+        assert_eq!(dev.locks.caps, Some(28));
+        let topology = dev.topology(info).unwrap();
+        assert_eq!(topology.model.as_deref(), Some("mini:smk-apayado-k61"));
+    }
+
+    #[test]
+    fn smk_apayado_k61() {
+        assert_eq!(
+            identify(0x258a, 0x013b, 1, 0x59, 1),
+            [Protocol::Lamp(LampProfile::Smk), Protocol::Lamp(LampProfile::Standard)]
+        );
+        assert!(identify(0x258a, 0x013b, 0, 1, 6).is_empty());
+        let model = |driver, n| rgb_hub::keyboards::detected_model(0x258a, 0x013b, driver, n);
+        assert_eq!(model("smk", 61), Some("mini:smk-apayado-k61"));
+        assert_eq!(model("smk", 68), None);
+        assert_eq!(model("hid", 61), None);
+    }
+
+    #[test]
     fn lamp_report_ids() {
         for (vid, pid, id) in [(0x258a, 0x0016, 11), (0x258a, 0x001a, 11), (0x258a,0x002a,11),
-            (0x258a,0x001f,11), (0x05ac,0x024f,11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
+            (0x258a,0x001f,11), (0x258a,0x013b,11), (0x05ac,0x024f,11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
             let kind = identify(vid, pid, 1, 0x59, 1)[0];
             let dev = Device {
                 locks: LockLamps::default(),

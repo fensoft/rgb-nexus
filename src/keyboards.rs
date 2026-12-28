@@ -4,6 +4,7 @@
 /// the protocol handshake succeeded. Never infer a model from a vendor alone.
 pub fn detected_model(vid: u16, pid: u16, driver: &str, count: usize) -> Option<&'static str> {
     Some(match (vid, pid, driver, count) {
+        (0x258a, 0x013b, "smk", 61) => "mini:smk-apayado-k61",
         (0x258a, 0x0016, "hid", 87) => "tkl:smk-x51",
         // SMK Zero has no separate X51 Fn collection.
         (0x258a, 0x001a, "hid", 87) => "tkl",

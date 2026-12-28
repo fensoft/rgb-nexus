@@ -158,9 +158,9 @@ impl<T: Transport> Device<T> {
                 .take(34)
                 .collect::<String>()
         );
-        let model = rgb_hub::keyboards::detected_model(vid, pid, self.kind.id(), leds.len())
-            .filter(|_| self.kind!=Lamp(LampProfile::Smk))
-            .map(String::from);
+        // Distinguish SMK from standard HID and the X51 Fn profile on shared USB IDs.
+        let driver = if self.kind == Lamp(LampProfile::Smk) { "smk" } else { self.kind.id() };
+        let model = rgb_hub::keyboards::detected_model(vid, pid, driver, leds.len()).map(String::from);
         let t = scene::Topology {
             device: NEXT.fetch_add(1, Ordering::Relaxed),
             revision,

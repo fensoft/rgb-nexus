@@ -24,6 +24,7 @@ No driver installation, vendor SDK, OpenRGB server or administrator access is re
 ## Keyboard compatibility
 
 - LampArray: original 87-LED ESP32-S2, or arrays with standard report IDs 1–6.
+- SMK APAYADO K61 (258A:013B) with SMK LampArray firmware: 61 lamps, 60% ANSI layout with Fn on the right. Studio detects the layout automatically. The stock OEM firmware does not provide LampArray.
 - Razer BlackWidow, Huntsman, Ornata, Cynosa and DeathStalker; Wooting One, Two, 60HE and 80HE; SteelSeries Apex 3 and TKL.
 - Logitech G410, G512, G513, G810, G910 and Pro; G213 (five zones).
 - Corsair RGB K65, K68, K70 and K95; K55 RGB (three zones).

@@ -19,6 +19,7 @@ pub fn items() -> Vec<(String, String, String)> {
     let mut v = vec![];
     for (id, title) in [
         ("tkl:smk-x51", "TKL · ZUOYA X51"),
+        ("mini:smk-apayado-k61", "60% · SMK APAYADO K61"),
         ("tkl:wooting-80he", "TKL · Wooting 80HE"),
         ("full:logitech-g513", "100% · Logitech G513"),
         ("full:logitech-g810", "100% · Logitech G810"),
@@ -58,7 +59,7 @@ pub fn shape(id: &str, mut keys: Vec<Key>) -> Vec<Key> {
     let mini = matches!(kind, "mini" | "split60" | "arrows");
     let split = matches!(kind, "split" | "split60");
     let pad = matches!(kind, "full" | "left" | "dense" | "pad" | "macfull");
-    if id == "mini:ansi-61-fn-right" {
+    if matches!(id, "mini:ansi-61-fn-right" | "mini:smk-apayado-k61") {
         // ANSI bottom row: 1.25u modifiers around a 6.25u spacebar, at 45 px/u.
         let edges = [0, 56, 113, 169, 450, 506, 563, 619, 675];
         for (key, span) in keys[76..84].iter_mut().zip(edges.windows(2)) {
@@ -188,6 +189,7 @@ fn detected_models_are_selectable() {
         (0x31e3, "wooting", 126),
         (0x1532, "razer", 132),
         (0x258a, "hid", 87),
+        (0x258a, "smk", 61),
         (0x1038, "steel", 0),
     ] {
         let matches: std::collections::HashSet<_> = (0..=u16::MAX)
