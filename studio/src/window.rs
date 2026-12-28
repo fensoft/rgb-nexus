@@ -47,6 +47,9 @@ slint::slint! {
 
     export component Studio inherits Window {
         title: "RGB Nexus Studio";
+        // Embedded SVG gives winit a stable image cache key for the title bar.
+        out property <image> app-icon: @image-url("../assets/studio.svg");
+        icon: root.app-icon;
         init => { Palette.color-scheme = ColorScheme.dark; }
         background: #101217;
         default-font-size: 15px;

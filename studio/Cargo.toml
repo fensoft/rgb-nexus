@@ -27,7 +27,7 @@ hidparser = "1.0.3"
 md5 = "0.8"
 tiny-skia = "0.11"
 resvg = { version = "0.45.1", default-features = false }
-image = { version = "0.25", default-features = false, features = ["png","jpeg","gif"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","ico"] }
 tree-sitter = "0.25"
 tree-sitter-javascript = "0.23"
 [target.'cfg(target_os = "macos")'.dependencies]

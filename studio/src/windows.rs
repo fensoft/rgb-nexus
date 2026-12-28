@@ -349,6 +349,24 @@ pub fn poll(paused: bool) -> i32 {
     }
 }
 
+unsafe fn set_window_icons(hwnd: HWND) {
+    let dpi = GetDpiForWindow(hwnd);
+    // Let Windows select the matching frame from studio.ico for each surface.
+    for (kind, metric) in [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)] {
+        let size = GetSystemMetricsForDpi(metric, dpi);
+        let image = LoadImageW(
+            GetModuleHandleW(null()),
+            1 as *const u16,
+            IMAGE_ICON,
+            size,
+            size,
+            LR_SHARED,
+        );
+        let image = if image.is_null() { icon() } else { image };
+        SendMessageW(hwnd, WM_SETICON, kind as usize, image as isize);
+    }
+}
+
 pub fn focus(window: &slint::Window) {
     let handle = window.window_handle();
     let Ok(handle) = handle.window_handle() else {
@@ -360,9 +378,7 @@ pub fn focus(window: &slint::Window) {
     let hwnd = raw.hwnd.get() as HWND;
     OWNER.set(hwnd);
     unsafe {
-        let image = icon();
-        SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, image as isize);
-        SendMessageW(hwnd, WM_SETICON, ICON_SMALL as usize, image as isize);
+        set_window_icons(hwnd);
         let dark = 1i32;
         DwmSetWindowAttribute(hwnd, 20, &dark as *const _ as _, size_of::<i32>() as u32);
         if IsIconic(hwnd) != 0 {
@@ -598,6 +614,33 @@ mod tests {
             Some("Game.EXE".into())
         );
         assert_eq!(app_name(""), None);
+    }
+
+    #[test]
+    fn title_and_taskbar_icons_match_window_dpi() {
+        use windows_sys::Win32::Graphics::Gdi::{DeleteObject, GetObjectW, BITMAP};
+        unsafe {
+            let hwnd = controller(&wide("RgbNexusIconTest"));
+            assert!(!hwnd.is_null());
+            set_window_icons(hwnd);
+            for (kind, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+                let handle = SendMessageW(hwnd, WM_GETICON, kind as usize, 0) as HICON;
+                let mut info: ICONINFO = zeroed();
+                assert_ne!(GetIconInfo(handle, &mut info), 0);
+                let mut bitmap: BITMAP = zeroed();
+                let bytes = GetObjectW(
+                    info.hbmColor,
+                    size_of::<BITMAP>() as i32,
+                    std::ptr::from_mut(&mut bitmap).cast(),
+                );
+                DeleteObject(info.hbmColor);
+                DeleteObject(info.hbmMask);
+                assert_ne!(bytes, 0);
+                let expected = GetSystemMetricsForDpi(metric, GetDpiForWindow(hwnd));
+                assert_eq!((bitmap.bmWidth, bitmap.bmHeight), (expected, expected));
+            }
+            DestroyWindow(hwnd);
+        }
     }
 
     #[test]

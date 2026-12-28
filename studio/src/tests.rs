@@ -490,6 +490,22 @@ fn live_library_search_keeps_spaces_and_separates_typing_from_effects() {
 }
 
 #[test]
+fn sidebar_shows_app_icon_before_title() {
+    let (_adapter, ui) = headless_window().unwrap();
+    let app = App::with_state(initial(Profile::default()));
+    let mut session = Session::new(&ui, app);
+    session.draw(&ui);
+    let nodes: Vec<_> = session.model.iter().collect();
+    let title = nodes.iter().find(|n| n.label == "RGB Nexus").unwrap();
+    let icon = ui.get_app_icon();
+    assert!(icon.size().width > 0);
+    assert!(nodes.iter().any(|n| {
+        n.size < 0 && n.bitmap == icon && n.w == n.h
+            && n.x + n.w <= title.x && n.y + n.h / 2 == title.y + title.h / 2
+    }));
+}
+
+#[test]
 fn settings_switches_lighting_navigation_and_effect_header() {
     let mut app = App::with_state(initial(Profile { language: "en".into(), ..Profile::default() }));
     let labels = |app: &App| {

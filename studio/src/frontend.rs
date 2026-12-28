@@ -53,6 +53,7 @@ fn cache_ui_fonts() {
 
 #[derive(Default)]
 pub(super) struct Canvas {
+    pub(super) app_icon: Image,
     pub(super) pixels_per_unit: f32,
     items: RefCell<Vec<Node>>,
     previous: Option<Rc<VecModel<Node>>>,
@@ -519,6 +520,7 @@ impl Session {
         }
         let physical = ui.window().size();
         let canvas = Canvas {
+            app_icon: ui.get_app_icon(),
             pixels_per_unit: (physical.width as f32 / w as f32)
                 .min(physical.height as f32 / h as f32).max(1.),
             previous: Some(self.model.clone()),

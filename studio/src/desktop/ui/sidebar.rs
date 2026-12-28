@@ -101,9 +101,7 @@ impl App {
         let tops = self.layout.tab_tops(manual);
         let effect_name = std::cell::LazyCell::new(|| self.current_effect_name(p));
         c.rect(0, 0, 190, self.layout.h, 0, 0x15191f);
-        for i in 0..3 {
-            c.rect(24 + i * 8, 28 - i * 3, 5, 18 + i * 3, 5, MINT);
-        }
+        c.image_asset(16, 17, 32, 32, c.app_icon.clone());
         c.label(55, 17, 132, 21, WHITE, "RGB Nexus");
         c.rect(24, divider(manual), 142, 1, 0, 0x303740);
         for (i, (icon, name)) in PAGES.into_iter().enumerate() {
