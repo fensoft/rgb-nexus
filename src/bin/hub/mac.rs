@@ -40,6 +40,7 @@ pub fn stop() {
         s.set("native", None);
     }
     POWER.notify_all();
+    OUTPUT_CHANGED.notify_all();
     // Workers remove their entry after releasing the HID handle. Never block
     // application exit indefinitely on an unresponsive driver.
     let deadline = Instant::now() + Duration::from_secs(1);
@@ -65,6 +66,7 @@ pub extern "C" fn suspend(on: bool) {
     let mut s = state();
     s.suspended = on;
     POWER.notify_all();
+    OUTPUT_CHANGED.notify_all();
     if !on {
         s.resumes += 1
     }

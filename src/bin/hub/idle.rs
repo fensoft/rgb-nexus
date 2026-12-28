@@ -27,9 +27,12 @@ impl State {
             generation: self.resumes,
             seconds,
         };
-        if self.idle_percent() != before && self.winner().is_some() {
-            self.received = Some(Instant::now());
-            self.revision += 1;
+        if self.idle_percent() != before {
+            if self.winner().is_some() {
+                self.received = Some(Instant::now());
+                self.revision += 1;
+            }
+            self.output_changed();
         }
     }
 

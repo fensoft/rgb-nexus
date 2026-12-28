@@ -31,13 +31,14 @@ type Color = [u8; 3];
 enum LampProfile {
     Standard,
     Esp,
+    Smk,
     SmkX51,
 }
 
 impl LampProfile {
     fn report(self, id: u8) -> u8 {
         // SMK reserves IDs 1..7 on the shared keyboard interface.
-        if self == Self::SmkX51 {
+        if matches!(self, Self::SmkX51 | Self::Smk) {
             id + 7
         } else {
             id
@@ -101,6 +102,8 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
         }
         (0xcafe, 0x4010, _, 0x59, _) => Lamp(LampProfile::Esp),
         (0x258a, 0x0016, _, 0x59, 1) => Lamp(LampProfile::SmkX51),
+        (0x258a, 0x002a | 0x001f, _, 0x59, 1) | (0x05ac, 0x024f, _, 0x59, 1) =>
+            return vec![Lamp(LampProfile::Smk),Lamp(LampProfile::Standard)],
         (_, _, _, 0x59, 1) => Lamp(LampProfile::Standard),
         (0x31e3, _, _, 0x1337 | 0xff55, _)
             if p & 15 <= 2
@@ -181,15 +184,24 @@ fn identify(v: u16, p: u16, i: i32, page: u16, u: u16) -> Vec<Protocol> {
     vec![kind]
 }
 fn sample(g: &Grid, x: usize, y: usize) -> Color {
+    // Real keys map to themselves, even when explicitly black. Only empty
+    // padding cells inherit the nearest key, with CELLS order breaking ties.
+    static NEAREST: LazyLock<[usize; 132]> = LazyLock::new(|| {
+        std::array::from_fn(|k| {
+            *CELLS
+                .iter()
+                .min_by_key(|&&c| {
+                    (c % 22).abs_diff(k % 22).pow(2) + (c / 22).abs_diff(k / 22).pow(2)
+                })
+                .unwrap()
+        })
+    });
     let k = y.min(5) * 22 + x.min(21);
-    if CELLS.contains(&k) || g[k] != [0; 3] {
-        return g[k];
+    if g[k] == [0; 3] {
+        g[NEAREST[k]]
+    } else {
+        g[k]
     }
-    let closest = CELLS
-        .iter()
-        .min_by_key(|&&c| (c % 22).abs_diff(k % 22).pow(2) + (c / 22).abs_diff(k / 22).pow(2))
-        .unwrap();
-    g[*closest]
 }
 #[cfg(not(windows))]
 fn rog_board() -> bool {
@@ -508,6 +520,12 @@ impl<T: Transport> Device<T> {
             revision,
         })
     }
+    fn lamp_control(&self, autonomous: bool) -> Result<()> {
+        let Protocol::Lamp(profile) = self.kind else {
+            return Err("not a LampArray".into());
+        };
+        feature(&self.d, &[profile.report(6), u8::from(autonomous)])
+    }
     fn activate(&self) -> Result<()> {
         let d = &self.d;
         match self.kind {
@@ -537,7 +555,7 @@ impl<T: Transport> Device<T> {
                 packet(d, &[0x41, 1])?;
                 wait(2)
             }
-            Protocol::Lamp(profile) => feature(d, &[profile.report(6), 0])?,
+            Protocol::Lamp(_) => self.lamp_control(false)?,
             Protocol::Wooting(_) => {
                 feature(d, &[0, 0xd0, 0xda, 33, 0, 0, 0, 0])?;
                 wait(50)
@@ -578,18 +596,15 @@ impl<T: Transport> Device<T> {
                 let _ = packet(&self.d, &[128, 1, 2, 0]);
             }
             Protocol::Peripheral("node", _) => {
-                let ch = lighting::options("node")["channel"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .min(1) as u8;
+                let ch = lighting::strip("node").channel.min(1);
                 let _ = packet(&self.d, &[0x38, ch, 1]);
                 let _ = packet(&self.d, &[0x33, 255]);
             }
             Protocol::Corsair(_) => {
                 let _ = packet(&self.d, &[7, 4, 1]);
             }
-            Protocol::Lamp(profile) => {
-                let _ = feature(&self.d, &[profile.report(6), 1]);
+            Protocol::Lamp(_) => {
+                let _ = self.lamp_control(true);
             }
             Protocol::Qmk => {
                 let _ = qmk(&self.d, &self.restore);
@@ -806,7 +821,7 @@ impl<T: Transport> Device<T> {
                         });
                         p[j + 3] = 255
                     }
-                    if profile == LampProfile::SmkX51 {
+                    if matches!(profile, LampProfile::Smk | LampProfile::SmkX51) {
                         wait(2);
                     }
                     feature(d, &p)
@@ -987,21 +1002,35 @@ fn stream(
     let mut check = Instant::now();
     let x51 = device.kind == Protocol::Lamp(LampProfile::SmkX51) && device.map.len() == 87;
     let mut history = X51History::default();
+    let mut autonomous = false;
     loop {
-        let (sample, (mut native, probe), canvas) = {
+        let (sample, (mut native, probe), canvas, epoch, local) = {
             let mut s = state();
             if stop.load(Ordering::Relaxed) || s.suspended || s.resumes != generation {
                 break;
             }
-            let direct = s.canvas_colors(key);
-            let canvas = direct.0.is_some();
-            let colors = if canvas {
-                direct
+            if s.lamp_autonomous(key) {
+                // Suppress every source, including native frames and calibration.
+                // Keep the worker alive for health checks and host-mode resume.
+                (None, (None, None), false, s.output_epoch, true)
             } else {
-                topology.map_or((None, None), |t| s.native_colors(t.device, Instant::now()))
-            };
-            (s.read_frame(key), colors, canvas)
+                let direct = s.canvas_colors(key);
+                let canvas = direct.0.is_some();
+                let colors = if canvas {
+                    direct
+                } else {
+                    topology.map_or((None, None), |t| s.native_colors(t.device, Instant::now()))
+                };
+                (s.read_frame(key), colors, canvas, s.output_epoch, false)
+            }
         };
+        if local && !autonomous {
+            device.lamp_control(true)?;
+            last = None;
+            previous = None;
+            history = X51History::default();
+        }
+        autonomous = local;
         let (grid, stamp) = sample.unzip();
         let g = grid.map(|frame| {
             if canvas {
@@ -1021,10 +1050,10 @@ fn stream(
         let keepalive = matches!(device.kind, Protocol::Peripheral("a1", _))
             || matches!(device.kind, Protocol::Peripheral("node", _))
                 && last_send.elapsed() >= Duration::from_secs(1);
-        if native != previous
+        let changed = native != previous
             || (native.is_none() && g != last)
-            || (g.is_some() && (keepalive || history.refresh_due(Instant::now())))
-        {
+            || (g.is_some() && (keepalive || history.refresh_due(Instant::now())));
+        if changed {
             if let Some(frame) = g {
                 if last.is_none() {
                     device.activate()?
@@ -1067,7 +1096,28 @@ fn stream(
             }
         }
         let interval = device.interval.max(lighting::interval(device.kind.id()));
-        wait_frame(interval, generation);
+        // After an unchanged sample the preceding transfer has already
+        // observed its minimum delay. Sleep until new work, with a bounded
+        // timeout for health checks. Probes and keepalives run on a clock.
+        if !changed
+            && probe.is_none()
+            && !history.partial
+            && interval < 250
+            && !matches!(device.kind, Protocol::Peripheral("a1" | "node", _))
+        {
+            drop(
+                OUTPUT_CHANGED
+                    .wait_timeout_while(state(), Duration::from_millis(250), |s| {
+                        s.output_epoch == epoch
+                            && s.resumes == generation
+                            && !s.suspended
+                            && !stop.load(Ordering::Relaxed)
+                    })
+                    .unwrap(),
+            );
+        } else {
+            wait_frame(interval, generation);
+        }
     }
     if last.is_some() {
         device.release()
@@ -1075,11 +1125,12 @@ fn stream(
     Ok(())
 }
 struct Worker {
+    usb: (u16,u16),
     stop: Arc<AtomicBool>,
     handle: thread::JoinHandle<()>,
     choices: Vec<Protocol>,
 }
-fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
+fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)) -> Worker {
     let allowed = choices.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let quit = stop.clone();
@@ -1183,6 +1234,7 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>) -> Worker {
     };
     let handle = builder.spawn(run).expect("spawn USB output worker");
     Worker {
+        usb,
         stop,
         handle,
         choices,
@@ -1258,6 +1310,11 @@ pub fn run() {
                 }
             }
         }
+        state().configure_lamps(&config);
+        let maintenance = rgb_hub::keyboards::firmware_target();
+        if maintenance.is_none() {
+            state().firmware_released = None;
+        }
         lighting::refresh(&config);
         let mut seen = HashSet::new();
         let mut detected = HashSet::new();
@@ -1315,7 +1372,15 @@ pub fn run() {
                 }
                 api
             };
+            // X77 ANSI and the X51 share 258A:0016 and 87 lamps. Only
+            // the X51 release exposes the separate Fn collection.
+            let x51_input = api.device_list().any(|d|
+                (d.vendor_id(),d.product_id(),d.usage_page(),d.usage())==(0x258a,0x0016,0xff51,1));
             for info in api.device_list() {
+                let usb=(info.vendor_id(),info.product_id());
+                if maintenance == Some(usb) {
+                    continue;
+                }
                 let mut candidates = identify(
                     info.vendor_id(),
                     info.product_id(),
@@ -1324,6 +1389,9 @@ pub fn run() {
                     info.usage(),
                 );
                 for k in &mut candidates {
+                    if *k==Protocol::Lamp(LampProfile::SmkX51) && !x51_input {
+                        *k=Protocol::Lamp(LampProfile::Smk);
+                    }
                     detected.insert(k.id());
                     if let Protocol::Peripheral("sense" | "ds4", bt) = k {
                         *bt = matches!(info.bus_type(), hidapi::BusType::Bluetooth);
@@ -1350,7 +1418,7 @@ pub fn run() {
                 {
                     continue;
                 }
-                workers.insert(path.clone(), worker(api.clone(), path, choices));
+                workers.insert(path.clone(), worker(api.clone(), path, choices,usb));
             }
         }
         state().detected = detected;
@@ -1368,6 +1436,7 @@ pub fn run() {
             }
         });
         retry.retain(|p, _| seen.contains(p));
+        state().firmware_released = maintenance.filter(|usb|!workers.values().any(|w|w.usb==*usb));
         wait(900)
     }
 }
@@ -1529,6 +1598,19 @@ mod wire_tests {
         }
     }
     #[test]
+    fn x51_firmware_mode_uses_lamparray_control() {
+        let dev = Device {
+            d: Fake::default(), commit: None, revision: 0,
+            kind: Protocol::Lamp(LampProfile::SmkX51),
+            map: CELLS.to_vec(), restore: vec![], interval: 20,
+        };
+        dev.lamp_control(true).unwrap();
+        dev.activate().unwrap();
+        let packets = dev.d.0.take();
+        assert_eq!(&packets[0][..2], &[13, 1]);
+        assert_eq!(&packets[1][..2], &[13, 0]);
+    }
+    #[test]
     fn x51_delta_preserves_indices_black_and_final_commit() {
         let dev = Device {
             d: Fake::default(),
@@ -1622,7 +1704,8 @@ mod wire_tests {
     }
     #[test]
     fn lamp_report_ids() {
-        for (vid, pid, id) in [(0x258a, 0x0016, 11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
+        for (vid, pid, id) in [(0x258a, 0x0016, 11), (0x258a,0x002a,11),
+            (0x258a,0x001f,11), (0x05ac,0x024f,11), (0xcafe, 0x4010, 4), (1, 2, 4)] {
             let kind = identify(vid, pid, 1, 0x59, 1)[0];
             let dev = Device {
                 d: Fake::default(),

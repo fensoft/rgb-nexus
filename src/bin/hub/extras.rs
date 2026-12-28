@@ -58,29 +58,39 @@ fn sony(sense: bool, bt: bool, c: Color) -> Vec<u8> {
     }
     b
 }
+fn strip_colors<'a>(
+    strip: lighting::Strip,
+    g: &Grid,
+    native: Option<&'a [Color]>,
+    scratch: &'a mut [Color],
+) -> &'a [Color] {
+    if let Some(px) = native {
+        return &px[..px.len().min(scratch.len())];
+    }
+    let colors = strip.colors(g, scratch.len());
+    let out = &mut scratch[..colors.len()];
+    for (dst, rgb) in out.iter_mut().zip(colors) {
+        *dst = rgb;
+    }
+    out
+}
+
 pub(super) fn send(
     d: &impl Transport,
-    id: &str,
+    id: &'static str,
     bt: bool,
     g: &Grid,
     native: Option<&[Color]>,
 ) -> Result<()> {
     let pixel = |i: usize, n| native.map_or_else(|| zone(g, i, n), |px| px[i]);
-    let c = pixel(0, 1);
-    let [r, green, b] = c;
-    let cfg = lighting::options(id);
-    let channel = |max: u8| cfg["channel"].as_u64().unwrap_or(0).min(max as u64) as u8;
-    let pixels = |max| {
-        native.map_or_else(
-            || lighting::pixels(g, &cfg, max),
-            |px| px[..px.len().min(max)].to_vec(),
-        )
-    };
+    let cfg = lighting::strip(id);
+    let channel = |max: u8| cfg.channel.min(max);
+    let mut scratch = [[0; 3]; 120];
     match id {
-        "sense" | "ds4" => write(d, &sony(id == "sense", bt, c)),
+        "sense" | "ds4" => write(d, &sony(id == "sense", bt, pixel(0, 1))),
         "a1" => {
             let mut rgb = [0; 180];
-            let px = pixels(60);
+            let px = strip_colors(cfg, g, native, &mut scratch[..60]);
             rgb[..px.len() * 3].copy_from_slice(px.as_flattened());
             a1_frame(d, 1 << channel(2), 0, &rgb)
         }
@@ -112,8 +122,12 @@ pub(super) fn send(
             }
             Ok(())
         }
-        "mp750" => packet(d, &[1, 4, r, green, b, 0]),
+        "mp750" => {
+            let [r, green, b] = pixel(0, 1);
+            packet(d, &[1, 4, r, green, b, 0])
+        }
         "viper" => {
+            let [r, green, b] = pixel(0, 1);
             feature(d, &razer(63, 15, 3, 8, &[0, 0, 0, 0, 0, r, green, b]))?;
             feature(d, &razer(63, 15, 2, 12, &[0, 0, 8, 0, 0, 0]))
         }
@@ -148,7 +162,10 @@ pub(super) fn send(
         "node" => {
             let ch = channel(1);
             packet(d, &[0x38, ch, 2])?;
-            for (i, chunk) in pixels(120).chunks(50).enumerate() {
+            for (i, chunk) in strip_colors(cfg, g, native, &mut scratch)
+                .chunks(50)
+                .enumerate()
+            {
                 for plane in 0..3 {
                     let mut data = vec![0x32, ch, (i * 50) as u8, chunk.len() as u8, plane];
                     data.extend(chunk.iter().map(|px| px[plane as usize]));
@@ -159,7 +176,10 @@ pub(super) fn send(
         }
         "nzxt" => {
             let mask = 1 << channel(3);
-            for (i, chunk) in pixels(40).chunks(20).enumerate() {
+            for (i, chunk) in strip_colors(cfg, g, native, &mut scratch[..40])
+                .chunks(20)
+                .enumerate()
+            {
                 let mut data = [0; 64];
                 data[..3].copy_from_slice(&[0x22, 16 + i as u8, mask]);
                 for (dst, [r, g, b]) in data[4..].chunks_exact_mut(3).zip(chunk) {
@@ -173,7 +193,7 @@ pub(super) fn send(
             write(d, &apply)
         }
         "aura" => {
-            let leds = pixels(120);
+            let leds = strip_colors(cfg, g, native, &mut scratch);
             for (i, chunk) in leds.chunks(20).enumerate() {
                 let mut data = [0; 65];
                 let apply = if i * 20 + chunk.len() == leds.len() {
@@ -195,7 +215,7 @@ pub(super) fn send(
         }
         "uni" => {
             let ch = channel(3);
-            let n = cfg["fans"].as_u64().unwrap_or(1).clamp(1, 4) as u8;
+            let n = cfg.fans;
             write(d, &[224, 16, 50, ch * 16 + n, 0, 0, 0, 0, 0, 0, 0])?;
             let mut data = [0; 194];
             data[..2].copy_from_slice(&[224, 48 + ch]);

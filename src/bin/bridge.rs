@@ -31,12 +31,16 @@ const BLACK: Grid = [[0; 3]; 132];
 #[derive(Default)]
 struct State {
     surfaces: HashMap<diagnostics::Key, rgb_hub::scene::Surface>,
+    autonomous_hid: std::collections::HashSet<String>,
+    firmware_released: Option<(u16,u16)>,
     keyboards: Vec<Topology>,
     native: Vec<DeviceFrame>,
     probe: Option<(u64, usize, Instant, Instant)>,
     sources: Vec<(String, Grid)>,
     diagnostics: diagnostics::Outputs,
     revision: u64,
+    // Unlike the diagnostics revision, also changes on release and remapping.
+    output_epoch: u64,
     studio_frames: u64,
     received: Option<Instant>,
     cells: Vec<usize>,
@@ -55,6 +59,23 @@ struct State {
     idle: idle::Idle,
 }
 impl State {
+    fn lamp_autonomous(&self, key: diagnostics::Key) -> bool {
+        key.0 == "hid" && !self.autonomous_hid.is_empty()
+            && self.surfaces.get(&key).is_some_and(|s| self.autonomous_hid.contains(&s.binding))
+    }
+
+    fn configure_lamps(&mut self, config: &Value) {
+        let next = serde_json::from_value(config["autonomousHid"].clone()).unwrap_or_default();
+        if self.autonomous_hid != next {
+            self.autonomous_hid = next;
+            self.output_changed();
+        }
+    }
+    fn output_changed(&mut self) {
+        self.output_epoch = self.output_epoch.wrapping_add(1);
+        OUTPUT_CHANGED.notify_all();
+    }
+
     fn submit(&mut self, mut batch: Batch) {
         if self.suspended || !batch.valid() {
             return;
@@ -86,6 +107,7 @@ impl State {
         if changed && rev == self.revision && self.winner().is_some_and(|v| v.0 == "native") {
             self.received = Some(now);
             self.revision += 1;
+            self.output_changed();
         }
     }
 
@@ -144,6 +166,7 @@ impl State {
             if self.received.is_some() {
                 self.revision += 1;
             }
+            self.output_changed();
         }
     }
     fn read_frame(&mut self, key: diagnostics::Key) -> Option<(Grid, Option<Instant>)> {
@@ -173,6 +196,8 @@ impl State {
     }
     fn status(&self) -> Value {
         let w = self.winner();
+        let local = self.surfaces.keys().filter(|key| self.lamp_autonomous(**key)).count();
+        let active = |id: &&str| *id != "hid" || self.outputs["hid"] > local;
         let a = w.map(|v| match v.0.as_str() {
             "native" if cfg!(target_os = "macos") => "desktop",
             "native" => "rust",
@@ -180,6 +205,8 @@ impl State {
         });
         json!({
             "effectsVersion":2, "keyboards":self.keyboards,
+            "autonomousHid": self.autonomous_hid,
+            "firmwareReleased": self.firmware_released,
             "surfaces":self.surfaces.values().collect::<Vec<_>>(),
             "diagnostics": self.diagnostics.snapshot(Instant::now()),
             "studioFrames": self.studio_frames,
@@ -189,8 +216,8 @@ impl State {
             "gameName": a.and_then(|k| self.names.get(k)).map(String::as_str).unwrap_or(""),
             "gauges": if a == Some("ambient") { self.gauges.clone() } else { json!({}) },
             "sources": self.sources.iter().map(|v| &v.0).collect::<Vec<_>>(),
-            "usb": self.outputs.keys().any(|id| !outputs::lighting::remote(id)),
-            "outputActive": !self.outputs.is_empty(),
+            "usb": self.outputs.keys().any(|id| active(id) && !outputs::lighting::remote(id)),
+            "outputActive": self.outputs.keys().any(active),
             "detected": self.detected, "outputs": self.outputs,
             "outputNotes": self.output_notes, "outputErrors": self.errors, "cells": self.cells,
             "broker": self.broker, "delivered": self.delivered, "failures": self.failures,
@@ -200,6 +227,9 @@ impl State {
 }
 static HUB: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 static POWER: std::sync::Condvar = std::sync::Condvar::new();
+// Keep frame notifications separate: a new frame must not interrupt a
+// device's minimum post-write delay or wake network keepalive timers.
+static OUTPUT_CHANGED: std::sync::Condvar = std::sync::Condvar::new();
 fn wait_frame(ms: u64, generation: u64) {
     drop(
         POWER
@@ -240,6 +270,7 @@ unsafe extern "system" fn power(
         _ => {}
     }
     POWER.notify_all();
+    OUTPUT_CHANGED.notify_all();
     0
 }
 #[cfg(windows)]
@@ -266,6 +297,50 @@ fn main() {
     thread::spawn(move || rest::serve(server));
     outputs::run()
 }
+#[test]
+fn x51_mode_is_per_hid_binding_and_wakes_workers() {
+    let mut hub = State::default();
+    for (family, id, binding) in [("hid",1,"a"),("hid",2,"b"),("lamp",3,"a")] {
+        hub.surfaces.insert((family,id), rgb_hub::scene::Surface {
+            device: rgb_hub::scene::CANVAS_ID + id, revision:1, keyboard: Some(id),
+            family:family.into(), binding:binding.into(), count:87, columns:87,
+            serpentine:false, shape:rgb_hub::scene::Shape::Keys, region: Default::default(), gain:100,
+        });
+    }
+    hub.configure_lamps(&json!({"autonomousHid":["a"]}));
+    assert!(hub.lamp_autonomous(("hid",1)));
+    assert!(!hub.lamp_autonomous(("hid",2)));
+    assert!(!hub.lamp_autonomous(("lamp",3)));
+    hub.outputs.insert("hid", 2);
+    assert_eq!(hub.status()["outputActive"], true);
+    hub.configure_lamps(&json!({"autonomousHid":["a","b"]}));
+    assert_eq!(hub.status()["outputActive"], false);
+    assert_eq!(hub.status()["usb"], false);
+    let epoch = hub.output_epoch;
+    hub.configure_lamps(&json!({}));
+    assert_ne!(hub.output_epoch, epoch);
+    assert!(!hub.lamp_autonomous(("hid",1)));
+}
+
+#[test]
+fn usb_wait_tracks_changes_not_duplicate_heartbeats() {
+    let mut hub = State::default();
+    hub.set("rust", Some(BLACK));
+    let first = hub.output_epoch;
+    hub.set("rust", Some(BLACK));
+    assert_eq!(hub.output_epoch, first);
+    hub.set("sdk", Some([[1; 3]; 132]));
+    let game = hub.output_epoch;
+    assert_ne!(game, first);
+    hub.set("rust", Some([[2; 3]; 132]));
+    assert_eq!(hub.output_epoch, game);
+    hub.set("sdk", None);
+    let resumed = hub.output_epoch;
+    assert_ne!(resumed, game);
+    hub.set("rust", None);
+    assert_ne!(hub.output_epoch, resumed);
+}
+
 #[test]
 fn idle_defaults_and_sleep_override_the_game_level() {
     let mut hub = State::default();

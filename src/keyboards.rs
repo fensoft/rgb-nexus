@@ -115,6 +115,29 @@ pub fn enabled(config: &serde_json::Value, id: &str) -> bool {
     config[id].as_bool().unwrap_or(true)
 }
 
+pub fn firmware_directory() -> std::path::PathBuf {
+    settings_path().with_file_name("firmware")
+}
+
+// Hold one OS lease across discovery, ISP, verification and possible recovery.
+// The target lives beside the lock: Windows disallows reading a locked file.
+pub fn acquire_firmware(usb:(u16,u16))->std::io::Result<std::fs::File>{
+    let dir=firmware_directory();
+    std::fs::create_dir_all(&dir)?;
+    let lease=std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true)
+        .open(dir.join("maintenance.lock"))?;
+    lease.try_lock()?;
+    std::fs::write(dir.join("target.json"),serde_json::to_vec(&usb)?)?;
+    Ok(lease)
+}
+
+pub fn firmware_target()->Option<(u16,u16)>{
+    let dir=firmware_directory();
+    let f=std::fs::OpenOptions::new().read(true).write(true).open(dir.join("maintenance.lock")).ok()?;
+    if !matches!(f.try_lock(),Err(std::fs::TryLockError::WouldBlock)){return None;}
+    serde_json::from_slice(&std::fs::read(dir.join("target.json")).ok()?).ok()
+}
+
 pub fn group(index: usize) -> &'static [Family] {
     let usb = FAMILIES.iter().position(|f| f.id == "sense").unwrap();
     let lan = FAMILIES.iter().position(|f| f.id == "wled").unwrap();

@@ -138,10 +138,18 @@ impl<T: Transport> Device<T> {
                     | 1,
             )
         });
-        let product = info
+        let reported = info
             .product_string()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(self.kind.id());
+        let product = match (self.kind,vid,pid,leds.len()) {
+            (Lamp(LampProfile::Smk),0x258a,0x0016,88)=>"CIY X77 ISO",
+            (Lamp(LampProfile::Smk),0x258a,0x0016,87)=>"CIY X77 / ZUOYA X51",
+            (Lamp(LampProfile::Smk),0x258a,0x002a,61)=>"E-YOOSO Z11",
+            (Lamp(LampProfile::Smk),0x258a,0x001f,87)=>"Genesis Thor 300",
+            (Lamp(LampProfile::Smk),0x05ac,0x024f,64)=>"NuPhy Air60 v1",
+            _=>reported,
+        };
         let name = format!(
             "{} · {vid:04X}:{pid:04X}",
             product
@@ -151,6 +159,7 @@ impl<T: Transport> Device<T> {
                 .collect::<String>()
         );
         let model = rgb_hub::keyboards::detected_model(vid, pid, self.kind.id(), leds.len())
+            .filter(|_| self.kind!=Lamp(LampProfile::Smk))
             .map(String::from);
         let t = scene::Topology {
             device: NEXT.fetch_add(1, Ordering::Relaxed),

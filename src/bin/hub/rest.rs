@@ -130,7 +130,12 @@ pub fn serve(server: Server) {
             state().set("desktop", None);
             desktop = None
         }
-        let Ok(Some(mut r)) = server.recv_timeout(Duration::from_millis(250)) else {
+        let request = if sessions.is_empty() && desktop.is_none() {
+            server.recv().map(Some)
+        } else {
+            server.recv_timeout(Duration::from_millis(250))
+        };
+        let Ok(Some(mut r)) = request else {
             continue;
         };
         let Some(raw) = body(&mut r) else {
@@ -266,7 +271,14 @@ pub fn ambient() {
         .names
         .insert("ambient".into(), "Ghost Recon Breakpoint".into());
     loop {
-        if let Ok(Some(mut r)) = server.recv_timeout(Duration::from_millis(40)) {
+        // The first game event starts the animation clock. Until then,
+        // block on the socket instead of polling an empty scene at 25 Hz.
+        let request = if until == 0. && pid == 0 {
+            server.recv().map(Some)
+        } else {
+            server.recv_timeout(Duration::from_millis(40))
+        };
+        if let Ok(Some(mut r)) = request {
             if r.headers()
                 .iter()
                 .any(|h| h.field.equiv("Origin") || h.field.equiv("Transfer-Encoding"))
@@ -367,7 +379,10 @@ pub fn ambient() {
                 }
             }
         }
-        if until == 0. || (pid == 0 && now >= until) || !enabled {
+        if pid == 0 && now >= until {
+            until = 0.;
+        }
+        if until == 0. || !enabled {
             state().set("ambient", None);
             continue;
         }

@@ -11,12 +11,29 @@ static SETTINGS: LazyLock<Mutex<Value>> =
 static RUNNING: LazyLock<
     Mutex<HashMap<&'static str, (Value, Arc<AtomicBool>, thread::JoinHandle<()>)>>,
 > = LazyLock::new(Default::default);
-pub(super) fn options(id: &str) -> Value {
-    SETTINGS.lock().unwrap()[id].clone()
-}
-fn mapping(id: &str) -> Value {
-    let all = SETTINGS.lock().unwrap();
-    merged(&all, id)
+static SETTINGS_VERSION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+// Each output thread normally handles just one device. Never hold the
+// settings lock while sampling LEDs or communicating with a device.
+fn with_plan<R>(id: &'static str, use_plan: impl FnOnce(&OutputPlan) -> R) -> R {
+    thread_local! {
+        static PLAN: std::cell::RefCell<Option<(&'static str, usize, OutputPlan)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    PLAN.with_borrow_mut(|slot| {
+        let version = SETTINGS_VERSION.load(Ordering::Acquire);
+        if slot
+            .as_ref()
+            .is_none_or(|(key, rev, _)| *key != id || *rev != version)
+        {
+            *slot = Some((
+                id,
+                version,
+                OutputPlan::compile(&SETTINGS.lock().unwrap(), id),
+            ));
+        }
+        use_plan(&slot.as_ref().unwrap().2)
+    })
 }
 fn merged(all: &Value, id: &str) -> Value {
     let mut m = all["mapping"].clone();
@@ -126,21 +143,75 @@ fn refresh_surfaces(all: &Value) {
     if !invalid.is_empty() {
         s.native.retain(|d| !invalid.contains(&d.device));
     }
+    s.output_changed();
 }
-pub(super) fn interval(id: &str) -> u64 {
-    let cfg = SETTINGS.lock().unwrap();
-    let fps = cfg[id]["mapping"]["fps"]
-        .as_u64()
-        .or_else(|| cfg["mapping"]["fps"].as_u64());
-    fps.map_or(0, |f| 1000 / f.clamp(1, 200))
+struct OutputPlan {
+    interval: u64,
+    average: bool,
+    coords: Option<[u8; 132]>,
+    gain: Option<[u8; 256]>,
+    strip: Strip,
 }
-pub(super) fn mapped(id: &str, g: &Grid) -> Grid {
-    transform(g, &mapping(id))
+
+impl OutputPlan {
+    fn compile(all: &Value, id: &str) -> Self {
+        let mut m = merged(all, id);
+        let fps = all[id]["mapping"]["fps"]
+            .as_u64()
+            .or_else(|| all["mapping"]["fps"].as_u64());
+        let gain = m["brightness"].as_f64().unwrap_or(100.).clamp(0., 100.) / 100.;
+        let average = m["mode"] == "average";
+        let remap = m["mirror"] == true
+            || m["rotation"].as_i64().unwrap_or(0) != 0
+            || [("x", 0.), ("y", 0.), ("width", 1.), ("height", 1.)]
+                .iter()
+                .any(|&(k, d)| m[k].as_f64().unwrap_or(d) != d);
+        let coords = (!average && remap).then(|| {
+            // Non-black tags keep padding cells addressable during compilation.
+            m["brightness"] = json!(100);
+            transform(&std::array::from_fn(|i| [i as u8, 1, 1]), &m).map(|p| p[0])
+        });
+        Self {
+            interval: fps.map_or(0, |f| 1000 / f.clamp(1, 200)),
+            average,
+            coords,
+            gain: (gain != 1.).then(|| std::array::from_fn(|v| (v as f64 * gain).round() as u8)),
+            strip: Strip::new(&all[id]),
+        }
+    }
+
+    fn mapped(&self, g: &Grid) -> Grid {
+        if self.average {
+            let rgb = zone(g, 0, 1);
+            return [self
+                .gain
+                .as_ref()
+                .map_or(rgb, |lut| rgb.map(|v| lut[v as usize])); 132];
+        }
+        if self.coords.is_none() && self.gain.is_none() {
+            return *g;
+        }
+        std::array::from_fn(|i| {
+            let src = self.coords.as_ref().map_or(i, |cells| cells[i] as usize);
+            let rgb = sample(g, src % 22, src / 22);
+            self.gain
+                .as_ref()
+                .map_or(rgb, |lut| rgb.map(|v| lut[v as usize]))
+        })
+    }
 }
-pub(super) fn map_native(id: &str, t: &Topology, colors: &mut [Color]) {
-    let mut m = mapping(id);
-    let gain = m["brightness"].as_f64().unwrap_or(100.).clamp(0., 100.) / 100.;
-    if m["mode"] == "average" {
+
+pub(super) fn interval(id: &'static str) -> u64 {
+    with_plan(id, |plan| plan.interval)
+}
+pub(super) fn mapped(id: &'static str, g: &Grid) -> Grid {
+    with_plan(id, |plan| plan.mapped(g))
+}
+pub(super) fn map_native(id: &'static str, t: &Topology, colors: &mut [Color]) {
+    with_plan(id, |plan| map_native_plan(plan, t, colors));
+}
+fn map_native_plan(plan: &OutputPlan, t: &Topology, colors: &mut [Color]) {
+    if plan.average {
         let mut sum = [0usize; 3];
         for rgb in colors.iter() {
             for (v, c) in sum.iter_mut().zip(rgb) {
@@ -149,21 +220,13 @@ pub(super) fn map_native(id: &str, t: &Topology, colors: &mut [Color]) {
         }
         let n = colors.len();
         colors.fill(sum.map(|v| (v / n) as u8));
-    } else if m["mirror"] == true
-        || m["rotation"].as_i64().unwrap_or(0) != 0
-        || [("x", 0.), ("y", 0.), ("width", 1.), ("height", 1.)]
-            .iter()
-            .any(|&(k, d)| m[k].as_f64().unwrap_or(d) != d)
-    {
-        // Use the existing region/rotation transform to look up source coordinates.
-        m["brightness"] = json!(100);
-        let coords = transform(&std::array::from_fn(|i| [i as u8, 1, 1]), &m);
+    } else if let Some(coords) = &plan.coords {
         let mut lookup = [None; 132];
         for (&(_, cell), &color) in t.leds.iter().zip(colors.iter()) {
             lookup[cell as usize] = Some(color);
         }
         for (&(_, cell), dst) in t.leds.iter().zip(colors.iter_mut()) {
-            let target = coords[cell as usize][0] as usize;
+            let target = coords[cell as usize] as usize;
             if target != cell as usize {
                 let source = lookup[target].unwrap_or_else(|| {
                     let near = t
@@ -182,9 +245,9 @@ pub(super) fn map_native(id: &str, t: &Topology, colors: &mut [Color]) {
             }
         }
     }
-    if gain != 1. {
+    if let Some(lut) = &plan.gain {
         for c in colors.as_flattened_mut() {
-            *c = (*c as f64 * gain).round() as u8;
+            *c = lut[*c as usize];
         }
     }
 }
@@ -229,15 +292,39 @@ fn transform(g: &Grid, m: &Value) -> Grid {
         .map(|v| (v as f64 * gain).round() as u8)
     })
 }
-pub(super) fn pixels(g: &Grid, c: &Value, max: usize) -> Vec<Color> {
-    let n = c["leds"].as_u64().unwrap_or(1).clamp(1, max as u64) as usize;
-    let cols = c["columns"].as_u64().unwrap_or(n as u64).clamp(1, n as u64) as usize;
-    let rows = n.div_ceil(cols);
-    (0..n)
-        .map(|i| {
+#[derive(Clone, Copy)]
+pub(super) struct Strip {
+    pub channel: u8,
+    pub fans: u8,
+    leds: usize,
+    cols: usize,
+    serpentine: bool,
+}
+pub(super) fn strip(id: &'static str) -> Strip {
+    with_plan(id, |plan| plan.strip)
+}
+impl Strip {
+    fn new(c: &Value) -> Self {
+        let leds = c["leds"].as_u64().unwrap_or(1).clamp(1, 4096) as usize;
+        Self {
+            channel: c["channel"].as_u64().unwrap_or(0).min(255) as u8,
+            fans: c["fans"].as_u64().unwrap_or(1).clamp(1, 4) as u8,
+            leds,
+            cols: c["columns"]
+                .as_u64()
+                .unwrap_or(leds as u64)
+                .clamp(1, leds as u64) as usize,
+            serpentine: c["serpentine"] == true,
+        }
+    }
+    pub(super) fn colors(self, g: &Grid, max: usize) -> impl ExactSizeIterator<Item = Color> + '_ {
+        let n = self.leds.min(max);
+        let cols = self.cols.min(n);
+        let rows = n.div_ceil(cols);
+        (0..n).map(move |i| {
             let row = i / cols;
             let mut col = i % cols;
-            if row % 2 == 1 && c["serpentine"] == true {
+            if row % 2 == 1 && self.serpentine {
                 col = cols - 1 - col
             }
             let x = 1 + col * 16 / (cols - 1).max(1);
@@ -253,7 +340,10 @@ pub(super) fn pixels(g: &Grid, c: &Value, max: usize) -> Vec<Color> {
                 sample(g, x, row * 5 / (rows - 1))
             }
         })
-        .collect()
+    }
+}
+pub(super) fn pixels(g: &Grid, c: &Value, max: usize) -> Vec<Color> {
+    Strip::new(c).colors(g, max).collect()
 }
 pub(super) fn refresh(enabled_ids: &Value) {
     let path = settings_path();
@@ -278,6 +368,7 @@ pub(super) fn refresh(enabled_ids: &Value) {
     state().errors.remove("settings");
     if *SETTINGS.lock().unwrap() != new {
         *SETTINGS.lock().unwrap() = new.clone();
+        SETTINGS_VERSION.fetch_add(1, Ordering::Release);
         refresh_surfaces(&new);
     }
     let mut workers = RUNNING.lock().unwrap();
@@ -342,6 +433,80 @@ pub(super) fn refresh(enabled_ids: &Value) {
         workers.insert(id, (cfg.clone(), stop, task));
     }
 }
+#[test]
+fn plan_cache_tracks_device_and_settings_version() {
+    // Isolate this fixture from the real output IDs used by the wire tests.
+    let update = |fps| {
+        let mut settings = SETTINGS.lock().unwrap();
+        settings["test-cache-a"] = json!({"mapping":{"fps":fps}});
+        settings["test-cache-b"] = json!({"mapping":{"fps":20}});
+        SETTINGS_VERSION.fetch_add(1, Ordering::Release);
+    };
+    update(10);
+    assert_eq!(interval("test-cache-a"), 100);
+    assert_eq!(interval("test-cache-b"), 50);
+    assert_eq!(interval("test-cache-a"), 100);
+    update(25);
+    assert_eq!(interval("test-cache-a"), 40);
+    let mut settings = SETTINGS.lock().unwrap();
+    let obj = settings.as_object_mut().unwrap();
+    obj.remove("test-cache-a");
+    obj.remove("test-cache-b");
+    SETTINGS_VERSION.fetch_add(1, Ordering::Release);
+}
+
+#[test]
+fn compiled_mapping_preserves_black_cells_overrides_and_sampling() {
+    let g = std::array::from_fn(|i| {
+        if i % 2 == 0 {
+            [0; 3]
+        } else {
+            [i as u8, 193, 255]
+        }
+    });
+    for rotation in [0, 90, 180, 270] {
+        for mirror in [false, true] {
+            for brightness in [0, 37, 100] {
+                let all = json!({
+                    "mapping":{"fps":60,"brightness":100,"rotation":rotation},
+                    "aura":{"mapping":{"fps":25,"brightness":brightness,"mirror":mirror,
+                        "x":0.1,"width":0.72,"height":0.8},"channel":3,"leds":16}
+                });
+                let plan = OutputPlan::compile(&all, "aura");
+                assert_eq!(plan.interval, 40);
+                assert_eq!(plan.strip.channel, 3);
+                assert_eq!(plan.mapped(&g), transform(&g, &merged(&all, "aura")));
+            }
+        }
+    }
+    for m in [
+        json!({}),
+        json!({"brightness":50}),
+        json!({"mode":"average","brightness":43}),
+    ] {
+        let plan = OutputPlan::compile(&json!({"mapping":m}), "hid");
+        assert_eq!(plan.mapped(&g), transform(&g, &m));
+    }
+}
+
+#[test]
+fn fallback_table_matches_nearest_key_for_all_grid_cells() {
+    let mut grid = BLACK;
+    for k in CELLS {
+        grid[k] = [k as u8, 17, 91];
+    }
+    for k in 0..132 {
+        let nearest = *CELLS
+            .iter()
+            .min_by_key(|&&c| (c % 22).abs_diff(k % 22).pow(2) + (c / 22).abs_diff(k / 22).pow(2))
+            .unwrap();
+        assert_eq!(sample(&grid, k % 22, k / 22), grid[nearest]);
+        let mut explicit = grid;
+        explicit[k] = [2, 0, 7];
+        assert_eq!(sample(&explicit, k % 22, k / 22), [2, 0, 7]);
+    }
+}
+
 #[test]
 fn canvas() {
     let g = std::array::from_fn(|k| [k as u8, 1, 2]);
