@@ -706,7 +706,7 @@ fn installed_marketplace_categories() {
             continue;
         };
         let html = store::load_installed(id).unwrap();
-        let kind = native::category(&html);
+        let kind = native::classify(&html).0;
         assert_eq!(kind, row.category, "{}", row.title);
         totals[match kind {
             market::Category::Visual => 0,

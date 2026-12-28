@@ -876,4 +876,12 @@ pub static EFFECTS: &[Effect] = &[
             )
         },
     },
+    Effect {
+        id: "rainbow-radial",
+        pixel: |Point { r, t, .. }| hsv(r - t / 8., 1.),
+    },
+    Effect {
+        id: "rainbow-vertical",
+        pixel: |Point { y, t, .. }| hsv(y - t / 8., 1.),
+    },
 ];

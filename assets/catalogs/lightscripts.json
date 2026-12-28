@@ -125,6 +125,7 @@
     },
     {
       "title": "Ambient",
+      "trigger": "sensor",
       "audio": false,
       "interactive": true,
       "sha256": "fefe37ca98eb813f7411e62e800dc95b63562bdb4cddc15c098353ec3a0ca9b0",
@@ -289,6 +290,7 @@
     },
     {
       "title": "Bombing Run",
+      "trigger": "mouse",
       "audio": false,
       "interactive": true,
       "sha256": "29bead209a203176ee45467131604b47988e2c60031c62f3ea98bbeecc8dc984",
@@ -332,6 +334,7 @@
     },
     {
       "title": "Camo Fade",
+      "trigger": "mouse",
       "audio": false,
       "interactive": true,
       "sha256": "12f91548c16e1f8d777e135fcc1d8eaae224a2ed31b09e10a41506e47b74dc25",
@@ -344,6 +347,7 @@
     },
     {
       "title": "Carte de chaleur",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "1e91842b476fd3a8cc530ec76308a9cfadf8e599b41697de0ab8544c2a17fa14",
@@ -463,6 +467,7 @@
     },
     {
       "title": "Corsair LCD Style",
+      "trigger": "sensor",
       "audio": false,
       "interactive": true,
       "sha256": "f6f168aff53552b180e77ee262de26dc95000e943a7ee7f9fa4d4fd0736db739",
@@ -522,6 +527,7 @@
     },
     {
       "title": "Encre",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "5b7499cfdf2fd8e62e5cc163db76e57354cfe553247761b6c30e7162eb1ad839",
@@ -534,6 +540,7 @@
     },
     {
       "title": "Etincelles",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "ec49ba1c6d2058dddb31104c9c919e12272bb6dda25ab572edb09be3db573b87",
@@ -623,6 +630,7 @@
     },
     {
       "title": "Foudre",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "56f26edb87b0a5fd7c18fef2723a97b0a9bb382b2c4647e84770e25a82d21b15",
@@ -723,6 +731,7 @@
     },
     {
       "title": "Hardware Monitor",
+      "trigger": "sensor",
       "audio": false,
       "interactive": true,
       "sha256": "2874c3d9578aeb1136c152277012cffbc0679cfceba9ce97e33e1756e23185ed",
@@ -757,6 +766,7 @@
     },
     {
       "title": "iRacing Shift Lights",
+      "trigger": "game",
       "audio": false,
       "interactive": true,
       "sha256": "5ad36d1d4b74238edafc8a2dde14705a01c0950dbf4ac1c0687a9aaee1ae71ce",
@@ -767,6 +777,7 @@
     },
     {
       "title": "Key Pack",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "40339ab7c0a8220ab01b0cf9a21cdf7db69f02afd09700de406c3e27ebeb1bb3",
@@ -946,6 +957,7 @@
     },
     {
       "title": "NZXT Triple Gauge",
+      "trigger": "sensor",
       "audio": false,
       "interactive": true,
       "sha256": "e7366ff578800911790eea84eeef6cc0389f6a67990f2fe0a0bcda4d6a2020af",
@@ -1763,6 +1775,7 @@
     },
     {
       "title": "Sensor",
+      "trigger": "sensor",
       "audio": false,
       "interactive": true,
       "sha256": "b2ba8a514088d205fc0fda1681c7f02240fb28a98a98e1f37a80913421f34554",
@@ -1784,6 +1797,7 @@
     },
     {
       "title": "Shockwave Keys",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "667efbf01b524ef03d8727fcbd1ac138c0ac9b733f149ebca640ee4d6d2221bd",
@@ -1876,6 +1890,7 @@
     },
     {
       "title": "Sonar",
+      "trigger": "keyboard",
       "audio": false,
       "interactive": true,
       "sha256": "53578defbcb5fa5f9d8f4a014d9ef887ab98d0b4e038bd639c67441df2c0c9cc",

@@ -1,5 +1,6 @@
-pub(super) use super::native::Category;
+pub(super) use super::native::{Category, Trigger};
 use super::store::imports;
+mod homonyms;
 use std::{
     fs,
     path::PathBuf,
@@ -28,9 +29,11 @@ pub struct Listing {
     unavailable: Option<&'static str>,
     pub native: bool,
     pub title: String,
+    variant_name: Option<homonyms::VariantName>,
     pub repo: String,
     pub url: String,
     pub category: Category,
+    pub triggers: Vec<Trigger>,
     pub local: Option<String>,
     bundled: Option<String>,
     pub license: String,
@@ -70,9 +73,19 @@ enum DownloadEvent {
 }
 pub const PAGE: usize = 7;
 impl Listing {
+    pub fn display_title(&self) -> &str {
+        self.variant_name
+            .as_ref()
+            .map_or(&self.title, |name| &name.full)
+    }
+
+    pub fn variant_tag(&self) -> Option<&str> {
+        self.variant_name.as_ref().map(|name| name.tag.as_str())
+    }
+
     fn imported(script: imports::Script) -> Self {
         let source = 1; // Lightscript
-        let category = super::native::category(&script.html);
+        let (category, triggers) = super::native::classify(&script.html);
         Self {
             aliases: vec![],
             origins: vec![source],
@@ -81,9 +94,11 @@ impl Listing {
             native: false,
             search: format!("{} lightscript local", script.title.to_lowercase()),
             title: script.title,
+            variant_name: None,
             repo: "Lightscript".into(),
             url: String::new(),
             category,
+            triggers,
             local: Some(script.id.clone()),
             bundled: None,
             license: "Local".into(),
@@ -438,11 +453,24 @@ impl Market {
             let repo = field("repo");
             let search = format!("{} {} {}", title, repo, field("path")).to_lowercase();
             let source = SOURCES.iter().position(|&s| s == repo).unwrap_or(1);
+            let key = r["sha256"].as_str().unwrap();
+            let trigger = match r["trigger"].as_str() {
+                Some("keyboard") => Some(Trigger::Keyboard),
+                Some("mouse") => Some(Trigger::Mouse),
+                Some("sensor") => Some(Trigger::Sensor),
+                Some("game") => Some(Trigger::Game),
+                _ if super::screen_effects::registered().any(|(id, _)| id == key) => Some(Trigger::Screen),
+                _ if super::store::button_pattern(key)
+                    || super::lights::for_key(key).is_some_and(|info| info.taps) => Some(Trigger::Mouse),
+                _ if r["interactive"] == true => Some(Trigger::Event),
+                _ => None,
+            };
             let mut row = Listing {
                 aliases: vec![],
                 origins: vec![source],
                 source,
-                native: is_native(r["sha256"].as_str().unwrap()),
+                native: is_native(key),
+                triggers: trigger.into_iter().collect(),
                 unavailable: if r["unsupported"] == true {
                     Some(
                         r["incompatibleReason"]
@@ -458,6 +486,7 @@ impl Market {
                 reason: String::new(),
                 preview: None,
                 title,
+                variant_name: None,
                 repo,
                 url: field("url"),
                 category: if r["audio"] == true {
@@ -483,6 +512,7 @@ impl Market {
             }
             rows.push(row);
         }
+        homonyms::consolidate(&mut rows, profile);
         rows.extend(imports::installed().map(Listing::imported));
         Self {
             rows,
@@ -788,6 +818,46 @@ fn imported_categories_use_the_script_not_comments_or_listener_order() {
             html: format!("<script>{code}</script>"),
         });
         assert_eq!(listing.category, want);
+    }
+}
+
+#[test]
+fn reviewed_lightscript_duplicates_keep_legacy_ids() {
+    let mut p = super::Profile::default();
+    let old = "market:9d49774cc94ddad106f39cfb64cd570bfbba51b77711f82da4f6737a5f62b660";
+    p.script = old.into();
+    p.extra_favs.push(old.into());
+    let m = Market::for_profile(&p);
+    for title in ["ORGB: Mosaic", "Pixel Fill", "Solar System", "Solid Color"] {
+        let rows: Vec<_> = m
+            .rows
+            .iter()
+            .filter(|r| r.source == 1 && r.title == title)
+            .collect();
+        assert_eq!(rows.len(), 1, "{title}");
+        assert_eq!(rows[0].variants().count(), 2, "{title}");
+    }
+    let solid = m.rows.iter().find(|r| r.owns(old)).unwrap();
+    assert!(solid.key.starts_with("094c9e02"));
+    assert_eq!(solid.playback_id(&p), Some(old));
+    assert!(solid.installed_as(old));
+    for title in [
+        "Rainbow Wave",
+        "Fire",
+        "Breathing",
+        "Gradient Rotating Line",
+        "ORGB: Spectrum Cycling",
+        "Screen Ambience",
+        "Plasma",
+    ] {
+        let rows: Vec<_> = m
+            .rows
+            .iter()
+            .filter(|r| r.source == 1 && r.title == title)
+            .collect();
+        assert_eq!(rows.len(), 2, "{title}");
+        assert_ne!(rows[0].display_title(), rows[1].display_title(), "{title}");
+        assert_ne!(rows[0].variant_tag(), rows[1].variant_tag(), "{title}");
     }
 }
 

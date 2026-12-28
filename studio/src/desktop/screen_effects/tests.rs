@@ -1,6 +1,27 @@
 use super::*;
 use serde_json::json;
 
+#[test]
+fn screen_ambience_variants_differ_even_without_smoothing() {
+    let image: Vec<_> = (0..WIDTH * HEIGHT)
+        .map(|i| [i as u8, (i / 7) as u8, (i / 13) as u8, 255])
+        .collect();
+    let points = [[0, 0], [7, 4], [160, 100], [319, 199]];
+    let a = render(
+        Kind::Cuttlefish,
+        json!({"smoothing":0,"saturationBoost":0}),
+        &image,
+        &points,
+    );
+    let b = render(
+        Kind::Lightloom,
+        json!({"smooth":false,"brightness":100}),
+        &image,
+        &points,
+    );
+    assert_ne!(a, b);
+}
+
 fn render(kind: Kind, params: Value, image: &[[u8; 4]], points: &[[u16; 2]]) -> models::Preview {
     kind.instance(&params)
         .frame(0., &Value::Null, image, points)

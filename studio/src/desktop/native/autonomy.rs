@@ -35,11 +35,31 @@ pub(in crate::desktop) enum Category {
     Reactive,
 }
 
-pub(in crate::desktop) fn category(html: &str) -> Category {
-    inspect(html).0
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::desktop) enum Trigger {
+    Keyboard,
+    Mouse,
+    Sensor,
+    Screen,
+    Game,
+    Event,
+}
+
+pub(in crate::desktop) fn classify(html: &str) -> (Category, Vec<Trigger>) {
+    let mut inputs = Vec::new();
+    let category = inspect(html, |input| {
+        if !inputs.contains(&input) {
+            inputs.push(input);
+        }
+    })
+    .0;
+    if category == Category::Visual {
+        inputs.clear();
+    }
+    (category, inputs)
 }
 pub(in crate::desktop) fn check(html: &str) -> Result<&'static str, &'static str> {
-    inspect(html).1
+    inspect(html, |_| {}).1
 }
 
 // Only the byte-identical built-in wrapper is trusted. Its clock functions
@@ -64,7 +84,10 @@ fn pattern(src: &str) -> Option<&str> {
         .find_map(|(before, after)| src.strip_prefix(before)?.strip_suffix(after))
 }
 
-fn inspect(html: &str) -> (Category, Result<&'static str, &'static str>) {
+fn inspect(
+    html: &str,
+    mut record: impl FnMut(Trigger),
+) -> (Category, Result<&'static str, &'static str>) {
     let mut parser = tree_sitter::Parser::new();
     if parser
         .set_language(&tree_sitter_javascript::LANGUAGE.into())
@@ -79,6 +102,7 @@ fn inspect(html: &str) -> (Category, Result<&'static str, &'static str>) {
     let mut decision = Ok(());
     let mut engine = false;
     let mut audio = false;
+    let mut audio_level = false;
     let mut sensor = false;
     let mut interaction = false;
     for script in SCRIPT.captures_iter(html) {
@@ -120,10 +144,20 @@ fn inspect(html: &str) -> (Category, Result<&'static str, &'static str>) {
                         }
                         "engine" => engine = true,
                         "audio" => audio = true,
-                        "getAudioLevel" | "getAudioRMS" => return (Category::Audio, Err("Audio")),
-                        "getSensorValue" | "sensors" => sensor = true,
+                        "getAudioLevel" | "getAudioRMS" => audio_level = true,
+                        "getSensorValue" | "sensors" => {
+                            sensor = true;
+                            record(Trigger::Sensor);
+                        }
                         "onCanvasTapped" | "tapEffects" | "onclick" | "onkeydown" | "onkeyup"
-                        | "onmousedown" => interaction = true,
+                        | "onmousedown" => {
+                            interaction = true;
+                            record(if matches!(name, "onkeydown" | "onkeyup") {
+                                Trigger::Keyboard
+                            } else {
+                                Trigger::Mouse
+                            });
+                        }
                         "addEventListener" => {
                             let event = node
                                 .parent()
@@ -144,6 +178,18 @@ fn inspect(html: &str) -> (Category, Result<&'static str, &'static str>) {
                                     )
                             }) {
                                 interaction = true;
+                                record(
+                                    match event
+                                        .map(|e| src[e.byte_range()].trim_matches(['\'', '"']))
+                                    {
+                                        Some("keydown" | "keyup" | "keypress") => Trigger::Keyboard,
+                                        Some(
+                                            "click" | "mousedown" | "mouseup" | "mousemove"
+                                            | "pointerdown",
+                                        ) => Trigger::Mouse,
+                                        _ => Trigger::Event,
+                                    },
+                                );
                             }
                         }
                         "clockHour" | "clockMinute" | "clockSecond" | "clockWeekday"
@@ -160,7 +206,7 @@ fn inspect(html: &str) -> (Category, Result<&'static str, &'static str>) {
             }
         }
     }
-    if engine && audio {
+    if audio_level || engine && audio {
         return (Category::Audio, Err("Audio"));
     }
     if sensor {

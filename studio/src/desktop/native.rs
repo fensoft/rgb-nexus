@@ -1,5 +1,5 @@
 mod autonomy;
-pub(super) use autonomy::{category, check as admission, Category};
+pub(super) use autonomy::{check as admission, classify, Category, Trigger};
 #[cfg(test)]
 pub(super) fn autonomy(html: &str) -> Result<(), &'static str> {
     admission(html).map(|_| ())
