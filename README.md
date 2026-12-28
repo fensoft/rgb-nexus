@@ -19,23 +19,23 @@ Choose the [Studio download](https://github.com/fensoft/rgb-nexus/releases/lates
 
 1. Connect your device. In **Output**, select **Keyboards**, **Accessories** or **LAN / Serial**. Click **Show all** if the device is missing.
 2. Click **Enable** if available. If the button says **Disable**, that output is already enabled. For a network or serial device, open its gear first and enter the connection details.
-3. Open **Effects**, choose an effect and adjust **Brightness**. The keyboard preview works without hardware. **No active output** means Studio is not currently driving a device.
+3. Open **Effect**, choose an effect and adjust **Brightness**. The keyboard preview works without hardware. **No active output** means Studio is not currently driving a device.
 
 **Need English?** If the interface opens in French, choose **Réglages → Changer**, type `en`, then select **English**. This changes the interface, not the keyboard layout.
 
 ## Lighting
 
-**Layers → Auto** is the default. Choose a background in **Effects** and an optional keyboard reaction in **Typing**. Open **Layers → Manual** to use a custom stack instead. In Manual, the two shortcuts disappear and **Layers** becomes the editor. [Switching modes](docs/STUDIO.md#effects-layers-and-typing) keeps both setups for each profile.
+**Settings → Default layer** shows **Effect** for the background and **Typing** for an optional keyboard reaction. Choose **Settings → Custom layer** to replace both shortcuts with the **Layers** editor. [Switching modes](docs/STUDIO.md#effect-layers-and-typing) keeps both setups for each profile.
 
-Click an effect card to apply it. The selected card has a green outline. The **Rust** filter includes the bundled catalog effects. Their controls and thumbnails are available offline, without a Marketplace installation. Hover over a legacy preset for an animated thumbnail.
+Click an effect card to apply it. The selected card has a green outline. Browse **All**, **Classic**, **Audio** or **Reactive**. The second line shows what the effect responds to. Hover for the catalog source or an animated preset preview. **Filters → Native** finds bundled effects that work offline without a Marketplace installation.
 
 | To… | Use… |
 | --- | --- |
 | Adjust an animation | **Brightness** changes the light level. **Speed** adjusts built-in animations from 0.1× to 3×. Installed effects can have their own controls. |
 | Keep a favorite | Click the star on its card. The **★** above the cards toggles the favorites filter. Click it again to see other effects. |
 | Find an effect | Filter by type or source. Use **‹** / **›**, the mouse wheel or the left and right arrow keys to change pages. |
-| Freeze the desktop animation | Click **Pause** or press **Space** outside a text field. Use **Resume** or **Space** to continue. |
-| Set one color | Choose **Solid**, click the **Solid color** card, then choose a swatch on the right. |
+| Freeze the desktop animation | In **Effect**, press **Space** outside the search field to pause or resume. You can also use the tray menu. |
+| Set one color | Choose **Classic**, click **Solid color**, then choose a swatch on the right. |
 
 <details>
 <summary>See the solid color palette</summary>
@@ -46,7 +46,7 @@ Click an effect card to apply it. The selected card has a green outline. The **R
 
 ## Marketplace
 
-Studio keeps bundled Rust effects in **Effects** and the **Native** layer picker. They are excluded from Marketplace results, counts, downloads and uninstall actions. Existing favorites, profiles and layers retain their IDs. Your downloaded scripts and personal imports are not deleted.
+Studio keeps bundled Rust effects in **Effect** and the **Native** layer picker. They are excluded from Marketplace results, counts, downloads and uninstall actions. Existing favorites, profiles and layers retain their IDs. Your downloaded scripts and personal imports are not deleted.
 
 Search by effect name or repository. The top row filters by **All**, **Audio**, **Visual**, **Interaction/sensor** or **Installed**. The second row filters by source. Use **Source** to inspect an effect's origin or **Install** to add just one.
 
@@ -60,7 +60,7 @@ Studio checks and tests each effect before installation. **Cancel** stops the ba
 
 ### Play an effect
 
-Return to **Effects** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
+Return to **Effect** and select the source, then the effect card. For example, choose **WLED → Rainbow**. Adjust **Tempo**, **Hue**, **Gain**, **Scale** or **Reverse** in the right panel. Controls vary by effect. Some scripts also respond to clicks on the keyboard preview.
 
 A **purple rocket** beside an active effect means Studio is rendering its exact revision in native Rust. This works for the supplied WLED, LedFx, OpenRGB and FastLED pack adaptations, including audio effects. It skips QuickJS and loop precomputation. Locally validated Pixelblaze and Lightscript modules also bypass QuickJS. Audio, clicks and clock inputs stay live where supported. Existing installations, favorites, parameters and layer IDs still work. See the [native pack generator](tools/transpiler/README.md) for the developer workflow.
 
@@ -75,7 +75,7 @@ Some built-in effects have a live input or need a file:
 
 To remove a downloaded effect, open **Marketplace → Installed** and click **Uninstall**. Removing the active script switches back to a built-in effect.
 
-> **WLED has three different uses.** In Effects it is an effect collection. In [Output](#send-lighting-to-a-wled-controller) it is a device you send colors to. In [Inputs / Games](#receive-wled-data) it lets another program send colors to Studio. You do not need a WLED device to use the effects.
+> **WLED has three different uses.** In Effect it is an effect collection. In [Output](#send-lighting-to-a-wled-controller) it is a device you send colors to. In [Inputs / Games](#receive-wled-data) it lets another program send colors to Studio. You do not need a WLED device to use the effects.
 
 ## Layout
 
@@ -142,7 +142,7 @@ Click **+ WLED UDP**. Configure the sending application **on the same computer**
 
 ### Audio effects on macOS and Windows
 
-Choose **Effects → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS 14.2 or newer**, choose **System audio → Apply** when first selecting an audio effect, then allow system audio recording if prompted. To change the source, click **Audio input…** above the preview or under **Inputs / Games**. You can also select a microphone or routed virtual input, including on earlier macOS versions. **Off** stops capture.
+Choose **Effect → Audio** and select an audio effect. On **Windows**, Studio listens to playback through the default output device. On **macOS 14.2 or newer**, choose **System audio → Apply** when first selecting an audio effect, then allow system audio recording if prompted. To change the source, click **Audio input…** above the preview or under **Inputs / Games**. You can also select a microphone or routed virtual input, including on earlier macOS versions. **Off** stops capture.
 
 ![macOS Inputs / Games with the Audio input button and Windows-only game integrations](docs/screenshots/inputs-macos.png)
 
@@ -152,7 +152,7 @@ The Windows game integrations and Acer Nitro, ASUS ROG and MSI laptop lighting c
 
 Open **Settings → Change** to search for a language by name or code. The picker indicates whether the interface is fully or partially translated.
 
-![Settings with English selected, profile Import and Export, and Quit RGB Nexus](docs/screenshots/settings.png)
+![Settings with the language picker, profile backup and layer mode switch](docs/screenshots/settings.png)
 
 <details>
 <summary>See how to choose English</summary>
@@ -175,8 +175,8 @@ By default, closing the window keeps lighting running. **Automation → Startup*
 | --- | --- |
 | The preview works but my device is dark. | Open **Output → Show all**, check the device group and enable the output. Check both brightness settings and close other RGB controllers. On Mac, grant Input Monitoring if requested and reopen Studio. |
 | My keyboard is listed in Layout but not detected. | Layout presets only control the preview. Check the [supported hardware and firmware](docs/OUTPUTS.md#keyboard-compatibility). |
-| An effect is installed but I can't find it. | Return to **Effects**, turn off the favorites filter, choose **All** and clear any active source filter. |
-| Changing the effect has no visible impact. | Check **Pause** and look for a game or live WLED stream in **Inputs / Games**. |
+| An effect is installed but I can't find it. | Return to **Effect**, turn off the favorites filter, choose **All** and clear any active source filter. |
+| Changing the effect has no visible impact. | Check the tray menu for paused playback and look for a game or live WLED stream in **Inputs / Games**. |
 | WLED shows **Port unavailable**. | Stop the other program listening on UDP port 21324, then toggle WLED off and on. |
 | Audio effects do not respond. | Play audio through the Windows default output. On Mac, check **Audio input…** and the recording permission under **Privacy & Security → Screen & System Audio Recording** for system playback. |
 | I closed Studio but the lights are still on. | Quit from the tray or menu bar. Some devices retain the last frame even after Studio exits. |

@@ -14,6 +14,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/measure-diagnostic
 
 The scenario label does not switch profiles. Use `-Studio nexus-studio -Bridge bridge` for executables named by Cargo. The updated Bridge supplies the mean received frame rate, per-interface write rates and counter deltas across the run, plus a final snapshot of recent latency. Run each physical scenario separately with the same devices, power settings and scene for before/after comparisons.
 
+For a fixed color with no animated layers, or a paused effect, identical packets are suppressed. Expect roughly one Studio packet per second as a connection check, not the animation rate. Changed packets are sent immediately on the next engine tick. Calibration, identification, fades and WLED input bypass this filter. A healthy fixed output can report zero hardware writes.
+
+USB workers wait for a change after an unchanged sample, with a 250 ms housekeeping timeout. Devices with timed keepalives, active calibration probes and pending X51 full refreshes continue on their own clocks. To compare idle overhead, record thread context switches and CPU cycles as well as elapsed CPU time; short Windows samples may round CPU time to zero.
+
 ## Isolated test fixtures
 
 Concurrent run, 600.08 s per pair. CPU columns use the one-processor convention above. Render and send are means of rolling FPS samples; write rate is successful simulated writes over the 600-second measurement interval.
