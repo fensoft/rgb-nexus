@@ -29,6 +29,30 @@ mod store;
 mod profile_tests {
     use super::*;
     #[test]
+    fn static_output_skips_only_identical_frames_until_heartbeat() {
+        let now = Instant::now();
+        let mut gate = StaticOutput::default();
+        let mut packet = scene::Batch {
+            legacy: [[1; 3]; 87],
+            devices: vec![],
+        };
+        assert!(gate.should_send(&packet, true, now));
+        assert!(!gate.should_send(&packet, true, now + Duration::from_millis(80)));
+        assert!(gate.should_send(&packet, true, now + Duration::from_secs(1)));
+        packet.legacy[0] = [2; 3];
+        assert!(gate.should_send(&packet, true, now + Duration::from_secs(1)));
+        packet.devices.push(scene::DeviceFrame {
+            device: 1,
+            revision: 1,
+            colors: vec![[0; 3]],
+            probe: None,
+        });
+        assert!(gate.should_send(&packet, true, now + Duration::from_secs(1)));
+        assert!(gate.should_send(&packet, false, now + Duration::from_secs(1)));
+        assert!(gate.should_send(&packet, true, now + Duration::from_secs(1)));
+    }
+
+    #[test]
     fn engine_profile_snapshot_is_reused_and_tracks_edits() {
         let mut profile = Profile::default();
         profile.params = json!({"script": {"gain": 42}});
@@ -748,12 +772,34 @@ fn refresh_engine_profile(snapshot: &mut Option<Profile>, current: &Profile) -> 
     }
 }
 
+// Keep the pipe live and detect a restarted bridge without retransmitting
+// the same static frame on every input/automation tick.
+#[derive(Default)]
+struct StaticOutput(Option<(scene::Batch, Instant)>);
+
+impl StaticOutput {
+    fn should_send(&mut self, packet: &scene::Batch, stable: bool, now: Instant) -> bool {
+        if !stable {
+            self.0 = None;
+            return true;
+        }
+        if let Some((previous, sent)) = &self.0 {
+            if packet == previous && now.duration_since(*sent) < Duration::from_secs(1) {
+                return false;
+            }
+        }
+        self.0 = Some((packet.clone(), now));
+        true
+    }
+}
+
 fn start_engine(
     s: Shared,
     open: impl Fn() -> Option<(bool, plugins::SceneOutput)> + Send + 'static,
 ) {
     thread::spawn(move || {
         let mut out = None;
+        let mut static_output = StaticOutput::default();
         let mut feed = None;
         let mut udp = None;
         let mut retry = Instant::now();
@@ -845,10 +891,12 @@ fn start_engine(
             }
             if out.is_none() {
                 out = open();
+                static_output = StaticOutput::default();
             } else if v2 && matches!(out, Some((false, _))) && now >= upgrade {
                 upgrade = now + Duration::from_secs(1);
                 if let Some(new @ (true, _)) = open() {
                     out = Some(new);
+                    static_output = StaticOutput::default();
                 }
             }
             if !p.wled {
@@ -1075,6 +1123,7 @@ fn start_engine(
                 program.ends,
             );
             let rendered = Instant::now();
+            let mut transmitted = false;
             if let Some((native, send)) = &mut out {
                 let spatial = scene.enabled && coherent && !surfaces.is_empty();
                 let mut packet =
@@ -1105,8 +1154,17 @@ fn start_engine(
                         }
                     }
                 }
-                if send(packet).is_err() {
-                    out = None;
+                let stable = !p.wled
+                    && !identify
+                    && probe.is_none()
+                    && !playback.active()
+                    && (paused || p.mode == 1 && !program.animated);
+                if static_output.should_send(&packet, stable, rendered) {
+                    if send(packet).is_err() {
+                        out = None;
+                    } else {
+                        transmitted = true;
+                    }
                 }
             }
             let sent = Instant::now();
@@ -1126,7 +1184,7 @@ fn start_engine(
                     g.identify = None;
                     g.led_test = None;
                 }
-                if g.connected {
+                if transmitted {
                     g.sent.record(sent, Some(sent - rendered));
                 }
                 g.receiving = frozen.is_some();
