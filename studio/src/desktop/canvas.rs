@@ -126,7 +126,7 @@ fn color(s: &str, alpha: f32) -> Color {
         .to_rgba8();
     Color::from_rgba8(r, g, b, (a as f32 * alpha.clamp(0., 1.)) as u8)
 }
-fn paint(s: &str, alpha: f32, op: &str) -> Paint<'static> {
+pub(super) fn paint(s: &str, alpha: f32, op: &str) -> Paint<'static> {
     let mut p = Paint::default();
     p.blend_mode = match op {
         "clear" => BlendMode::Clear,

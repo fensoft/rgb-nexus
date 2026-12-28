@@ -1,5 +1,193 @@
 use super::*;
 
+// Keep the clock, sample positions and random sequence identical. Matching
+// one thumbnail (or two black frames) is not evidence of equivalence.
+#[test]
+#[ignore = "differential audit of Lightscript homonyms"]
+fn compare_homonyms() {
+    let mut points = models::centers(&layout(), &Profile::default());
+    // Include the first scanline: packed-index kernels can otherwise be
+    // entirely black on a sparse keyboard layout.
+    points.extend((0..320).map(|x| [x, 0]));
+    points.extend((0..640).map(|i| [((i % 32) * 10 + 5) as u16, ((i / 32) * 10 + 5) as u16]));
+    let make = |prefix: &str, values: &Value| {
+        let info = *REGISTRY.iter().find(|r| r.key.starts_with(prefix)).unwrap();
+        let fields = &crate::desktop::builtin::by_key(info.key).unwrap().fields;
+        let effect = Instance::from_fields(info, fields, values).unwrap();
+        effect.seed.set(SEED);
+        effect
+    };
+    for (a, b, values) in [
+        (
+            "ea1e27db",
+            "90cc027c",
+            json!({"speed":10,"distance":100,"bg":"#00141e","fg":"#2aff5d"}),
+        ),
+        (
+            "b09688e8",
+            "40895d2c",
+            json!({"color":"#ff0040","colorA":"#ff0040","colorB":"#000000","cycle":false,"minimum":0,"speed":17,"period":4}),
+        ),
+        (
+            "63af365d",
+            "9909818a",
+            json!({"intensity":60,"palette":"Fire","flame":"Fire"}),
+        ),
+        (
+            "32ae7786",
+            "221684f3",
+            json!({"speed":50,"rarity":100,"random_colors":true}),
+        ),
+        (
+            "32ae7786",
+            "221684f3",
+            json!({"speed":120,"rarity":50,"random_colors":false}),
+        ),
+        ("8e963b38", "24aeac9a", json!({"speed":50,"saturation":100})),
+        ("c9ae501d", "92429551", json!({"scale":60,"speed":30})),
+        (
+            "ee56701a",
+            "62cecd05",
+            json!({"speed":20,"saturation":100,"direction":"Right","width":320,"spread":100}),
+        ),
+        // Same physical scroll rate (54 degrees/s at 30 Hz), not just the same slider value.
+        (
+            "ee56701a",
+            "62cecd05",
+            json!({"speed":64,"saturation":100,"direction":"Right","width":320,"spread":100}),
+        ),
+        ("59b160cc", "5e7cb0bd", json!({"speed":1})),
+        (
+            "59b160cc",
+            "5e7cb0bd",
+            json!({"speed":3,"enableFlares":false,"sunColor":"#2aff5d"}),
+        ),
+        (
+            "9d49774c",
+            "094c9e02",
+            json!({"color":"#3ad1c3","breathe":false}),
+        ),
+        (
+            "9d49774c",
+            "094c9e02",
+            json!({"color":"#ee7391","breathe":false}),
+        ),
+    ] {
+        let mut right_values = values.clone();
+        if a == "ee56701a" && values["speed"] == 64 {
+            right_values["speed"] = json!(15);
+        }
+        let (mut left, mut right) = (make(a, &values), make(b, &right_values));
+        let mut different = 0;
+        let mut lit = 0;
+        for i in 0..120 {
+            let t = i as f64 * 1000. / 30.;
+            let x = left.tick(t, &Value::Null, None, &points, EPOCH as f64 + t, 0.);
+            let y = right.tick(t, &Value::Null, None, &points, EPOCH as f64 + t, 0.);
+            different += x.iter().zip(&y).filter(|(p, q)| p != q).count();
+            lit += x.iter().filter(|&&c| c != [0; 3]).count();
+        }
+        println!(
+            "{} {a}/{b}: {different}/{} differing RGB, {lit} lit",
+            left.info.title,
+            points.len() * 120
+        );
+        if matches!(a, "32ae7786" | "59b160cc" | "9d49774c") {
+            assert!(lit > 0);
+            assert_eq!(different, 0);
+        } else {
+            assert_ne!(different, 0);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires the two catalog Pixel Fill HTML files in RGB_COMPARE_DIR"]
+fn compare_pixel_fill() {
+    let root = std::path::PathBuf::from(std::env::var_os("RGB_COMPARE_DIR").unwrap());
+    let points = models::centers(&layout(), &Profile::default());
+    let scripts: Vec<_> = store::catalog().iter().filter(|r| r["title"] == "Pixel Fill").map(|r| {
+        let key = r["sha256"].as_str().unwrap();
+        let data = std::fs::read(root.join(format!("{key}.html"))).unwrap();
+        assert_eq!(format!("{:x}", Sha256::digest(&data)), key);
+        let html = String::from_utf8(data).unwrap();
+        // SignalRGB calls the property handler; the bare compatibility host
+        // only calls onEngineReady. Exercise the actual fill algorithm here.
+        format!("<script>let __seed=123;Math.random=()=>((__seed=(Math.imul(__seed,1664525)+1013904223)>>>0)/4294967296);</script>{html}<script>requestAnimationFrame(()=>onfillMethodChanged())</script>")
+    }).collect();
+    assert_eq!(scripts.len(), 2);
+    for method in ["Random", "Snake", "Inward Spiral", "Outward Spiral"] {
+        let params = json!({"fillMethod":method,"fillSpeed":8,"scale":15,"instantFill":false});
+        let effects: Vec<_> = scripts
+            .iter()
+            .map(|s| {
+                native::Renderer::simulated(s, &params, Some(&points), EPOCH, || false).unwrap()
+            })
+            .collect();
+        let mut changed = false;
+        let mut last = vec![];
+        for i in 0..120 {
+            let render = |j: usize| {
+                effects[j]
+                    .tick_at(i as f64 * 1000. / 30., &Value::Null, None, &points)
+                    .unwrap()
+            };
+            let a = render(0);
+            assert_eq!(a, render(1), "{method} at {i}");
+            changed |= i > 0 && last != a;
+            last = a;
+        }
+        println!("Pixel Fill {method}: identical, animated={changed}");
+        assert!(changed);
+    }
+}
+
+#[test]
+fn star_discs_match_canvas_including_overlap_trails_and_edges() {
+    let mut reference = Canvas::default();
+    let mut actual = Canvas::default();
+    for frame in 0..15 {
+        let stars = (0..160)
+            .map(|i| {
+                (
+                    ((i * 73 + frame) % 320) as f64 + 0.125,
+                    ((i * 53 + frame) % 200) as f64 + 0.75,
+                    0.6 + (i % 25) as f64 / 10.,
+                )
+            })
+            .chain([(319.9, 199.9, 1.), (0., 0., 0.6), (0.25, 0.25, 1.8)]);
+        for c in [&mut reference, &mut actual] {
+            c.fill_rect(0., 0., 320., 200., "rgba(0,0,0,0.35)");
+        }
+        let style = if frame % 2 == 0 {
+            "#ffeedd"
+        } else {
+            "rgba(0,128,255,0.7)"
+        };
+        for (x, y, radius) in stars.clone() {
+            reference.begin();
+            reference.arc(x, y, radius, 0., std::f64::consts::TAU);
+            reference.fill(style);
+        }
+        actual.star_discs(style, stars);
+        assert!(
+            reference.surface.borrow()[0].data() == actual.surface.borrow()[0].data(),
+            "different pixels on frame {frame}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires installed Starfield Lightscript"]
+fn starfield_matches_quickjs() {
+    let info = REGISTRY
+        .iter()
+        .find(|i| i.key.starts_with("bd3b544f"))
+        .unwrap();
+    let (samples, js, rust) = compare(info, 120).unwrap();
+    println!("Starfield: {samples} RGB samples; JS {js:.4}s, native {rust:.4}s");
+}
+
 #[test]
 fn canvas_matches_the_quickjs_drawing_contract() {
     let source = r#"<script>

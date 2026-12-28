@@ -56,20 +56,20 @@ impl Light for Kernel {
         self.stars
             .resize_with(n("stars").clamp(20., 400.).round() as usize, spawn);
         c.fill_rect(0., 0., 320., 200., "rgba(0,0,0,0.35)");
-        for s in &mut self.stars {
-            s[2] -= n("speed") / 100. * dt;
+        let step = n("speed") / 100. * dt;
+        let stars = self.stars.iter_mut().filter_map(|s| {
+            s[2] -= step;
             if s[2] <= 0.02 {
                 *s = spawn();
             }
             let (x, y) = (160. + s[0] / s[2], 100. + s[1] / s[2]);
             if !(0. ..320.).contains(&x) || !(0. ..200.).contains(&y) {
                 *s = spawn();
-                continue;
+                return None;
             }
-            c.begin();
-            c.arc(x, y, ((1. - s[2]) * 3.).max(0.6), 0., TAU);
-            c.fill(h.text("starColor"));
-        }
+            Some((x, y, ((1. - s[2]) * 3.).max(0.6)))
+        });
+        c.star_discs(h.text("starColor"), stars);
     }
 }
 impl Snapshot for Kernel {}

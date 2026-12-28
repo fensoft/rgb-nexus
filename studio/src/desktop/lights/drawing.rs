@@ -131,6 +131,49 @@ impl Canvas {
     pub fn arc(&mut self, x: f64, y: f64, r: f64, a: f64, b: f64) {
         self.ellipse(x, y, r, r, 0., a, b);
     }
+
+    // Starfield draws independent, untransformed circles of radius 0.6..3.
+    // Keep Canvas's exact polygon and blend order, including off-site trails
+    // that may become visible after a remap. Reuse angles, paint and storage.
+    pub fn star_discs(&mut self, style: &str, stars: impl Iterator<Item = (f64, f64, f64)>) {
+        use tiny_skia::{FillRule, PathBuilder, Transform};
+        static RINGS: std::sync::LazyLock<[Vec<(f64, f64)>; 12]> = std::sync::LazyLock::new(|| {
+            std::array::from_fn(|n| {
+                if n < 4 {
+                    return vec![];
+                }
+                (0..=n)
+                    .map(|j| {
+                        let t = TAU * j as f64 / n as f64;
+                        (t.cos(), t.sin())
+                    })
+                    .collect()
+            })
+        });
+        let brush = canvas::paint(style, self.alpha as f32, &self.op);
+        let mut images = self.surface.borrow_mut();
+        let mut builder = PathBuilder::new();
+        for (x, y, r) in stars {
+            let n = (TAU * r.sqrt()).ceil().clamp(4., 11.) as usize;
+            builder.move_to((x + r) as f32, y as f32);
+            for &(u, v) in &RINGS[n][1..] {
+                builder.line_to((x + r * u) as f32, (y + r * v) as f32);
+            }
+            if let Some(path) = builder.finish() {
+                images[0].fill_path(
+                    &path,
+                    &brush,
+                    FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
+                builder = path.clear();
+            } else {
+                builder = PathBuilder::new();
+            }
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn ellipse(&mut self, x: f64, y: f64, rx: f64, ry: f64, angle: f64, a: f64, b: f64) {
         let mut d = b - a;
