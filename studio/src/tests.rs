@@ -535,6 +535,20 @@ fn settings_switches_lighting_navigation_and_effect_header() {
 }
 
 #[test]
+fn typing_cards_do_not_stretch_low_resolution_color_grids() {
+    let mut app = App::with_state(initial(Profile::default()));
+    app.click(73, 166, false);
+    let canvas = Canvas::default();
+    app.draw(&canvas);
+    let nodes = canvas.items.borrow();
+    let mut samples = nodes.iter().filter(|n| {
+        n.y >= app.layout.bar() + 166 && n.w == 42 && n.size < 0
+    }).peekable();
+    assert!(samples.peek().is_some());
+    assert!(samples.all(|n| n.bitmap.size().width >= n.w as u32));
+}
+
+#[test]
 fn typing_has_none_but_no_pause_output_or_disable_controls() {
     let profile = Profile {
         language: "en".into(),

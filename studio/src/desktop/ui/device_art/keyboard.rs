@@ -3,6 +3,50 @@ use super::*;
 use i_slint_common::sharedfontdb::{fontdb, ttf_parser, FONT_DB};
 use std::{cell::RefCell, collections::HashMap};
 
+// Keep paths and glyph metrics in logical device space. Only the final
+// transform depends on display density and on the visible part of the board.
+pub(super) fn viewport(
+    item: &Item,
+    (x, y, bw, bh): Box2d,
+    (cx, cy, cw, ch): Box2d,
+    density: f32,
+    glow: bool,
+) -> Option<(Art, Box2d)> {
+    let (w, h, pose) = Art::projection(item, bw as f32, bh as f32);
+    let step = if glow {
+        (w.min(h) * 0.12).round().clamp(2., 9.) as i32
+    } else {
+        0
+    };
+    // Include the blur neighbourhood even when the plate crosses a clip edge.
+    let margin = step * 4;
+    let left = x.max(cx) - margin;
+    let top = y.max(cy) - margin;
+    let width = (x + bw).min(cx + cw) + margin - left;
+    let height = (y + bh).min(cy + ch) + margin - top;
+    if width <= margin || height <= margin {
+        return None;
+    }
+    let pixels = |n: i32| (n as f32 * density).ceil() as u32;
+    let map = Pixmap::new(pixels(width), pixels(height))?;
+    let pose = pose
+        .post_translate((x - left) as f32, (y - top) as f32)
+        .post_scale(
+            map.width() as f32 / width as f32,
+            map.height() as f32 / height as f32,
+        );
+    let art = Art {
+        map,
+        pose,
+        w,
+        h,
+        pad: 0,
+        glow_step: pixels(step),
+        scale: density,
+    };
+    Some((art, (left, top, width, height)))
+}
+
 pub(super) fn cap(art: &Art, k: &Key, offset: (i32, i32)) -> [f32; 4] {
     let edge = (art.h.min(art.w) * 0.049).min(art.w * 0.042);
     let sx = (art.w - 2. * edge) / 840.;
@@ -188,7 +232,8 @@ fn legend(art: &mut Art, text: &str, x: f32, y: f32, w: f32, h: f32, color: u32)
             return;
         };
         let b = path.bounds();
-        let size = (h * 0.54).min(w / b.width()).min(26.);
+        // Tall keys should use the row's type size, not a fixed pixel cap.
+        let size = (h.min(art.h / 6.) * 0.54).min(w / b.width());
         if size < 6.2 {
             return;
         }

@@ -119,6 +119,53 @@ fn mouse_silhouette_has_transparent_corners_even_at_thumbnail_size() {
 }
 
 #[test]
+fn keyboard_zoom_keeps_visible_pixels_at_display_resolution() {
+    let mut item = fixture("hid", 87);
+    item.shape = Shape::Keys;
+    let (art, bounds) = keyboard::viewport(
+        &item,
+        (-1000, -400, 5000, 1500),
+        (0, 0, 960, 400),
+        2.,
+        false,
+    )
+    .unwrap();
+    assert_eq!(bounds, (0, 0, 960, 400));
+    // At 2x DPI only the visible 960 x 400 logical pixels need painting.
+    assert_eq!((art.map.width(), art.map.height()), (1920, 800));
+    let mut point = Point::from_xy(1200., 450.);
+    art.pose.map_point(&mut point);
+    assert_eq!(point, Point::from_xy(400., 100.));
+}
+
+#[test]
+fn cropped_keyboard_keeps_rotated_and_mirrored_keys_aligned_with_glow() {
+    let mut item = fixture("hid", 87);
+    item.shape = Shape::Keys;
+    item.rect.rotation = 90;
+    item.rect.mirror = true;
+    let keys = models::shape("mini:ansi-61-fn-right", layout());
+    let board = (0, 0, 360, 1200);
+    let (full, _) = keyboard::viewport(&item, board, board, 1., false).unwrap();
+    let key = keys.iter().find(|k| k.w > 0).unwrap();
+    let [x, y, w, h] = keyboard::cap(&full, key, (0, 0));
+    let mut center = Point::from_xy(x + w * 0.5, y + h * 0.5);
+    full.pose.map_point(&mut center);
+    let clip = (center.x as i32 - 24, center.y as i32 - 24, 48, 48);
+    let (mut art, (left, top, _, _)) = keyboard::viewport(&item, board, clip, 1.5, true).unwrap();
+    keyboard::draw(&mut art, &keys, None, &[], &vec![0xff0000; keys.len()]);
+    art.bloom();
+    let pixel = art
+        .map
+        .pixel(
+            ((center.x - left as f32) * 1.5) as u32,
+            ((center.y - top as f32) * 1.5) as u32,
+        )
+        .unwrap();
+    assert!(pixel.red() > pixel.blue());
+}
+
+#[test]
 fn large_zoom_limits_allocation_without_distorting_the_device() {
     let item = fixture("hid", 87);
     let art = Art::new(&item, 5000, 2500, true).unwrap();

@@ -1,10 +1,31 @@
 //! Session access is independent of the selected layer and its saved settings.
 use super::*;
 
+// The 9×5 samples supply colors, not image pixels. Keep one scalable SVG per
+// reaction instead of rebuilding 45 Slint nodes on every preview tick.
+fn keyboard_sample(kind: Reaction) -> slint::Image {
+    use std::{cell::RefCell, collections::HashMap, fmt::Write};
+    thread_local! {
+        static SAMPLES: RefCell<HashMap<Reaction, slint::Image>> = RefCell::new(HashMap::new());
+    }
+    SAMPLES.with_borrow_mut(|cache| {
+        cache.entry(kind).or_insert_with(|| {
+            let mut svg = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="90" height="50" viewBox="0 0 90 50">"#);
+            for (i, led) in inputs::reactive::preview(kind).into_iter().enumerate() {
+                let color = tone(led, 1.);
+                write!(svg, r##"<rect x="{}" y="{}" width="8" height="8" rx="2" fill="#{color:06x}"/>"##,
+                    i % 9 * 10 + 1, i / 9 * 10 + 1).unwrap();
+            }
+            svg.push_str("</svg>");
+            slint::Image::load_from_svg_data(svg.as_bytes()).expect("keyboard preview SVG")
+        }).clone()
+    })
+}
+
 // A static illustration, never a keyboard history or a captured desktop image.
 pub(super) fn sample(c: &Canvas, (x, y, w, h): Rect, source: Interactive) {
     let pixels: [u32; 45] = match source {
-        Interactive::Keyboard(kind) => inputs::reactive::preview(kind).map(|p| tone(p, 1.)),
+        Interactive::Keyboard(kind) => return c.image_asset(x, y, w, h, keyboard_sample(kind)),
         Interactive::Screen => std::array::from_fn(|i| match (i % 9, i / 9) {
             (0..=4, 0..=1) => 0x6bbaff,
             (_, 0..=1) => 0x8e6bec,

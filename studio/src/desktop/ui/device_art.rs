@@ -96,6 +96,10 @@ impl Art {
     // The plate and shell never depend on LED colors. Keep four immutable
     // layers, each subject to the same texture limit as a live device.
     fn static_layer(&mut self, kind: u8, render: impl FnOnce(&mut Art)) {
+        // Avoid retaining several full-screen plates after panning at high DPI.
+        if self.map.data().len() > 4 * 1024 * 1024 {
+            return render(self);
+        }
         SHELLS.with_borrow_mut(|cache| {
             let entry = if let Some(i) = cache.iter().position(|(id, pose, w, h, pix)| {
                 (*id, *pose, *w, *h) == (kind, self.pose, self.w, self.h)
@@ -126,15 +130,7 @@ impl Art {
             .min(1600. / bw.max(bh))
             .min(1.);
         let (bw, bh) = ((bw * scale).round().max(1.), (bh * scale).round().max(1.));
-        let pt = |u, v| {
-            let [x, y] = item.local(u, v);
-            (x * bw, y * bh)
-        };
-        let (x, y) = pt(0., 0.);
-        let (a, b) = pt(1., 0.);
-        let (c, d) = pt(0., 1.);
-        let w = (a - x).hypot(b - y).max(0.01);
-        let h = (c - x).hypot(d - y).max(0.01);
+        let (w, h, pose) = Self::projection(item, bw, bh);
         let glow_step = if glow {
             (w.min(h) * 0.12).round().clamp(2., 9.) as u32
         } else {
@@ -151,14 +147,7 @@ impl Art {
                 0
             };
         let pad = glow_step * 4 + bleed;
-        let pose = Transform::from_row(
-            (a - x) / w,
-            (b - y) / w,
-            (c - x) / h,
-            (d - y) / h,
-            x + pad as f32,
-            y + pad as f32,
-        );
+        let pose = pose.post_translate(pad as f32, pad as f32);
         let map = Pixmap::new(bw as u32 + 2 * pad, bh as u32 + 2 * pad)?;
         Some(Self {
             map,
@@ -170,6 +159,20 @@ impl Art {
             scale,
         })
     }
+    fn projection(item: &Item, bw: f32, bh: f32) -> (f32, f32, Transform) {
+        let pt = |u, v| {
+            let [x, y] = item.local(u, v);
+            (x * bw, y * bh)
+        };
+        let (x, y) = pt(0., 0.);
+        let (a, b) = pt(1., 0.);
+        let (c, d) = pt(0., 1.);
+        let w = (a - x).hypot(b - y).max(0.01);
+        let h = (c - x).hypot(d - y).max(0.01);
+        let pose = Transform::from_row((a - x) / w, (b - y) / w, (c - x) / h, (d - y) / h, x, y);
+        (w, h, pose)
+    }
+
     fn fill(&mut self, path: &Path, shader: Ink) {
         self.map.fill_path(
             path,
@@ -276,6 +279,7 @@ impl Art {
 pub(super) fn draw(
     c: &Canvas,
     bounds: Box2d,
+    clip: Box2d,
     item: &Item,
     tile: Option<&workspace::Tile>,
     board: Option<&bindings::Board>,
@@ -283,10 +287,14 @@ pub(super) fn draw(
     p: &Profile,
     frame: &[[u8; 3]],
     live: bool,
-    _selected: bool,
 ) {
-    let (x, y, w, h) = bounds;
-    let Some(mut art) = Art::new(item, w, h, p.scene.glow && live) else {
+    let glow = p.scene.glow && live;
+    let surface = if item.shape == Shape::Keys {
+        keyboard::viewport(item, bounds, clip, c.pixels_per_unit.max(1.), glow)
+    } else {
+        Art::new(item, bounds.2, bounds.3, glow).map(|art| (art, bounds))
+    };
+    let Some((mut art, (x, y, w, h))) = surface else {
         return;
     };
     let colors: Vec<_> = (0..item.count.clamp(1, scene::MAX_PIXELS))

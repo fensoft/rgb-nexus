@@ -337,6 +337,7 @@ impl App {
                     device_art::draw(
                         c,
                         bounds,
+                        view.clip,
                         item,
                         tiles.get(i),
                         board,
@@ -347,7 +348,6 @@ impl App {
                             || self.stage.tool == Tool::Zones && editor
                             || !editor && self.layers.open)
                             && !external,
-                        selected,
                     );
                 }
                 if !editor
