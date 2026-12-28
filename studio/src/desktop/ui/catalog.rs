@@ -59,7 +59,7 @@ impl Market {
         }
         for (i, r) in hits.iter().skip(self.page * PAGE).take(PAGE).enumerate() {
             let y = 176 + i as i32 * 61;
-            let playing = profile.mode == 2 && r.local.as_deref() == Some(&profile.script);
+            let playing = profile.mode == 2 && r.installed_as(&profile.script);
             c.rect(215, y, 861, 56, 14, if playing { 0x19362f } else { PANEL });
             let (accent, kind) = match r.category {
                 market::Category::Audio => (TINT[3], "♫  Audio"),
@@ -67,7 +67,7 @@ impl Market {
                 market::Category::Reactive => (TINT[5], "Interaction/capteur"),
             };
             c.rect(228, y + 12, 4, 32, 5, accent);
-            c.label(247, y + 1, 388, 17, WHITE, &self.display(r).title);
+            c.label(247, y + 1, 388, 17, WHITE, self.display(r).display_title());
             let lic = if r.license == "NOASSERTION" {
                 tr("licence non précisée")
             } else {

@@ -16,9 +16,9 @@ pub(super) fn sample(c: &Canvas, (x, y, w, h): Rect, source: Interactive) {
 }
 
 // Each family fits without scrolling. Keep the same pitch across families.
-pub(in super::super) fn reaction_card(layout: Layout, index: usize) -> Rect {
+pub(in super::super::super) fn reaction_card(layout: Layout, index: usize, auto: bool) -> Rect {
     let columns = ((layout.width() + 6) / 170).clamp(3, 5);
-    let rows = (GROUPS[0].1.len() as i32 + columns - 1) / columns;
+    let rows = (GROUPS[0].1.len() as i32 + i32::from(auto) + columns - 1) / columns;
     let top = layout.bar() + 166;
     let pitch = (layout.width() + 6) / columns;
     let available = layout.h - top;
@@ -80,6 +80,8 @@ impl Panel<'_> {
         let Some(kind) = Interactive::from_source(&layer.source) else {
             return;
         };
+        let auto = !p.is_manual() && matches!(kind, Interactive::Keyboard(_));
+        let none = auto && !layer.visible;
         let (enabled, action) = match kind {
             Interactive::Keyboard(_) => (app.keyboard_enabled, Action::KeyboardAccess),
             Interactive::Screen => (app.screen_enabled, Action::ScreenAccess),
@@ -87,10 +89,19 @@ impl Panel<'_> {
         if let Some(c) = self.canvas {
             c.label(x + 3, y + 2, w - 330, 19, WHITE, kind.family());
             c.rect(x, y + 46, w, 67, 15, PANEL);
-            c.text(x + 14, y + 49, 176, 31, 15, WHITE, kind.name(), false);
-            if let Some(error) = self.layer_error(i, layer, None) {
+            c.text(
+                x + 14,
+                y + 49,
+                176,
+                31,
+                15,
+                WHITE,
+                if none { "Aucune" } else { kind.name() },
+                false,
+            );
+            if let Some(error) = self.layer_error(i, layer, None).filter(|_| !none) {
                 c.text(x + 192, y + 49, w - 204, 31, 13, WARNING, error, false);
-            } else if matches!(kind, Interactive::Keyboard(_)) {
+            } else if !none && matches!(kind, Interactive::Keyboard(_)) {
                 let ready = layer.visible && layer.opacity > 0;
                 c.text(
                     x + 192,
@@ -109,28 +120,30 @@ impl Panel<'_> {
                     false,
                 );
             }
-            let ink = if enabled { MINT } else { DIM };
-            c.rect(x + w - 323, y + 6, 8, 8, 8, ink);
-            c.text(
-                x + w - 307,
-                y,
-                90,
-                20,
-                14,
-                ink,
-                if enabled { "Activé" } else { "Désactivé" },
-                false,
-            );
-            c.text(
-                x + w - 323,
-                y + 19,
-                106,
-                17,
-                12,
-                DIM,
-                "Cette session",
-                false,
-            );
+            if !auto {
+                let ink = if enabled { MINT } else { DIM };
+                c.rect(x + w - 323, y + 6, 8, 8, 8, ink);
+                c.text(
+                    x + w - 307,
+                    y,
+                    90,
+                    20,
+                    14,
+                    ink,
+                    if enabled { "Activé" } else { "Désactivé" },
+                    false,
+                );
+                c.text(
+                    x + w - 323,
+                    y + 19,
+                    106,
+                    17,
+                    12,
+                    DIM,
+                    "Cette session",
+                    false,
+                );
+            }
             c.text(
                 x + 14,
                 y + 77,
@@ -138,7 +151,9 @@ impl Panel<'_> {
                 27,
                 13,
                 DIM,
-                if matches!(kind, Interactive::Keyboard(_)) {
+                if none {
+                    "Aucun effet de frappe"
+                } else if matches!(kind, Interactive::Keyboard(_)) {
                     "Toutes les applications, même Studio réduit. Aucun texte enregistré."
                 } else {
                     "Couleurs traitées localement. Aucune image enregistrée."
@@ -146,14 +161,15 @@ impl Panel<'_> {
                 false,
             );
         }
-        // Keep consent outside the picker grid: double-clicking a card cannot opt in.
-        self.button(
-            (x + w - 212, y, 108, 36),
-            if enabled { "Désactiver" } else { "Activer" },
-            action,
-            !enabled,
-            true,
-        );
+        if !auto {
+            self.button(
+                (x + w - 212, y, 108, 36),
+                if enabled { "Désactiver" } else { "Activer" },
+                action,
+                !enabled,
+                true,
+            );
+        }
         if let Source::Screen(screen) = &layer.source {
             self.screen(app, screen);
             if y + 282 + 12 <= l.h - 104 {
@@ -163,24 +179,78 @@ impl Panel<'_> {
             let group = editor
                 .reaction_group
                 .unwrap_or_else(|| reaction_group(current));
-            let pitch = (w + 6) / GROUPS.len() as i32;
-            for (n, (label, _)) in GROUPS.iter().enumerate() {
-                self.button(
-                    (x + n as i32 * pitch, y + 121, pitch - 6, 34),
-                    label,
-                    Action::ReactionGroup(n),
-                    n == group,
-                    true,
-                );
-            }
             let range = GROUPS[group].1.clone();
-            for (n, &reaction) in Reaction::ALL[range.clone()].iter().enumerate() {
+            let search = &app.search;
+            let searching = auto && !search.typing.trim().is_empty();
+            let start = search.page * search::TYPING_PAGE;
+            let count = if searching {
+                let pages = search.typing_pages();
+                if let Some(c) = self.canvas {
+                    let label = if search.reactions.is_empty() {
+                        tr("Aucun effet trouvé").to_owned()
+                    } else {
+                        format!(
+                            "{} · {}     {}/{}",
+                            tr("Rechercher"),
+                            search.reactions.len(),
+                            search.page + 1,
+                            pages
+                        )
+                    };
+                    c.label(x + 4, y + 122, w - 116, 14, DIM, &label);
+                }
+                if pages > 1 {
+                    self.button(
+                        (x + w - 94, y + 121, 42, 34),
+                        "‹",
+                        Action::SearchPage(-1),
+                        false,
+                        true,
+                    );
+                    self.button(
+                        (x + w - 42, y + 121, 42, 34),
+                        "›",
+                        Action::SearchPage(1),
+                        false,
+                        true,
+                    );
+                }
+                search
+                    .reactions
+                    .len()
+                    .saturating_sub(start)
+                    .min(search::TYPING_PAGE)
+            } else {
+                let pitch = (w + 6) / GROUPS.len() as i32;
+                for (n, (label, _)) in GROUPS.iter().enumerate() {
+                    self.button(
+                        (x + n as i32 * pitch, y + 121, pitch - 6, 34),
+                        label,
+                        Action::ReactionGroup(n),
+                        n == group,
+                        true,
+                    );
+                }
+                range.len() + usize::from(auto)
+            };
+            for n in 0..count {
+                let reaction = if searching {
+                    search.reactions[start + n]
+                } else if auto && n == 0 {
+                    None
+                } else {
+                    Some(Reaction::ALL[range.start + n - usize::from(auto)])
+                };
+                let rect = reaction_card(l, n, auto);
+                let Some(reaction) = reaction else {
+                    self.button(rect, "Aucune", Action::NoReaction, none, true);
+                    continue;
+                };
                 let effect = Interactive::Keyboard(reaction);
-                let rect = reaction_card(l, n);
                 self.target(rect, Action::Effect(Choice::Interactive(effect)));
                 if let Some(c) = self.canvas {
                     let (a, b, width, h) = rect;
-                    let on = effect == kind;
+                    let on = !none && effect == kind;
                     c.rect(a, b, width, h, 11, if on { 0x3f8f7b } else { PANEL });
                     c.rect(
                         a + 1,
@@ -204,7 +274,7 @@ impl Panel<'_> {
                     );
                 }
             }
-            let (_, bottom, _, height) = reaction_card(l, range.len() - 1);
+            let (_, bottom, _, height) = reaction_card(l, count.saturating_sub(1), auto);
             if p.is_manual() && bottom + height + 10 <= l.h - 104 {
                 self.footer(l, p, editor);
             }

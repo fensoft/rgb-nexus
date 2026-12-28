@@ -111,7 +111,7 @@ impl Panel<'_> {
         for (dx, w, label, source) in options {
             let active = current == &source;
             self.button(
-                (x + dx, 169, w, 33),
+                (x + dx, 149, w, 40),
                 label,
                 Action::Source(source),
                 active,
@@ -119,7 +119,7 @@ impl Panel<'_> {
             );
         }
         self.button(
-            (x + 102, 169, 50, 33),
+            (x + 102, 149, 50, 40),
             "Effet",
             Action::Browse(View::Effects),
             editor.view == View::Effects
@@ -142,7 +142,7 @@ impl Panel<'_> {
                 let row = self.script(layer);
                 let (title, settings) = match current {
                     Source::Script { id, .. } => (
-                        row.map_or(id.as_str(), |r| r.title.as_str()),
+                        row.map_or(id.as_str(), |r| r.display_title()),
                         Action::Settings,
                     ),
                     _ => (
@@ -231,34 +231,19 @@ impl Panel<'_> {
         let x = left + 14;
         let index = editor.index(p);
         let layer = &p.mix.layers[index];
-        let active = p.scene.enabled;
         let (zone, missing) = mask(p, layer);
-        self.target((left, 76, 258, 47), Action::Output);
         if !p.is_manual()
             && editor.view == View::Interactive
             && matches!(layer.source, Source::Reactive(_))
         {
             if let Some(c) = self.canvas {
-                modes::draw_canvas_output(c, left, active);
-                c.rect(left, 135, 258, 335, 18, PANEL);
-                c.label(x, 150, 230, 17, WHITE, "Calque de frappe");
-                c.rect(x, 243, 230, 1, 0, 0x303743);
+                c.rect(left, 76, 258, 245, 18, PANEL);
+                c.label(x, 86, 230, 17, WHITE, "Calque de frappe");
             }
+            self.slider(x, 166, Slider::Speed, layer.speed.into());
+            self.slider(x, 236, Slider::Intensity, layer.opacity.into());
             self.button(
-                (x, 190, 230, 36),
-                if layer.visible {
-                    "Désactiver le calque"
-                } else {
-                    "Activer le calque"
-                },
-                Action::Show(index),
-                !layer.visible,
-                true,
-            );
-            self.slider(x, 301, Slider::Speed, layer.speed.into());
-            self.slider(x, 371, Slider::Intensity, layer.opacity.into());
-            self.button(
-                (x, 411, 230, 36),
+                (x, 269, 230, 36),
                 "Palette",
                 Action::Palette,
                 layer.palette.is_some(),
@@ -267,12 +252,11 @@ impl Panel<'_> {
             return;
         }
         if let Some(c) = self.canvas {
-            modes::draw_canvas_output(c, left, active);
-            c.rect(left, 135, 258, 448, 18, PANEL);
-            c.text(x, 137, 160, 29, 14, WHITE, "Source", false);
+            c.rect(left, 76, 258, 507, 18, PANEL);
+            c.text(x, 96, 160, 29, 17, WHITE, "Source", false);
             c.text(
                 x + 168,
-                137,
+                96,
                 62,
                 29,
                 13,

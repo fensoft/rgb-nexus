@@ -238,6 +238,17 @@ impl Default for Profile {
     }
 }
 impl Profile {
+    fn auto_typing_enabled(&self) -> bool {
+        !self.is_manual()
+            && !self.solo
+            && self.scene.enabled
+            && self.mix.layers.iter().any(|layer| {
+                layer.visible
+                    && layer.opacity > 0
+                    && matches!(layer.source, compositor::Source::Reactive(_))
+            })
+    }
+
     /// The library chooses the Base source; an independent layer is not a
     /// Base. Walk top-down so an opaque global replacement cuts off lower
     /// layers, but a mask or additive overlay leaves the base available.
@@ -508,6 +519,28 @@ struct State {
     restart_audio: bool,
 }
 impl State {
+    // The automatic keyboard overlay follows the selected effect. Don't
+    // grant unrelated manual layers (or screen capture) session access.
+    fn lighting_access(&self) -> interaction::Access {
+        let mut access = self.access;
+        if !self.p.is_manual() {
+            access.keyboard = if self.p.auto_typing_enabled() {
+                interaction::Grant::Allowed
+            } else {
+                interaction::Grant::Off
+            };
+        }
+        access
+    }
+
+    fn enable_typing_output(&mut self) {
+        self.paused = false;
+        self.p.solo = false;
+        if !self.p.scene.enabled {
+            Arc::make_mut(&mut self.p.scene).enabled = true;
+        }
+    }
+
     fn owns_output(&self) -> bool {
         self.visible
             && self.connected
@@ -872,7 +905,7 @@ fn start_engine(
                         || !matches!(g.active.as_str(), "rust" | "desktop" | ""),
                     g.library_revision,
                     std::mem::take(&mut g.removed_scripts),
-                    g.access,
+                    g.lighting_access(),
                     std::mem::take(&mut g.pulses),
                 )
             };

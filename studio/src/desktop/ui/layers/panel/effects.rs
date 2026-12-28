@@ -112,7 +112,7 @@ impl<'a> Panel<'a> {
             Choice::Interactive(kind) => (
                 Interactive::from_source(source) == Some(kind),
                 kind.name().to_owned(),
-                kind.family(),
+                kind.family().to_owned(),
                 if kind == Interactive::Screen {
                     TINT[4]
                 } else {
@@ -122,18 +122,13 @@ impl<'a> Panel<'a> {
             Choice::Native(i) => {
                 let id = EFFECTS[i].id;
                 let active = matches!(source, Source::Native(current) if current == id);
-                (active, effect_name(id), TAGS[1], TINT[1])
+                (active, effect_name(id), tr("Classique").to_owned(), TINT[4])
             }
             Choice::Installed(i) => {
                 let row = &self.market.rows[i];
                 let active = matches!(source, Source::Script { id, .. } if row.owns(id));
-                let origin = market::SOURCES.get(row.source).copied().unwrap_or("HTML");
-                let (tag, tint) = match row.category {
-                    market::Category::Audio => ("♫ Audio", TINT[3]),
-                    market::Category::Reactive => ("Interaction/capteur", TINT[5]),
-                    market::Category::Visual => (origin, TINT[4]),
-                };
-                (active, row.title.clone(), tag, tint)
+                let (tag, tint) = effect_filters::listing_tag(row);
+                (active, row.display_title().to_owned(), tag, tint)
             }
         };
         c.rect(x, y, w, h, 12, if active { ACTIVE } else { PANEL });
@@ -153,6 +148,6 @@ impl<'a> Panel<'a> {
             &title,
             false,
         );
-        c.text(x + 60, y + 22, w - 66, 19, 12, tint, tag, false);
+        c.text(x + 60, y + 22, w - 66, 19, 12, tint, &tag, false);
     }
 }

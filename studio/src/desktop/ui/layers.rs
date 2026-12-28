@@ -110,7 +110,9 @@ impl Track {
 enum Action {
     EditBase,
     TestReaction,
+    NoReaction,
     ReactionGroup(usize),
+    SearchPage(i32),
     Select(usize),
     Show(usize),
     Move(usize),
@@ -130,7 +132,6 @@ enum Action {
     Save,
     Clear,
     Manage,
-    Output,
     Palette,
     Slide(Track),
     KeyboardAccess,
@@ -259,7 +260,13 @@ impl App {
                 drop(state);
                 self.test_reaction();
             }
+            Action::NoReaction => {
+                // Keep speed, intensity and palette for the next selection.
+                Arc::make_mut(&mut p.mix).layers[i].visible = false;
+                state.pulses = Default::default();
+            }
             Action::ReactionGroup(group) => editor.reaction_group = Some(group),
+            Action::SearchPage(step) => self.search.turn(step),
             Action::Select(index) => editor.focus(index),
             Action::Show(index) => {
                 let layer = &mut Arc::make_mut(&mut p.mix).layers[index];
@@ -372,7 +379,6 @@ impl App {
                 self.stage.open = true;
                 self.stage.tool = stage::Tool::Zones;
             }
-            Action::Output => Arc::make_mut(&mut p.scene).enabled = !p.scene.enabled,
             Action::Palette => self.palette.open(&p.mix, i),
             Action::Slide(slider) => {
                 self.drag = 13;
@@ -406,6 +412,15 @@ impl App {
     }
 
     pub(super) fn layers_key(&mut self, ch: char) -> bool {
+        if self.typing_active(&self.shared.lock().unwrap().p) {
+            if ch == char::from(K::Escape) {
+                self.layers.close();
+                return true;
+            }
+            if ch == ' ' {
+                return true;
+            }
+        }
         if self.layers.input == Some(Field::Search) {
             return self.layer_search_key(ch);
         }
@@ -426,6 +441,10 @@ impl App {
                     } else {
                         1
                     };
+                    if !g.p.is_manual() && !self.search.typing.trim().is_empty() {
+                        self.search.turn(step);
+                        return true;
+                    }
                     editor.reaction_group =
                         Some((group as i32 + step).rem_euclid(GROUPS.len() as i32) as usize);
                     return true;

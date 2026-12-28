@@ -46,6 +46,17 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Calque par défaut","Default layer"),("Calque personnalisé","Custom layer"),
+ ("Mode de calque","Layer mode"),
+ ("Par défaut : un effet et une réaction de frappe facultative.","Default: one effect and an optional typing reaction."),
+ ("Personnalisé : répartissez jusqu’à 16 calques sur vos zones.","Custom: combine up to 16 layers across zones."),
+ ("Sauvegarde du profil","Profile backup"),
+ ("Effets, favoris, dispositions et sorties. Les connexions et extensions restent locales.","Effects, favorites, layouts and outputs. Connections and plugins stay local."),
+ ("Créé par Fensoft","Created by Fensoft"),("À propos de RGB Nexus","About RGB Nexus"),
+ ("Classique","Classic"),("Réactif","Reactive"),("Filtres","Filters"),("Fixe","Solid"),
+ ("Entrée réactive","Reactive input"),("Clavier","Keyboard"),("Souris","Mouse"),("Capteur","Sensor"),
+ ("Jeu","Game"),("Événement","Event"),("Moteur","Engine"),("Natif","Native"),
+ ("Réinitialiser les filtres","Reset filters"),("Fermer les filtres","Done"),
  ("Rendu natif Rust","Native Rust rendering"),("Sans QuickJS, précalcul ni cache de boucle","No QuickJS, precomputation or loop cache"),
  ("Précalcul","Precomputation"),("simulées","simulated"),("Précalcul en attente","Precomputation queued"),("Précalcul interrompu","Precomputation interrupted"),("Précalcul indisponible","Precomputation unavailable"),
  ("Tableaux locaux vérifiés","Reviewed local arrays"),("Matrices locales vérifiées","Reviewed local grids"),("Fonctions locales vérifiées","Reviewed local functions"),("Paramètres locaux vérifiés","Reviewed local parameters"),("Objets locaux vérifiés","Reviewed local objects"),("Écouteur jamais activé","Unused event listener"),("Animation autonome","Autonomous animation"),("Interaction et horloge","Interaction and clock"),
@@ -63,7 +74,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("Dispositions","Layouts"),
  ("Plan de travail","Desktop"),
  ("Contour","Outline"),
- ("Écran","Monitor"),
+ ("Écran","Screen"),
  ("Repère","Show"),
  ("Largeur × profondeur (mm)","Width × depth (mm)"),
  ("Largeur × hauteur (mm)","Width × height (mm)"),

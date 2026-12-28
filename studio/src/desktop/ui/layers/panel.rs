@@ -4,8 +4,7 @@ use super::*;
 pub(in super::super) mod effects;
 mod inspector;
 mod interactive;
-#[cfg(test)]
-pub(super) use interactive::reaction_card;
+pub(in super::super) use interactive::reaction_card;
 
 type Rect = (i32, i32, i32, i32);
 const MUTED: u32 = 0x707c8c;
@@ -234,7 +233,9 @@ impl Panel<'_> {
             Source::Solid(_) => tr("Couleur fixe").to_owned(),
             Source::Gradient => tr("Dégradé").to_owned(),
             Source::Native(id) => effect_name(id),
-            Source::Script { id, .. } => script.map_or(id, |r| &r.title).clone(),
+            Source::Script { id, .. } => {
+                script.map_or(id.as_str(), |r| r.display_title()).to_owned()
+            }
             Source::Reactive(_) | Source::Screen(_) => Interactive::from_source(&layer.source)
                 .unwrap()
                 .name()

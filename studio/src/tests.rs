@@ -343,7 +343,7 @@ fn offline_workflows() {
         assert!(store::load(&script).is_err(),"no Marketplace file should be needed");
         app.click(950,200,false);
         assert!(app.market.pending.is_none());
-        app.filter=1; // Rust
+        app.filters.native = Some(true);
         let mut p = Profile::default();
         let id = app
             .ids(&p)
@@ -446,6 +446,128 @@ fn canvas_shortcuts_in_disposable_profile() {
     assert!(app.stage.full);
     app.stage_key(slint::platform::Key::Escape.into(), false, false);
     assert!(app.stage.open && !app.stage.full);
+}
+
+#[test]
+fn live_library_search_keeps_spaces_and_separates_typing_from_effects() {
+    use slint::platform::{Key, PointerEventButton, WindowEvent};
+    let (_adapter, ui) = headless_window().unwrap();
+    let shared = initial(Profile::default());
+    let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(shared.clone()))));
+    connect(&ui, &session);
+    ui.show().unwrap();
+    session.borrow_mut().draw(&ui);
+    let key = |ch: char| {
+        let text = slint::SharedString::from(ch.to_string());
+        ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        ui.window().dispatch_event(WindowEvent::KeyReleased { text });
+    };
+    let focus = || {
+        let position = slint::LogicalPosition::new(
+            ui.get_search_x() as f32 + 22., ui.get_search_y() as f32 + 16.);
+        let button = PointerEventButton::Left;
+        ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+    };
+    focus();
+    for ch in "light rail".chars() { key(ch); }
+    assert_eq!(session.borrow().app.search.effects, "light rail");
+    assert!(!shared.lock().unwrap().paused);
+    {
+        let mut s = session.borrow_mut();
+        s.app.click(73, 166, false);
+        s.draw(&ui);
+    }
+    assert_eq!(ui.get_search_query(), "");
+    focus();
+    for ch in "snow".chars() { key(ch); }
+    assert_eq!(session.borrow().app.search.typing, "snow");
+    key(Key::Escape.into());
+    assert!(session.borrow().app.search.typing.is_empty());
+    assert_eq!(session.borrow().app.search.effects, "light rail");
+    assert!(ui.window().is_visible());
+    ui.hide().unwrap();
+}
+
+#[test]
+fn settings_switches_lighting_navigation_and_effect_header() {
+    let mut app = App::with_state(initial(Profile { language: "en".into(), ..Profile::default() }));
+    let labels = |app: &App| {
+        let c = Canvas::default();
+        app.draw(&c);
+        let nodes = c.items.borrow();
+        nodes.iter().filter(|n| n.x < 190 && n.y >= 90)
+            .map(|n| n.label.to_string()).collect::<Vec<_>>()
+    };
+    let sidebar = labels(&app);
+    assert!(sidebar.iter().any(|s| s == "Effect"));
+    assert!(sidebar.iter().any(|s| s == "Typing"));
+    assert!(!sidebar.iter().any(|s| s == "Layers"));
+    let c = Canvas::default();
+    app.draw(&c);
+    let name = layers::panel::effect_name(EFFECTS[app.shared.lock().unwrap().p.effect].id);
+    let nodes = c.items.borrow();
+    for (x, top, bottom) in [(56, 90, 134), (220, 0, 76)] {
+        let line = |text: &str| nodes.iter().find(|n| {
+            n.x == x && n.y >= top && n.y + n.h <= bottom && n.label.as_str() == text
+        }).unwrap();
+        let title = line("Effect");
+        assert!(line(&name).y >= title.y + title.h);
+    }
+    app.click(710, 35, false);
+    assert!(!app.shared.lock().unwrap().paused);
+    app.click(73, 670, false);
+    let settings = Canvas::default();
+    app.draw(&settings);
+    let settings = settings.items.borrow();
+    for hint in ["Default:", "Custom:"] {
+        assert!(settings.iter().any(|n| n.label.starts_with(hint) && n.x + n.w <= 642));
+    }
+    app.click(970, 266, false);
+    assert_eq!(app.tab, 3);
+    assert!(app.shared.lock().unwrap().p.is_manual());
+    let sidebar = labels(&app);
+    assert!(sidebar.iter().any(|s| s == "Layers"));
+    assert!(!sidebar.iter().any(|s| s == "Typing" || s == "Effect"));
+    app.click(745, 266, false);
+    assert!(!app.shared.lock().unwrap().p.is_manual());
+    assert!(!app.layers.open);
+}
+
+#[test]
+fn typing_has_none_but_no_pause_output_or_disable_controls() {
+    let profile = Profile {
+        language: "en".into(),
+        ..Profile::default()
+    };
+    let mut app = App::with_state(initial(profile));
+    app.click(73, 166, false);
+    for selected_none in [false, true] {
+        if selected_none {
+            app.click(250, app.layout.bar() + 180, false);
+        }
+        let canvas = Canvas::default();
+        app.draw(&canvas);
+        let nodes = canvas.items.borrow();
+        assert!(nodes.iter().any(|n| {
+            n.label.as_str() == "None" && n.y >= app.layout.bar() + 166
+        }));
+        assert!(!nodes.iter().any(|n| n.x == 162 && n.y == 163 && n.w == 7 && n.h == 7));
+        // The physical Pause key is still drawn in the keyboard preview.
+        for label in ["Pause", "Reprendre"] {
+            assert!(!nodes.iter().any(|n| n.y < 76 && n.label.as_str() == tr(label)));
+        }
+        for label in [
+            "Sortie scène", "Aperçu seul", "Activer", "Désactiver",
+            "Désactiver le calque", "Activer le calque", "Cette session",
+        ] {
+            assert!(
+                !nodes.iter().any(|n| n.label.as_str() == tr(label)),
+                "{label}"
+            );
+        }
+        assert!(app.layers_key(' '));
+    }
 }
 
 #[test]
@@ -1040,11 +1162,18 @@ fn quickjs_status_badges_render_and_reveal_diagnostics_on_hover() {
     let (_adapter, ui) = headless_window().unwrap();
     let mut profile = Profile::default();
     profile.mode = 2;
-    profile.script = "AudioSpectrum.html".into();
+    profile.script = "user:badge-test".into();
     let shared = initial(profile);
     let mut session = Session::new(&ui, App::with_state(shared.clone()));
+    // Keep the mock script installed when Settings switches to the custom stack.
+    session.app.market.register_script(store::imports::Script {
+        id: "user:badge-test".into(),
+        title: "Test effect".into(),
+        html: "<script>const level = engine.audio;</script>".into(),
+        preview: [[0; 3]; 87],
+    });
     for phase in [Phase::Direct, Phase::Capture, Phase::Checking, Phase::Verified, Phase::Approximate] {
-        shared.lock().unwrap().base_cache = Some(("AudioSpectrum.html".into(), Status {
+        shared.lock().unwrap().base_cache = Some(("user:badge-test".into(), Status {
             phase,
             captured_ms: 12500.,
             ..Default::default()
@@ -1057,7 +1186,7 @@ fn quickjs_status_badges_render_and_reveal_diagnostics_on_hover() {
         assert!(session.model.row_count() > count);
         assert!(session.app.move_badge(-1,-1));
     }
-    session.app.layers.open = true;
+    session.app.set_composition_manual(true);
     session.draw(&ui);
     assert_eq!(session.app.badges.borrow().len(),1);
 }

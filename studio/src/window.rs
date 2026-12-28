@@ -68,12 +68,38 @@ slint::slint! {
         callback typed(string);
         callback wheel(int, int, float);
         callback shortcut(string, bool);
+        in property <int> search-x;
+        in property <int> search-y;
+        in property <int> search-width;
+        in property <bool> filters-open;
+        in property <string> search-hint;
+        in-out property <string> search-query;
+        callback search-edited(string);
+        function clear-search() {
+            root.search-query = "";
+            root.search-edited("");
+        }
         forward-focus: keys;
         keys := FocusScope {
             key-pressed(event) => {
                 if root.dialog != "" {
                     if event.text == Key.Escape { root.respond(false); return accept; }
                     return reject;
+                }
+                if root.filters-open {
+                    root.typed(event.text);
+                    return accept;
+                }
+                if root.search-width > 0 && (event.modifiers.control || event.modifiers.meta)
+                    && (event.text == "f" || event.text == "F") {
+                    search-input.focus();
+                    search-input.select-all();
+                    return accept;
+                }
+                if search-input.has-focus { return reject; }
+                if event.text == Key.Escape && root.search-width > 0 && root.search-query != "" {
+                    root.clear-search();
+                    return accept;
                 }
                 if event.modifiers.control || event.modifiers.meta {
                     root.shortcut(event.text,event.modifiers.shift);
@@ -116,6 +142,45 @@ slint::slint! {
                     }
                     moved => { root.pointer(0, floor(self.mouse-x / root.unit), floor(self.mouse-y / root.unit), false); }
                     scroll-event(e) => { root.wheel(floor(self.mouse-x / root.unit),floor(self.mouse-y / root.unit), e.delta-y / 1px); return accept; }
+                }
+                Rectangle {
+                    x: root.search-x * root.unit;
+                    y: root.search-y * root.unit;
+                    width: root.search-width * root.unit;
+                    height: 36 * root.unit;
+                    visible: root.search-width > 0 && root.dialog == "";
+                    search-input := LineEdit {
+                        enabled: root.search-width > 0 && root.dialog == "" && !root.filters-open;
+                        x: 0px; y: 0px;
+                        width: parent.width - (root.search-query == "" ? 0px : 36 * root.unit);
+                        height: parent.height;
+                        font-size: 15 * root.unit;
+                        placeholder-text: root.search-hint;
+                        text <=> root.search-query;
+                        edited(value) => { root.search-edited(value); }
+                        accepted(value) => { keys.focus(); }
+                        key-pressed(event) => {
+                            if event.text == Key.Escape {
+                                root.clear-search();
+                                keys.focus();
+                                return accept;
+                            }
+                            if event.text == Key.PageDown || event.text == Key.PageUp {
+                                root.typed(event.text);
+                                return accept;
+                            }
+                            return reject;
+                        }
+                    }
+                    if root.search-query != "": Button {
+                        x: parent.width - 32 * root.unit;
+                        y: 0px; width: 32 * root.unit; height: parent.height;
+                        text: "×";
+                        clicked => { root.clear-search(); search-input.focus(); }
+                    }
+                    if root.filters-open: TouchArea {
+                        clicked => { root.typed(Key.Escape); }
+                    }
                 }
             }
         }

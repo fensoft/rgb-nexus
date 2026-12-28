@@ -1,4 +1,4 @@
-//! Direct navigation to a keyboard layer. This never grants input access.
+//! Auto Typing uses one additive overlay. A hidden overlay represents None.
 use super::*;
 
 pub(super) const GROUPS: [(&str, std::ops::Range<usize>); 6] = [
@@ -81,7 +81,7 @@ impl App {
                 return;
             }
         };
-        g.p.solo = false;
+        g.enable_typing_output();
         g.preview_scene = true;
         self.focus_layer(index);
         self.layers.view = View::Interactive;
@@ -135,27 +135,26 @@ impl App {
 
     pub(in super::super) fn draw_typing_shortcut(&self, c: &Canvas, p: &Profile, y: i32, ink: u32) {
         let kind = target(&p.mix.layers, self.layers.selected)
+            .filter(|&i| p.mix.layers[i].visible)
             .and_then(|i| Interactive::from_source(&p.mix.layers[i].source));
         // Three keycaps and the raised center key mirror the keyboard controls.
         for (dx, dy) in [(0, 0), (7, 0), (14, 0), (7, -8)] {
-            c.rect(
-                29 + dx,
-                y + 23 + dy,
-                6,
-                6,
-                3,
-                if dy < 0 { MINT } else { ink },
-            );
+            c.rect(29 + dx, y + 23 + dy, 6, 6, 3, ink);
         }
-        let subtitle = kind.filter(|k| *k != Interactive::Keyboard(Reaction::Typing));
-        if let Some(effect) = subtitle {
+        if kind != Some(Interactive::Keyboard(Reaction::Typing)) {
             c.text(56, y + 2, 102, 22, 17, ink, "Frappe", false);
-            c.text(56, y + 22, 108, 18, 12, DIM, effect.name(), false);
+            c.text(
+                56,
+                y + 22,
+                108,
+                18,
+                12,
+                DIM,
+                kind.map_or("Aucune", |k| k.name()),
+                false,
+            );
         } else {
             c.label(56, y + 5, 102, 17, ink, "Frappe");
-        }
-        if self.keyboard_enabled {
-            c.rect(162, y + 19, 7, 7, 7, MINT);
         }
     }
 }

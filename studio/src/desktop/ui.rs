@@ -6,6 +6,7 @@ mod catalog;
 mod choices;
 mod controls;
 mod device_art;
+mod effect_filters;
 #[path = "../frontend.rs"]
 mod frontend;
 pub(crate) mod lang;
@@ -14,6 +15,7 @@ mod layout_art;
 mod modes;
 mod palette;
 mod routines;
+mod search;
 mod sidebar;
 mod stage;
 mod switching;
@@ -67,7 +69,8 @@ struct App {
     language_name: String,
     picker: Option<Choices>,
     filter: usize,
-    origin_filter: usize,
+    filters: effect_filters::Filters,
+    search: search::Search,
     market: market::Market,
     shared: Shared,
     keys: Vec<Key>,
@@ -157,7 +160,8 @@ impl App {
             language_name: language_name(&p.language),
             picker: None,
             filter: 0,
-            origin_filter: 0,
+            filters: Default::default(),
+            search: Default::default(),
             market: market::Market::for_profile(&p),
             shared,
             keys: models::shape(&p.model, legends(&p.keyboard)),
@@ -189,6 +193,7 @@ impl App {
         rgb_hub::mac_output::configure(&p.outputs);
     }
     fn turn(&mut self, step: i32) {
+        if self.filters.open { return; }
         if let Some(list) = &mut self.picker {
             return list.turn(step);
         }
@@ -272,23 +277,14 @@ impl App {
                 self.draw_palette(c, &p);
                 return;
             }
-            if self.layers.open && !self.typing_active(&p) {
-                self.draw_mode_switch(c, &p);
-            } else if p.is_manual() && !self.layers.open {
-                c.button(455, 19, 200, "Retour aux calques", false);
+            if p.is_manual() && !self.layers.open {
+                c.button(l.panel() - 230, 19, 200, "Retour aux calques", false);
             }
             #[cfg(target_os = "macos")]
             if self.audio_button(&p) {
                 let signal = audio::has_signal();
-                c.button(412, 19, 208, if signal { "♫ Audio input…" } else { "No signal · Audio input…" }, signal);
+                c.button(l.panel() - 238, 19, 208, if signal { "♫ Audio input…" } else { "No signal · Audio input…" }, signal);
             }
-            c.button(
-                l.panel() - 145,
-                19,
-                116,
-                if paused { "Reprendre" } else { "Pause" },
-                paused,
-            );
         }
         if self.tab == 1 && !self.cal.editing {
             layout_art::tabs(c, self.stage.open);
@@ -369,11 +365,7 @@ impl App {
             if !indexed && p.is_manual() {
                 self.lighting_rings(c, &p);
             }
-            if p.is_manual() || self.typing_active(&p) {
-                self.draw_layers(c, &p);
-            } else {
-                self.draw_auto_layers(c, &p);
-            }
+            self.draw_layers(c, &p);
             if self.layer_settings {
                 self.draw_layer_settings(c, &p);
             }
@@ -399,67 +391,7 @@ impl App {
         }
         if self.tab == 0 {
             let ids = self.ids(&p);
-            let bar = l.bar();
-            for (i, t) in [
-                "Tous",
-                "⚙ Rust",
-                "■ Fixe",
-                "♫ Audio",
-                "◈ Visuel",
-                "Interaction/capteur",
-                "Nouveautés",
-                "★",
-            ]
-            .iter()
-            .enumerate()
-            {
-                let (x, width) = l.filter_bounds(i);
-                let active = if i == 7 {
-                    self.only_favs
-                } else {
-                    self.filter == i && (i != 0 || self.origin_filter == 0)
-                };
-                c.rect(x, bar, width, 36, 13, if active { MINT } else { 0x272d37 });
-                c.text(
-                    x,
-                    bar,
-                    width,
-                    36,
-                    if i == 7 {
-                        16
-                    } else if l.width() < 670 {
-                        12
-                    } else {
-                        14
-                    },
-                    if active { BG } else { WHITE },
-                    t,
-                    true,
-                );
-            }
-            let sw = l.width() / 6;
-            for (i, name) in market::SOURCES[1..].iter().enumerate() {
-                let on = self.origin_filter == i + 1;
-                let x = 212 + i as i32 * sw;
-                c.rect(
-                    x,
-                    bar + 41,
-                    sw - 6,
-                    29,
-                    9,
-                    if on { 0x203b37 } else { PANEL },
-                );
-                c.text(
-                    x,
-                    bar + 41,
-                    sw - 6,
-                    29,
-                    14,
-                    if on { MINT } else { WHITE },
-                    name,
-                    true,
-                );
-            }
+            self.draw_filter_bar(c);
             let mid = 212 + l.width() / 2;
             let nav = l.h - 94;
             let room = p.is_manual() && p.mix.layers.len() < compositor::MAX_LAYERS;
@@ -491,7 +423,11 @@ impl App {
                     l.width() - 16,
                     17,
                     DIM,
-                    "Clique sur l’étoile d’un effet pour l’ajouter aux favoris.",
+                    if self.only_favs && self.search.effects.is_empty() {
+                        "Clique sur l’étoile d’un effet pour l’ajouter aux favoris."
+                    } else {
+                        "Aucun effet trouvé"
+                    },
                 );
             }
             for (j, &i) in ids
@@ -548,7 +484,6 @@ impl App {
                 } else {
                     c.bitmap(x + 5, y + 6, 53, 30, 17, 6, &pixels);
                 }
-                let group = self.group(i);
                 c.text(
                     x + 64,
                     y + 2,
@@ -559,46 +494,7 @@ impl App {
                     &name,
                     false,
                 );
-                if self.origin(i) > 1 {
-                    let origins = &self.market.rows[i - EFFECTS.len() - 1].origins;
-                    let compact = origins.len() > 2 && cw < 260;
-                    let mut left = x + 64;
-                    for &src in origins {
-                        let text = if compact {
-                            ["", "", "PB", "WL", "LF", "OR", "FL"][src]
-                        } else {
-                            market::SOURCES[src]
-                        };
-                        let width = if compact {
-                            27
-                        } else {
-                            [0, 0, 66, 43, 41, 59, 53][src]
-                        };
-                        c.rect(left, y + 23, width, 16, 6, 0x293643);
-                        c.text(
-                            left,
-                            y + 23,
-                            width,
-                            16,
-                            11,
-                            [WHITE, WHITE, 0xe3adff, 0x77deff, 0xffac78, MINT, 0xffce70][src],
-                            text,
-                            true,
-                        );
-                        left += width + 3;
-                    }
-                } else {
-                    c.text(
-                        x + 64,
-                        y + 21,
-                        cw - 90,
-                        18,
-                        if group == 5 && cw < 210 { 10 } else { 12 },
-                        TINT[group],
-                        TAGS[group],
-                        false,
-                    );
-                }
+                self.draw_effect_tag(c, i, x + 64, y + 21, cw - 90);
                 c.text(
                     x + cw - 25,
                     y + if room { 1 } else { 9 },
@@ -615,23 +511,6 @@ impl App {
             }
             let x = l.panel();
             c.rect(x - 14, 76, 274, l.h - 134, 16, 0x141920);
-            let name = match p.mode {
-                0 => EFFECTS[p.effect].id,
-                1 => tr("Couleur fixe"),
-                _ => self
-                    .market
-                    .rows
-                    .iter()
-                    .find(|r| r.installed_as(&p.script))
-                    .map_or("Lightscript", |r| {
-                        r.variant(self.origin_filter).title.as_str()
-                    }),
-            };
-            let status = self.base_status(&p);
-            c.text(x, 89, if status.is_some() { 218 } else { 246 }, 30, 20, WHITE, name, false);
-            if let Some(status) = status {
-                self.cache_badge(c, x + 222, 92, status);
-            }
             let slider = |y, name: &str, v: i32, max: i32, label: String| {
                 c.label(x + 7, y, 157, 16, WHITE, name);
                 c.text(x + 165, y, 80, 32, 15, MINT, &label, true);
@@ -640,10 +519,10 @@ impl App {
                 c.rect(x + 8, y + 42, w, 5, 4, MINT);
                 c.rect(x + 1 + w, y + 37, 15, 15, 15, MINT);
             };
-            slider(136, "Luminosité", p.level, 100, format!("{} %", p.level));
+            slider(86, "Luminosité", p.level, 100, format!("{} %", p.level));
             match p.mode {
                 0 => slider(
-                    212,
+                    EFFECT_CONTROLS_Y,
                     "Vitesse",
                     p.speed - 10,
                     290,
@@ -652,7 +531,7 @@ impl App {
                 1 => {
                     c.label(
                         x,
-                        212,
+                        EFFECT_CONTROLS_Y,
                         235,
                         16,
                         WHITE,
@@ -660,7 +539,7 @@ impl App {
                     );
                     for (n, &col) in COLORS.iter().enumerate() {
                         let xx = x + n as i32 % 4 * 62;
-                        let yy = 254 + n as i32 / 4 * 50;
+                        let yy = SWATCH_Y + n as i32 / 4 * 50;
                         if p.fixed == col {
                             c.rect(xx, yy, 56, 44, 12, WHITE);
                         }
@@ -669,6 +548,7 @@ impl App {
                 }
                 _ => self.draw_fields(c, &p),
             }
+            self.draw_filter_overlay(c, &ids);
         }
         if self.tab == 1 && !self.cal.editing {
             layout_art::controls(c, &p, self.selected.len());
@@ -942,23 +822,24 @@ impl App {
                 false,
             );
             c.button(884, 153, 185, "Changer", true);
-            c.rect(216, 225, 853, 152, 16, PANEL);
-            c.label(236, 239, 780, 19, WHITE, "Profile backup");
-            c.label(236,273,810,15,DIM,"Effects, favorites, layouts and output choices. Device connections and plugins stay local.");
-            c.button(236, 318, 180, "Import", false);
-            c.button(428, 318, 180, "Export", true);
-            c.rect(216, 399, 853, 112, 16, PANEL);
+            self.draw_mode_switch(c, &p);
+            c.rect(216, 335, 853, 90, 16, PANEL);
+            c.label(236, 347, 530, 18, WHITE, "Sauvegarde du profil");
+            c.text(236, 381, 540, 26, 14, DIM, "Effets, favoris, dispositions et sorties. Les connexions et extensions restent locales.", false);
+            c.button(796, 362, 120, "Importer", false);
+            c.button(928, 362, 120, "Exporter", true);
+            c.rect(216, 439, 853, 80, 16, PANEL);
             about_logo(c);
             c.label(
-                338,
-                418,
+                310,
+                447,
                 460,
-                20,
+                18,
                 WHITE,
-                concat!("About RGB Nexus   /   v", env!("CARGO_PKG_VERSION")),
+                &format!("{}   /   v{}", tr("À propos de RGB Nexus"), env!("CARGO_PKG_VERSION")),
             );
-            c.label(338, 455, 450, 16, DIM, "Created by Fensoft");
-            c.button(820, 437, 228, "github.com/fensoft", true);
+            c.label(310, 476, 450, 14, DIM, "Créé par Fensoft");
+            c.button(820, 461, 228, "github.com/fensoft", true);
             c.label(216,531,850,16,DIM,if !self.automation.config.close_to_tray {"Fermer la fenêtre quitte RGB Nexus."} else if cfg!(target_os="macos") { "Closing the window keeps lighting active. Use the menu bar to reopen Studio." } else { "Fermer la fenêtre garde l’éclairage actif. Double-clique sur l’icône de notification pour revenir." });
             c.button(217, 581, 200, "Quitter RGB Nexus", false);
         }
@@ -988,7 +869,7 @@ impl App {
                         .iter()
                         .find(|r| r.installed_as(&p.script))
                         .map_or("Lightscripts", |r| {
-                            r.variant(self.origin_filter).title.as_str()
+                            self.filters.variant(r).display_title()
                         })
                 } else {
                     "Chargement…"
@@ -1027,6 +908,10 @@ impl App {
         c.label(l.w - 119, l.h - 43, 104, 14, DIM, "RGB NEXUS");
     }
     fn click(&mut self, x: i32, y: i32, ctrl: bool) -> bool {
+        if self.filters.open {
+            self.filter_menu_click(x, y);
+            return false;
+        }
         if self.editing_stage() && self.stage.full {
             self.stage_click(x, y, ctrl);
             return false;
@@ -1035,12 +920,15 @@ impl App {
             self.sidebar_click(x, y);
             return false;
         }
+        if self.picker.is_some() {
+            self.picker_click(x, y);
+            return false;
+        }
         if self.tab == 6 {
             self.routines_click(x, y);
             return false;
         }
-        if self.picker.is_some() {
-            self.picker_click(x, y);
+        if self.tab == 3 && self.mode_switch_click(x, y) {
             return false;
         }
         if self.tab == 3 && (588..814).contains(&x) && (19..55).contains(&y) {
@@ -1116,25 +1004,8 @@ impl App {
                 self.palette_click(x, y);
                 return false;
             }
-            if (19..55).contains(&y) && (l.panel() - 145..l.panel() - 29).contains(&x) {
-                let mut s = self.shared.lock().unwrap();
-                s.paused = !s.paused;
-                return false;
-            }
-            let (manual, typing) = {
-                let state = self.shared.lock().unwrap();
-                (state.p.is_manual(), self.typing_active(&state.p))
-            };
+            let manual = self.shared.lock().unwrap().p.is_manual();
             if self.layers.open {
-                if !typing {
-                    if self.mode_switch_click(x, y) {
-                        return false;
-                    }
-                    if !manual {
-                        self.auto_layers_click(x, y);
-                        return false;
-                    }
-                }
                 if self.layer_settings {
                     if x >= l.panel() {
                         if (85..121).contains(&y) {
@@ -1155,7 +1026,7 @@ impl App {
                 }
                 return false;
             }
-            if manual && (455..655).contains(&x) && (19..55).contains(&y) {
+            if manual && (l.panel() - 230..l.panel() - 30).contains(&x) && (19..55).contains(&y) {
                 self.layers.show_stack();
                 self.hover = -1;
                 return false;
@@ -1192,38 +1063,7 @@ impl App {
                 }
                 return false;
             }
-            if (l.bar() + 41..l.bar() + 70).contains(&y)
-                && x >= 212
-                && x < 212 + 6 * (l.width() / 6)
-            {
-                let origin = 1 + ((x - 212) / (l.width() / 6)) as usize;
-                self.origin_filter = if self.origin_filter == origin {
-                    0
-                } else {
-                    origin
-                };
-                if self.filter <= 2 || self.filter == 6 {
-                    self.filter = 0;
-                }
-                self.page = 0;
-                return false;
-            }
-            if (l.bar()..l.bar() + 36).contains(&y) && (212..212 + l.width()).contains(&x) {
-                let Some(i) = (0..8).find(|&n| {
-                    let (left, w) = l.filter_bounds(n);
-                    (left..left + w).contains(&x)
-                }) else {
-                    return false;
-                };
-                if i == 7 {
-                    self.only_favs = !self.only_favs
-                } else {
-                    if i <= 2 || i == 6 {
-                        self.origin_filter = 0;
-                    }
-                    self.filter = i
-                }
-                self.page = 0;
+            if self.filter_bar_click(x, y) {
                 return false;
             }
             let dx = x - 212 - l.width() / 2;
@@ -1307,10 +1147,10 @@ impl App {
                 let dx = x - l.panel();
                 if (0..246).contains(&dx) {
                     self.drag = match y {
-                        162..=197 => 0,
-                        238..=273 if p.mode == 0 => 1,
-                        254..=403 if p.mode == 1 => {
-                            let dy = y - 254;
+                        112..=147 => 0,
+                        _ if p.mode == 0 && (26..=61).contains(&(y - EFFECT_CONTROLS_Y)) => 1,
+                        _ if p.mode == 1 && (0..150).contains(&(y - SWATCH_Y)) => {
+                            let dy = y - SWATCH_Y;
                             if dx % 62 < 56 && dy % 50 < 44 {
                                 p.fixed = COLORS[(dy / 50 * 4 + dx / 62) as usize];
                             }
@@ -1382,7 +1222,7 @@ impl App {
         if (x, y) == (-1, -1) && self.drag >= 0 {
             return;
         }
-        self.hover = if self.tab == 0 && !self.layers.open {
+        self.hover = if self.tab == 0 && !self.layers.open && !self.filters.open {
             self.layout.card(x, y).map_or(-1, |(i, _)| i as i32)
         } else {
             -1

@@ -1,4 +1,4 @@
-//! Effects, Layers and Typing share the preview and profile, but only one
+//! Effect, Layers and Typing share the preview and profile, but only one
 //! sidebar row is selected. The other pages keep their existing tab IDs.
 use super::*;
 
@@ -6,7 +6,7 @@ pub(super) const LAYERS: usize = 7;
 pub(super) const TYPING: usize = 8;
 
 const PAGES: [(&str, &str); 9] = [
-    ("✧", "Effets"),
+    ("✧", "Effet"),
     ("⌨", "Disposition"),
     ("◈", "Entrées / Jeux"),
     ("⚙", "Réglages"),
@@ -21,7 +21,7 @@ fn divider(manual: bool) -> i32 {
     if manual {
         262
     } else {
-        370
+        316
     }
 }
 impl Layout {
@@ -44,14 +44,14 @@ impl Layout {
         }
         [
             90,
-            252,
+            198,
             inputs,
             settings,
             settings - 54,
             inputs + 54,
-            306,
+            252,
+            -1,
             144,
-            198,
         ]
     }
 }
@@ -72,10 +72,26 @@ impl App {
     fn active_row(&self, p: &Profile) -> usize {
         if self.typing_active(p) {
             TYPING
-        } else if self.tab == 0 && (self.layers.open || p.is_manual()) {
+        } else if self.tab == 0 && p.is_manual() {
             LAYERS
         } else {
             self.tab
+        }
+    }
+
+    fn current_effect_name(&self, p: &Profile) -> String {
+        match p.mode {
+            0 => layers::panel::effect_name(EFFECTS[p.effect].id),
+            1 => tr("Couleur fixe").into(),
+            _ => self
+                .market
+                .rows
+                .iter()
+                .find(|row| row.installed_as(&p.script))
+                .map_or_else(
+                    || "Lightscript".into(),
+                    |row| self.filters.variant(row).display_title().into(),
+                ),
         }
     }
 
@@ -83,6 +99,7 @@ impl App {
         let active = self.active_row(p);
         let manual = p.is_manual();
         let tops = self.layout.tab_tops(manual);
+        let effect_name = std::cell::LazyCell::new(|| self.current_effect_name(p));
         c.rect(0, 0, 190, self.layout.h, 0, 0x15191f);
         for i in 0..3 {
             c.rect(24 + i * 8, 28 - i * 3, 5, 18 + i * 3, 5, MINT);
@@ -105,14 +122,9 @@ impl App {
                 continue;
             }
             c.label(25, y + 5, 28, 19, ink, icon);
-            if i == LAYERS {
+            if i == 0 {
                 c.text(56, y + 2, 118, 22, 17, ink, name, false);
-                let info = if manual {
-                    format!("{}  ·  {}", tr("Manuel"), p.mix.layers.len())
-                } else {
-                    tr("Auto").into()
-                };
-                c.text(56, y + 22, 118, 18, 12, DIM, &info, false);
+                c.text(56, y + 24, 118, 18, 12, DIM, &effect_name, false);
             } else {
                 c.label(56, y + 5, 120, 17, ink, name);
             }
@@ -132,21 +144,28 @@ impl App {
             c.rect(24, top + 14, 6, 6, 6, MINT);
             c.text(37, top, 145, 34, 13, DIM, "Capture d’écran", false);
         }
-        let title = if manual && self.tab == 0 && !self.layers.open {
-            "Effet de fond"
+        if self.tab == 0 && !self.layers.open && !self.palette.active {
+            let title = if manual { "Effet de fond" } else { PAGES[0].1 };
+            let status = self.base_status(p);
+            let end = self.layout.header_search_x() - 12;
+            let width = end - 220 - if status.is_some() { 30 } else { 0 };
+            c.text(220, 7, width, 34, 27, WHITE, title, false);
+            c.text(220, 41, width, 22, 16, DIM, &effect_name, false);
+            if let Some(status) = status {
+                self.cache_badge(c, end - 24, 24, status);
+            }
         } else {
-            PAGES[active].1
-        };
-        c.text(
-            220,
-            9,
-            if self.tab == 0 { 188 } else { 400 },
-            52,
-            29,
-            WHITE,
-            title,
-            false,
-        );
+            c.text(
+                220,
+                9,
+                if self.tab == 0 { 188 } else { 400 },
+                52,
+                29,
+                WHITE,
+                PAGES[active].1,
+                false,
+            );
+        }
     }
 
     pub(super) fn sidebar_click(&mut self, x: i32, y: i32) {
@@ -212,7 +231,6 @@ impl App {
             s.pulses = Default::default();
         }
         self.reset_lighting_editor();
-        self.layers.show_stack();
     }
 
     pub(super) fn reset_lighting_editor(&mut self) {

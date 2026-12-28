@@ -78,6 +78,11 @@ pub(super) fn symbol(s: &str) -> &'static str {
         "↶"=>"M3 11 L9 5 M3 11 L9 17 M4 11 H15 Q21 11 21 17 V19",
         "↷"=>"M21 11 L15 5 M21 11 L15 17 M20 11 H9 Q3 11 3 17 V19",
         "⌄"=>"M6 9 L12 15 L18 9",
+        "🖱"=>"M5 9 A7 7 0 0 1 19 9 V15 A7 7 0 0 1 5 15 Z M12 2 V9 M5 10 H19",
+        "🌡"=>"M9 14 V5 A3 3 0 0 1 15 5 V14 A5 5 0 1 1 9 14 M12 8 V19 M17 6 H21 M17 10 H20",
+        "🎮"=>"M8 5 H16 Q20 5 21 12 L22 18 Q21 22 17 18 L15 15 H9 L7 18 Q3 22 2 18 L3 12 Q4 5 8 5 Z M5 10 H11 M8 7 V13 M15 11 H17 M17 9 H19",
+        "♫"=>"M9 17 V5 L20 3 V15 M9 17 A3 3 0 1 1 8.99 17 M20 15 A3 3 0 1 1 19.99 15",
+        "■"=>"M4 4 H20 V20 H4 Z M7 7 H17 V17 H7 Z",
         "↻"=>"M20 6 V12 H14 M20 12 A8 8 0 1 0 17 18",
         "★"|"☆"=>"M12 2 L15 8.6 L22 9.5 L16.8 14.5 L18 22 L12 18.4 L6 22 L7.2 14.5 L2 9.5 L9 8.6 Z",
         "⚙"=>"M10 2 H14 L15 5 L17 6 L20 5 L22 9 L19.7 11 V13 L22 15 L20 19 L17 18 L15 19 L14 22 H10 L9 19 L7 18 L4 19 L2 15 L4.3 13 V11 L2 9 L4 5 L7 6 L9 5 Z M12 8 A4 4 0 1 1 11.99 8 Z",
@@ -260,7 +265,7 @@ impl Canvas {
 }
 pub(super) fn about_logo(c: &Canvas) {
     let (w, h, pixels) = about_pixels();
-    c.bitmap(236, 415, 80 * w / h, 80, *w, *h, pixels);
+    c.bitmap(236, 451, 56 * w / h, 56, *w, *h, pixels);
 }
 
 #[cfg(test)]
@@ -462,16 +467,52 @@ impl Session {
                 .position(|&i| app.selected_id(p, i))
                 .filter(|i| i / app.layout.count() == app.page)
                 .unwrap_or(first);
-            let field = app.field_page * app.layout.fields();
+            let field = app.field_page * app.fields_per_page();
             app.layout = Layout { w, h };
             app.page = anchor / app.layout.count();
-            app.field_page = field / app.layout.fields();
+            app.field_page = field / app.fields_per_page();
             app.hover = -1;
             ui.set_logical_w(w);
             ui.set_logical_h(h);
         }
         if app.tab == 0 {
             app.sync_fields();
+        }
+        let search = {
+            let state = app.shared.lock().unwrap();
+            let p = &state.p;
+            if app.tab != 0 || app.picker.is_some() || app.palette.active {
+                None
+            } else if app.typing_active(p) {
+                Some((&app.search.typing, false))
+            } else if !app.layers.open {
+                // Manual editing and macOS audio have their own header action.
+                let footer = p.is_manual();
+                #[cfg(target_os = "macos")]
+                let footer = footer || app.audio_button(p);
+                Some((&app.search.effects, footer))
+            } else {
+                None
+            }
+        };
+        ui.set_filters_open(app.filters.open);
+        if let Some((query, footer)) = search {
+            let l = app.layout;
+            let (x, y, width) = if footer {
+                (212 + l.width() / 2 + 110, l.h - 94, l.width() / 2 - 110)
+            } else {
+                let x = l.header_search_x();
+                (x, 19, l.panel() - 30 - x)
+            };
+            ui.set_search_x(x);
+            ui.set_search_y(y);
+            ui.set_search_width(width);
+            ui.set_search_hint(tr("Rechercher").into());
+            if ui.get_search_query().as_str() != query.as_str() {
+                ui.set_search_query(query.as_str().into());
+            }
+        } else {
+            ui.set_search_width(0);
         }
         let canvas = Canvas {
             previous: Some(self.model.clone()),
@@ -537,17 +578,17 @@ impl Session {
 
     fn press(&mut self, ui: &Studio, x: i32, y: i32, group: bool) {
         let app = &mut self.app;
-        if app.picker.is_none() {
+        if app.picker.is_none() && !app.filters.open {
             match app.tab {
                 #[cfg(target_os = "macos")]
-                0 if (412..620).contains(&x) && (19..55).contains(&y)
+                0 if (app.layout.panel() - 238..app.layout.panel() - 30).contains(&x) && (19..55).contains(&y)
                     && app.audio_button(&app.shared.lock().unwrap().p) =>
                 {
                     self.edit.audio(ui);
                     return;
                 }
                 0 if (!app.layers.open || app.layer_settings)
-                    && y >= 212
+                    && y >= app.field_top()
                     && x >= app.layout.panel() =>
                 {
                     if self.edit.parameter(app, ui, x, y) {
@@ -559,13 +600,13 @@ impl Session {
                     self.edit.audio(ui);
                     return;
                 }
-                3 if (318..354).contains(&y)
-                    && ((236..416).contains(&x) || (428..608).contains(&x)) =>
+                3 if (362..398).contains(&y)
+                    && ((796..916).contains(&x) || (928..1048).contains(&x)) =>
                 {
-                    self.edit.transfer(app, ui, x >= 428);
+                    self.edit.transfer(app, ui, x >= 928);
                     return;
                 }
-                3 if (820..1048).contains(&x) && (437..473).contains(&y) => {
+                3 if (820..1048).contains(&x) && (461..497).contains(&y) => {
                     platform::open_url("https://github.com/fensoft");
                     return;
                 }
@@ -589,12 +630,25 @@ impl Session {
             }
         }
         let before = app.shared.lock().unwrap().p.clone();
+        #[cfg(target_os = "macos")]
+        let was_typing = app.typing_active(&before) && before.auto_typing_enabled();
         let access = (app.keyboard_enabled, app.screen_enabled);
         if app.click(x, y, group) {
             let _ = slint::quit_event_loop();
             return;
         }
         app.sync_access(access);
+        #[cfg(target_os = "macos")]
+        if !was_typing {
+            let request = {
+                let state = app.shared.lock().unwrap();
+                app.typing_active(&state.p) && state.p.auto_typing_enabled()
+            };
+            if request {
+                // macOS still decides whether switch positions are available.
+                crate::platform::request_keyboard_access();
+            }
+        }
         #[cfg(target_os = "macos")]
         {
             let selected_audio = {
@@ -641,6 +695,12 @@ impl Session {
         use slint::platform::Key as K;
         let app = &mut self.app;
         for ch in text.chars() {
+            if app.filters.open {
+                if ch == char::from(K::Escape) || ch == char::from(K::Return) {
+                    app.filters.open = false;
+                }
+                continue;
+            }
             if app.tab == 6 && app.routines_key(ch) {
                 continue;
             }
@@ -745,6 +805,18 @@ fn show(ui: &Studio) -> Result<(), slint::PlatformError> {
 fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
     let state = session.clone();
     let weak = ui.as_weak();
+    ui.on_search_edited(move |query| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut s = state.borrow_mut();
+        if s.app.layers.open {
+            s.app.search_typing(query.as_str());
+        } else {
+            s.app.search_effects(query.as_str());
+        }
+        s.draw(&ui);
+    });
+    let state = session.clone();
+    let weak = ui.as_weak();
     ui.on_pointer(move |kind, x, y, group| {
         let Some(ui) = weak.upgrade() else { return };
         if !ui.get_dialog().is_empty() {
@@ -797,12 +869,6 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
                 s.draw(&ui);
                 return;
             }
-            if s.app.tab == 0
-                && s.app.layers.open
-                && !(s.app.layer_settings && x >= s.app.layout.panel())
-            {
-                return;
-            }
             if dy == 0.
                 || s.last_scroll
                     .is_some_and(|t| t.elapsed() < Duration::from_millis(110))
@@ -812,12 +878,22 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
             s.last_scroll = Some(Instant::now());
             let app = &mut s.app;
             let step = if dy > 0. { -1 } else { 1 };
-            if app.picker.is_none()
+            if app.tab == 0 && app.layers.open
+                && !(app.layer_settings && x >= app.layout.panel())
+            {
+                if !app.search.typing.trim().is_empty()
+                    && app.typing_active(&app.shared.lock().unwrap().p)
+                {
+                    app.search.turn(step);
+                } else {
+                    return;
+                }
+            } else if app.picker.is_none()
                 && app.tab == 0
                 && x >= app.layout.panel()
                 && (app.layer_settings || app.shared.lock().unwrap().p.mode == 2)
             {
-                let pages = app.fields.len().div_ceil(app.layout.fields()).max(1);
+                let pages = app.fields.len().div_ceil(app.fields_per_page()).max(1);
                 app.field_page = (app.field_page as i32 + step).clamp(0, pages as i32 - 1) as usize;
             } else if app.picker.is_some() || matches!(app.tab, 0 | 4) {
                 app.turn(step);
@@ -907,8 +983,7 @@ fn headless_window() -> Result<
 // Offline demonstration: use the same masks, samples, layer controls and
 // packet builder as the live engine. No profile writes or hardware probes.
 fn layer_demo(app: &mut App) {
-    app.click(73, app.layout.tab_tops(false)[sidebar::LAYERS] + 22, false);
-    assert!(app.layers.open);
+    app.click(73, app.layout.tab_tops(false)[3] + 22, false);
     app.keys = models::shape("full", layout());
     {
         let mut g = app.shared.lock().unwrap();
@@ -943,7 +1018,9 @@ fn layer_demo(app: &mut App) {
             &mut Vec::new(),
         ));
     }
-    app.click(590, 37, false);
+    app.click(970, 266, false);
+    app.click(73, app.layout.tab_tops(true)[sidebar::LAYERS] + 22, false);
+    assert!(app.layers.open);
     let p = app.shared.lock().unwrap().p.clone();
     assert!(p.is_manual());
     let sites: Vec<_> = app.lighting_sites(&p).collect();
@@ -1018,14 +1095,28 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
-    for tab in 0..46 {
-        if tab == 45 {
+    for tab in 0..48 {
+        if tab >= 46 {
             let mut s = session.borrow_mut();
             let app = &mut s.app;
-            app.click(73, 220, false);
-            app.click(500, app.layout.bar() + 186, false);
+            if tab == 46 {
+                app.market = market::Market::for_profile(&Profile::default());
+                app.market.rows.retain(|row| row.native);
+                app.click(73, 112, false);
+                app.search_effects("");
+            }
+            let l = app.layout;
+            app.click(l.filter_bounds(if tab == 46 { 3 } else { 5 }).0 + 10, l.bar() + 18, false);
+            assert_eq!(app.filter, 3);
+            assert_eq!(app.filters.open, tab == 47);
+            assert!(!app.ids(&Profile::default()).is_empty());
+            s.draw(&ui);
+        } else if tab == 45 {
+            let mut s = session.borrow_mut();
+            let app = &mut s.app;
             app.click(73, 166, false);
-            assert!(app.layers.open && !app.shared.lock().unwrap().p.is_manual());
+            app.click(500, app.layout.bar() + 186, false);
+            assert!(app.typing_active(&app.shared.lock().unwrap().p));
             s.draw(&ui);
         } else if tab >= 40 {
             use automation::Action;
@@ -1177,11 +1268,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     let group = tab - 34;
                     app.click(212 + 97 * group as i32 + 46, y + 138, false);
                     let card = [4, 7, 5, 0, 9][group - 1];
-                    app.click(
-                        212 + 194 * (card % 3) as i32 + 76,
-                        y + 166 + 53 * (card / 3) as i32 + 20,
-                        false,
-                    );
+                    let (x, y, w, h) = layers::panel::reaction_card(app.layout, card + 1, true);
+                    app.click(x + w / 2, y + h / 2, false);
                     let mut g = app.shared.lock().unwrap();
                     let p = g.p.clone();
                     let selected = app.layers.selected;
@@ -1214,14 +1302,14 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     g.plan = Some(Arc::new(plan));
                 } else if tab == 34 {
                     app.click(742, y + 18, false);
-                    app.click(470, 37, false);
+                    app.click(73, app.layout.tab_tops(true)[3] + 22, false);
+                    app.click(745, 266, false);
                     app.click(73, 112, false);
-                    app.click(686, y + 17, false);
-                    app.click(459, app.layout.grid() + 10, false);
+                    app.search_effects("light rail");
+                    app.click(250, app.layout.grid() + 10, false);
                     let mut g = app.shared.lock().unwrap();
                     let p = g.p.clone();
-                    assert_eq!(p.effect, NEW_EFFECTS.start + 1);
-                    assert_eq!(app.ids(&p), NEW_EFFECTS.collect::<Vec<_>>());
+                    assert_eq!(EFFECTS[p.effect].id, "light-rail");
                     let mut points = models::centers(&app.keys, &p);
                     let legacy = points.len();
                     let mut tiles =
@@ -1240,7 +1328,6 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     g.tiles = Arc::new(tiles);
                     g.plan = Some(Arc::new(plan));
                 } else if tab == 31 {
-                    app.click(891, 104, false);
                     app.click(744, y + 18, false);
                     app.click(964, 186, false);
                 } else if tab == 32 {
@@ -1553,7 +1640,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
                     .collect();
             }
             s.draw(&ui);
-            s.app.click(73, 166, false);
+            s.app.click(73, 220, false);
         } else if tab >= 8 {
             let mut s = session.borrow_mut();
             if tab == 8 {
@@ -1633,6 +1720,8 @@ fn self_test() -> Result<(), slint::PlatformError> {
                 .unwrap();
         }
     }
+    ui.invoke_typed(char::from(slint::platform::Key::Escape).to_string().into());
+    assert!(!session.borrow().app.filters.open);
     assert!(!session.borrow().app.layer_settings);
     // Exercise both rows of tools at minimum size, then the single-row
     // toolbar and scaled pointer coordinates on a high-resolution display.
@@ -1651,7 +1740,7 @@ fn self_test() -> Result<(), slint::PlatformError> {
     session.borrow_mut().app.hover = -1;
     session.borrow_mut().app.stage.open = false;
     // Exercise live key routing and the searchable layout picker without writing a profile.
-    ui.invoke_pointer(1, 40, 274, false);
+    ui.invoke_pointer(1, 40, 220, false);
     ui.invoke_pointer(1, 275, 399, false);
     ui.invoke_typed("wooting 60".into());
     assert_eq!(

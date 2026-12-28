@@ -1,4 +1,7 @@
 use super::*;
+pub(super) const EFFECT_CONTROLS_Y: i32 = 154;
+pub(super) const SWATCH_Y: i32 = EFFECT_CONTROLS_Y + 42;
+const LAYER_CONTROLS_Y: i32 = 212;
 #[derive(Clone, Copy)]
 pub(super) struct Layout {
     pub w: i32,
@@ -6,11 +9,13 @@ pub(super) struct Layout {
 }
 impl Layout {
     pub fn filter_bounds(self, i: usize) -> (i32, i32) {
-        // Relative edges leave enough space for Interaction/capteur even at 1100 px.
-        const EDGES: [i32; 9] = [0, 48, 110, 167, 238, 310, 449, 536, 578];
+        const EDGES: [i32; 7] = [0, 76, 182, 276, 390, 448, 578];
         let left = EDGES[i] * self.width() / 578;
         let right = EDGES[i + 1] * self.width() / 578;
         (212 + left, right - left - 5)
+    }
+    pub(super) fn header_search_x(self) -> i32 {
+        self.panel() - 30 - (self.width() / 2 - 60).clamp(240, 390)
     }
     pub fn panel(self) -> i32 {
         self.w - 280
@@ -34,7 +39,7 @@ impl Layout {
         88 + self.board() * 280 / 866
     }
     pub fn grid(self) -> i32 {
-        self.bar() + 72
+        self.bar() + 42
     }
     pub fn count(self) -> usize {
         (self.cols() * ((self.h - 98 - self.grid()) / 46).max(1)) as usize
@@ -45,8 +50,8 @@ impl Layout {
     pub(super) fn field_nav(self) -> i32 {
         self.h - 100
     }
-    pub fn fields(self) -> usize {
-        ((self.field_nav() - 212) / 58).max(1) as usize
+    fn fields(self, top: i32) -> usize {
+        ((self.field_nav() - top) / 58).max(1) as usize
     }
     pub fn card(self, x: i32, y: i32) -> Option<(usize, bool)> {
         let (dx, dy) = (x - 212, y - self.grid());
@@ -119,6 +124,14 @@ fn slider(f: &Value, x: i32) -> Value {
     json!(v.min(b).max(a))
 }
 impl App {
+    pub(super) fn field_top(&self) -> i32 {
+        if self.layer_settings { LAYER_CONTROLS_Y } else { EFFECT_CONTROLS_Y }
+    }
+
+    pub(super) fn fields_per_page(&self) -> usize {
+        self.layout.fields(self.field_top())
+    }
+
     pub(super) fn field_target<'a>(
         &self,
         p: &'a Profile,
@@ -194,14 +207,14 @@ impl App {
     }
     pub(super) fn draw_fields(&self, c: &Canvas, p: &Profile) {
         let x = self.layout.panel() + 1;
-        let per = self.layout.fields();
+        let per = self.fields_per_page();
         let Some((id, values, _)) = self.field_target(p) else {
             return;
         };
         if self.schema != id || self.fields.is_empty() {
             c.label(
                 x,
-                215,
+                self.field_top() + 3,
                 244,
                 15,
                 DIM,
@@ -220,7 +233,7 @@ impl App {
             .take(per)
             .enumerate()
         {
-            let y = 212 + j as i32 * 58;
+            let y = self.field_top() + j as i32 * 58;
             let v = current(values, f);
             c.rect(x, y, 245, 52, 8, PANEL);
             let name = f["label"].as_str().or(f["property"].as_str()).unwrap_or("");
@@ -338,7 +351,8 @@ mod tests {
         let original = p.mix.clone();
         let mut app = App::with_state(initial(p));
         assert!(app.layers.open);
-        app.click(470, 37, false);
+        app.click(73, 670, false);
+        app.click(745, 266, false);
         app.click(73, 112, false);
         app.page = 0;
         app.click(260, app.layout.grid() + 15, false);
@@ -350,8 +364,8 @@ mod tests {
         assert_eq!(saved.playback_mix().layers, [Layer::default()]);
         saved.set_manual(true);
         assert_eq!(saved.mix, original);
-        app.click(73, 166, false);
-        app.click(590, 37, false);
+        app.click(73, 670, false);
+        app.click(970, 266, false);
         assert_eq!(app.shared.lock().unwrap().p.playback_mix(), &original);
         assert!(!app.shared.lock().unwrap().p.solo);
     }
@@ -461,7 +475,8 @@ mod tests {
                 assert!(y + 42 <= l.h - 98);
             }
             assert!(l.count() >= 18);
-            assert!(l.fields() >= 7);
+            assert!(l.fields(LAYER_CONTROLS_Y) >= 7);
+            assert!(l.fields(EFFECT_CONTROLS_Y) >= 8);
         }
     }
     #[test]
@@ -469,10 +484,12 @@ mod tests {
         for w in [1100, 1366, 1920, 2560, 3840] {
             for h in 720..=2160 {
                 let l = Layout { w, h };
-                assert!(l.empty_hint_y() >= l.bar() + 70);
+                assert!(l.empty_hint_y() >= l.bar() + 36);
                 assert!(l.empty_hint_y() + 32 <= h - 94);
-                let last_bottom = 212 + (l.fields() as i32 - 1) * 58 + 52;
-                assert!(last_bottom + 6 <= l.field_nav());
+                for top in [EFFECT_CONTROLS_Y, LAYER_CONTROLS_Y] {
+                    let last_bottom = top + (l.fields(top) as i32 - 1) * 58 + 52;
+                    assert!(last_bottom + 6 <= l.field_nav());
+                }
                 assert!(l.field_nav() + 36 <= h - 58);
             }
         }

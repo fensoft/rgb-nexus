@@ -255,6 +255,10 @@ impl App {
             Choice::Interactive(kind) => {
                 let mut state = self.shared.lock().unwrap();
                 let i = self.layers.index(&state.p);
+                if !state.p.is_manual() && matches!(kind, Interactive::Keyboard(_)) {
+                    state.enable_typing_output();
+                    Arc::make_mut(&mut state.p.mix).layers[i].visible = true;
+                }
                 // Reselecting the same source opens settings without resetting a crop or blend.
                 if Interactive::from_source(&state.p.mix.layers[i].source) != Some(kind) {
                     let layer = &mut Arc::make_mut(&mut state.p.mix).layers[i];

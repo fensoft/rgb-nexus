@@ -211,7 +211,7 @@ impl Edit {
         let Some((id, values, instance)) = app.field_target(p) else {
             return false;
         };
-        let per = app.layout.fields();
+        let per = app.fields_per_page();
         let pages = app.fields.len().div_ceil(per);
         let dx = x - app.layout.panel() - 1;
         if app.schema != id || !(0..245).contains(&dx) {
@@ -227,7 +227,7 @@ impl Edit {
             }
             return true;
         }
-        let dy = y - 212;
+        let dy = y - app.field_top();
         if dy < 0 || dy % 58 >= 52 || dy / 58 >= per as i32 {
             return true;
         }

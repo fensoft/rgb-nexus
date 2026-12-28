@@ -45,14 +45,6 @@ fn switching_composition_does_not_restore_an_uninstalled_base() {
     assert_eq!(state.p.mode, 0);
     assert!(state.p.script.is_empty());
 }
-pub const TAGS: [&str; 6] = [
-    "Tous",
-    "⚙ Rust",
-    "■ Fixe",
-    "♫ Lightscript audio",
-    "◈ Lightscript visuel",
-    "Interaction/capteur",
-];
 pub const TINT: [u32; 6] = [WHITE, 0xffac78, MINT, 0xcfa0ff, 0x82c9ff, 0xffc674];
 
 fn static_native_thumbnail(i: usize) -> &'static (String, Frame) {
@@ -189,31 +181,14 @@ impl App {
         true
     }
     pub(super) fn library_changed(&mut self) {
+        if !self.search.effects.is_empty() {
+            self.search_effects(&self.search.effects.clone());
+        }
         self.schema.clear();
         let mut g = self.shared.lock().unwrap();
         g.library_revision = g.library_revision.wrapping_add(1);
     }
 
-    pub(super) fn origin(&self, i: usize) -> usize {
-        if i <= EFFECTS.len() {
-            0
-        } else {
-            self.market.rows[i - EFFECTS.len() - 1].source
-        }
-    }
-    pub(super) fn group(&self, id: usize) -> usize {
-        if id < EFFECTS.len() {
-            1
-        } else if id == EFFECTS.len() {
-            2
-        } else {
-            match self.market.rows[id - EFFECTS.len() - 1].category {
-                market::Category::Audio => 3,
-                market::Category::Visual => 4,
-                market::Category::Reactive => 5,
-            }
-        }
-    }
     fn code(&self, id: usize) -> &str {
         if id == EFFECTS.len() {
             "fixed"
@@ -236,26 +211,19 @@ impl App {
         }
     }
     pub(super) fn ids(&self, p: &Profile) -> Vec<usize> {
-        (0..=EFFECTS.len() + self.market.rows.len())
+        let mut ids: Vec<_> = (0..=EFFECTS.len() + self.market.rows.len())
             .filter(|&i| i <= EFFECTS.len() || !self.code(i).is_empty())
-            .filter(|&i| {
-                self.origin_filter == 0
-                    || (i > EFFECTS.len()
-                        && self.market.rows[i - EFFECTS.len() - 1]
-                            .origins
-                            .contains(&self.origin_filter))
-            })
-            .filter(|&i| match self.filter {
-                0 => true,
-                1 => {
-                    i < EFFECTS.len()
-                        || (i > EFFECTS.len() && self.market.rows[i - EFFECTS.len() - 1].native)
-                }
-                6 => NEW_EFFECTS.contains(&i),
-                kind => kind == self.group(i),
-            })
+            .filter(|&i| self.matches_library_filters(i))
+            .filter(|&i| self.search.matches_effect(i))
             .filter(|&i| !self.only_favs || self.favorite(p, i))
-            .collect()
+            .collect();
+        // Keep the palette one click away without reordering All or changing saved IDs.
+        if self.filter == 1 {
+            if let Some(index) = ids.iter().position(|&id| id == EFFECTS.len()) {
+                ids[..=index].rotate_right(1);
+            }
+        }
+        ids
     }
     pub(super) fn selected_id(&self, p: &Profile, i: usize) -> bool {
         match p.mode {
@@ -295,7 +263,7 @@ impl App {
         }
         let row = &self.market.rows[i - EFFECTS.len() - 1];
         (
-            row.variant(self.origin_filter).title.clone(),
+            self.filters.variant(row).display_title().to_owned(),
             row.preview.unwrap_or([[30, 40, 52]; 87]),
         )
     }
@@ -321,7 +289,7 @@ impl App {
     pub(super) fn sync_page(&mut self) {
         self.only_favs = false;
         self.filter = 0;
-        self.origin_filter = 0;
+        self.filters = Default::default();
         let g = self.shared.lock().unwrap();
         self.page = self
             .ids(&g.p)
@@ -373,7 +341,7 @@ impl App {
 }
 
 #[test]
-fn audio_and_sensor_tabs_are_disjoint_and_favorites_remain_independent() {
+fn library_tabs_describe_behavior_and_favorites_remain_independent() {
     let mut app = App::with_state(initial(Profile::default()));
     app.layers.open = false;
     let p = Profile::default();
@@ -382,13 +350,22 @@ fn audio_and_sensor_tabs_are_disjoint_and_favorites_remain_independent() {
     }
     let y = app.layout.bar() + 16;
     for (tab, want, exclude) in [
-        (3, "Audio Pack", "Foudre"),
-        (4, "KITT", "Hardware Monitor"),
-        (5, "Hardware Monitor", "Audio Pack"),
+        (1, "KITT", "Hardware Monitor"),
+        (2, "Audio Pack", "Foudre"),
+        (3, "Hardware Monitor", "KITT"),
+        (3, "Better SignalRGB Screen Capture", "KITT"),
     ] {
         let (x, w) = app.layout.filter_bounds(tab);
         app.click(x + w / 2, y, false);
         let ids = app.ids(&p);
+        if tab == 1 {
+            assert_eq!(
+                ids.first(),
+                Some(&EFFECTS.len()),
+                "Solid color leads Classic"
+            );
+            assert!(ids.contains(&0));
+        }
         let has = |title: &str| {
             ids.iter().any(|&i| {
                 i > EFFECTS.len() && app.market.rows[i - EFFECTS.len() - 1].title == title
@@ -396,9 +373,46 @@ fn audio_and_sensor_tabs_are_disjoint_and_favorites_remain_independent() {
         };
         assert!(has(want) && !has(exclude), "{want}");
     }
-    app.click(app.layout.filter_bounds(7).0 + 10, y, false);
+    app.click(app.layout.filter_bounds(4).0 + 10, y, false);
     assert!(app.only_favs);
-    assert_eq!(app.filter, 5);
+    assert_eq!(app.filter, 3);
+}
+
+#[test]
+fn lightscript_filter_distinguishes_waves_and_keeps_saved_solid_color() {
+    let alias = "market:9d49774cc94ddad106f39cfb64cd570bfbba51b77711f82da4f6737a5f62b660";
+    let mut profile = Profile::default();
+    profile.mode = 2;
+    profile.script = alias.into();
+    profile.params[alias] = json!({"color": "#1337aa"});
+    profile.extra_favs.push(alias.into());
+    let mut app = App::with_state(initial(profile.clone()));
+    app.filters.sources = vec![1];
+    let ids = app.ids(&profile);
+    let waves: Vec<_> = ids
+        .iter()
+        .map(|&id| &app.market.rows[id - EFFECTS.len() - 1])
+        .filter(|row| row.title == "Rainbow Wave")
+        .collect();
+    assert_eq!(waves.len(), 2);
+    assert!(waves
+        .iter()
+        .any(|row| row.variant_tag() == Some("Cuttlefish")));
+    assert!(waves
+        .iter()
+        .any(|row| row.variant_tag() == Some("Lightloom")));
+    let selected: Vec<_> = ids
+        .into_iter()
+        .filter(|&id| app.selected_id(&profile, id))
+        .collect();
+    assert_eq!(selected.len(), 1);
+    let id = selected[0];
+    assert!(app.favorite(&profile, id));
+    app.choose(&mut profile, id);
+    assert_eq!(profile.script, alias);
+    assert_eq!(profile.params[alias]["color"], "#1337aa");
+    app.toggle_star(&mut profile, id);
+    assert!(!app.favorite(&profile, id));
 }
 
 #[test]
@@ -416,11 +430,11 @@ fn legacy_colorpalette_profile_shows_only_the_primary_implementation() {
         .find(|&i| app.selected_id(&profile, i))
         .unwrap();
     assert_eq!(app.thumbnail(id, None, 0).0, "Rainbow");
-    assert_eq!(app.origin(id), 3);
+    assert_eq!(app.market.rows[id - EFFECTS.len() - 1].source, 3);
     assert!(app.favorite(&profile, id));
-    app.origin_filter = 6;
+    app.filters.sources = vec![6];
     assert!(!app.ids(&profile).contains(&id));
-    app.origin_filter = 3;
+    app.filters.sources = vec![3];
     assert!(app.ids(&profile).contains(&id));
     app.choose(&mut profile, id);
     assert_eq!(profile.script, alias);
