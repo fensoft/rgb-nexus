@@ -1,4 +1,4 @@
-use super::catalog::{Model, LAMPARRAY_TAG, PREVIOUS_TAG, SINOWISP_REPO};
+use super::catalog::{Model, LAMPARRAY_TAG, SINOWISP_REPO};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -69,9 +69,10 @@ pub(super) fn application(model: &Model, raw: &[u8]) -> Result<Image, String> {
     let name = match hash.as_str() {
         LEGACY => "SMK · X51 NKRO · 6a2c3c4",
         _ if model.oem == Some(&hash) => "OEM",
-        _ if model.release.is_some_and(|r| r.hash == hash) => LAMPARRAY_TAG,
-        _ if model.release.is_some_and(|r| r.previous_hash == hash) => PREVIOUS_TAG,
-        _ => "Sauvegarde locale",
+        _ => model
+            .release
+            .and_then(|r| r.tag_for(&hash))
+            .unwrap_or("Sauvegarde locale"),
     };
     Ok(Image { bytes, hash, name })
 }
@@ -186,13 +187,21 @@ mod tests {
             let file = dir.join(format!("{}_lamparray.hex", release.file));
             let image = load(m, &file).unwrap();
             assert_eq!(image.hash, release.hash);
-            assert_eq!(image.name, "2.1.0-lamparray-r2");
-            if let Some(old) = std::env::var_os("FENSOFT_R1") {
-                let old = std::path::PathBuf::from(old).join(file.file_name().unwrap());
-                let previous = load(m, &old).unwrap();
-                assert_eq!(previous.name, "2.1.0-lamparray-r1");
-                assert_eq!(previous.hash, release.previous_hash);
-                assert_ne!(previous.hash, image.hash);
+            assert_eq!(image.name, "2.1.0-lamparray-r4");
+            if !release.older.is_empty() {
+                for (key, tag) in [
+                    ("FENSOFT_R1", "2.1.0-lamparray-r1"),
+                    ("FENSOFT_R2", "2.1.0-lamparray-r2"),
+                ] {
+                    let Some(old) = std::env::var_os(key) else {
+                        continue;
+                    };
+                    let old = std::path::PathBuf::from(old).join(file.file_name().unwrap());
+                    let previous = load(m, &old).unwrap();
+                    let identical = key == "FENSOFT_R2" && m.id != "genesis-thor-300";
+                    assert_eq!(previous.hash == image.hash, identical);
+                    assert_eq!(previous.name, if identical { LAMPARRAY_TAG } else { tag });
+                }
             }
             assert_eq!(image.bytes.len(), m.app());
             for other in models.iter().filter(|v| v.id != m.id) {

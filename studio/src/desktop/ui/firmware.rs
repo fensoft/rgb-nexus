@@ -54,14 +54,7 @@ impl Manager {
             if model.oem == Some(image.hash.as_str()) {
                 return Some("original");
             }
-            let release = model.release?;
-            if image.hash == release.previous_hash {
-                return Some(catalog::PREVIOUS_TAG);
-            }
-            // Older local builds don't necessarily have a GitHub release.
-            if image.hash != release.hash {
-                return None;
-            }
+            return model.release?.tag_for(&image.hash);
         }
         if model.release.is_some() {
             Some(self.browser.provider().firmware_tag)
@@ -222,24 +215,31 @@ mod tests {
         assert!(m.release_tag().is_none());
         let models = catalog::models();
         m.model = Some(&models[0]);
-        assert_eq!(m.release_tag(), Some("2.1.0-lamparray-r2"));
+        assert_eq!(m.release_tag(), Some("2.1.0-lamparray-r4"));
         for width in [1100, 1920] {
             assert_eq!(
                 m.github_link(width, width - 95, 96).as_deref(),
-                Some("https://github.com/fensoft/sinowisp/releases/tag/2.1.0-lamparray-r2")
+                Some("https://github.com/fensoft/sinowisp/releases/tag/2.1.0-lamparray-r4")
             );
             assert!(m.github_link(width, width - 95, 144).is_none());
             assert!(m.github_link(width, 300, 96).is_none());
         }
         m.review = Some(Request::Install(Image {
             bytes: vec![],
-            name: catalog::PREVIOUS_TAG,
-            hash: models[0].release.unwrap().previous_hash.into(),
+            name: catalog::R1,
+            hash: models[0].release.unwrap().older[0].1.into(),
         }));
         assert_eq!(m.release_tag(), Some("2.1.0-lamparray-r1"));
         m.dismiss();
         m.model = models.iter().find(|m| m.id == "apayado-k61");
+        assert_eq!(m.release_tag(), Some("2.1.0-lamparray-r4"));
+        m.review = Some(Request::Install(Image {
+            bytes: vec![],
+            name: "OEM",
+            hash: m.model.unwrap().oem.unwrap().into(),
+        }));
         assert_eq!(m.release_tag(), Some("original"));
+        m.dismiss();
         m.model = models.iter().find(|m| m.boot.is_none());
         assert!(m.release_tag().is_none());
         assert!(m.github_link(1100, 1005, 96).is_none());
@@ -419,9 +419,14 @@ impl App {
             18,
             WHITE,
             &format!(
-                "{}   ·   USB {}",
+                "{}   ·   USB {}{}",
                 m.browser.provider().name,
-                model.usb_label()
+                model.usb_label(),
+                if matches!(model.id, "zero-x51" | "apayado-k61") {
+                    tr("   ·   Firmware expérimental")
+                } else {
+                    ""
+                }
             ),
         );
         c.label(

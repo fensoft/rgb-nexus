@@ -1,11 +1,12 @@
 //! Fensoft/sinowisp, lamparray branch: 57 programmer profiles plus the
-//! X51, X77 ISO layout and K61. A USB identity is not a firmware identity.
+//! ZUOYA X51, Zero X51, X77 ISO layout and K61. A USB identity is not a firmware identity.
 use super::images;
 use sinowisp::*;
 use std::sync::LazyLock;
 
-pub(super) const LAMPARRAY_TAG: &str = "2.1.0-lamparray-r2";
-pub(super) const PREVIOUS_TAG: &str = "2.1.0-lamparray-r1";
+pub(super) const LAMPARRAY_TAG: &str = "2.1.0-lamparray-r4";
+const R2: &str = "2.1.0-lamparray-r2";
+pub(super) const R1: &str = "2.1.0-lamparray-r1";
 pub(super) const SINOWISP_REPO: &str = "https://github.com/fensoft/sinowisp";
 
 pub(super) struct Provider {
@@ -35,9 +36,19 @@ pub(super) const PROVIDERS: &[Provider] = &[Provider {
 pub(super) struct Release {
     pub file: &'static str,
     pub hash: &'static str,
-    pub previous_hash: &'static str,
+    pub older: &'static [(&'static str, &'static str)],
     pub leds: usize,
     pub mono: bool,
+}
+impl Release {
+    pub fn tag_for(&self, hash: &str) -> Option<&'static str> {
+        if hash == self.hash {
+            return Some(LAMPARRAY_TAG);
+        }
+        self.older
+            .iter()
+            .find_map(|&(tag, pin)| (hash == pin).then_some(tag))
+    }
 }
 #[derive(Clone)]
 pub(super) struct Model {
@@ -79,9 +90,7 @@ impl Model {
     }
     pub fn accepts(&self, hash: &str) -> bool {
         self.oem == Some(hash)
-            || self
-                .release
-                .is_some_and(|r| r.hash == hash || r.previous_hash == hash)
+            || self.release.is_some_and(|r| r.tag_for(hash).is_some())
             || (self.id == "zuoya-x51" && hash == images::LEGACY)
     }
 }
@@ -112,7 +121,7 @@ pub(super) fn models() -> &'static [Model] {
     static ALL: LazyLock<Vec<Model>> = LazyLock::new(|| {
         let mut rows = Vec::new();
         // Pins cover the complete zero-padded ISP application, not the HEX text.
-        // Keep R1 readable/restorable, but never offer its cache as R2.
+        // Five R2 applications are identical to R4. Only Thor needs a distinct R2 pin.
         let releases = [
             (
                 "zuoya-x51",
@@ -122,7 +131,10 @@ pub(super) fn models() -> &'static [Model] {
                 87,
                 false,
                 "623b1c11922d5b35d7fbb611f9ae55dfc2df553bda40e5eee0beaa7b725b0d0b",
-                "9e46e5859b9ad22eb8df8ad5c8e51a899cc5a14b589d1d071911e5ee97007aab",
+                &[(
+                    R1,
+                    "9e46e5859b9ad22eb8df8ad5c8e51a899cc5a14b589d1d071911e5ee97007aab",
+                )][..],
                 X77_BOOT,
             ),
             (
@@ -133,7 +145,10 @@ pub(super) fn models() -> &'static [Model] {
                 87,
                 false,
                 "0a5226d8c383d1cb6abf9d1f4cc853778de5100ba0aa21730f78fa9e6dd19d00",
-                "9766a9fbaaa97a3b53cffcdbe8b78c2fb8ac315c9188d0bdc750dad52d5bbb27",
+                &[(
+                    R1,
+                    "9766a9fbaaa97a3b53cffcdbe8b78c2fb8ac315c9188d0bdc750dad52d5bbb27",
+                )][..],
                 X77_BOOT,
             ),
             (
@@ -144,7 +159,10 @@ pub(super) fn models() -> &'static [Model] {
                 88,
                 false,
                 "68bbe81301fed01e6fcf23365b59c90ad6251efd70517eb76f01e27dc3ec176f",
-                "051b6ae6ce91d73e286bbe5c1d7c6d929b08ee06adf8a3ba63c531b6ae180616",
+                &[(
+                    R1,
+                    "051b6ae6ce91d73e286bbe5c1d7c6d929b08ee06adf8a3ba63c531b6ae180616",
+                )][..],
                 X77_BOOT,
             ),
             (
@@ -155,7 +173,10 @@ pub(super) fn models() -> &'static [Model] {
                 64,
                 false,
                 "c3c5029fd5eae41245aa92f54819228078d6004c3a62156131c8e71d9fff90ef",
-                "d32d99d711d744425cab175391ca5510ee9674e9654978309820c27704f0eb49",
+                &[(
+                    R1,
+                    "d32d99d711d744425cab175391ca5510ee9674e9654978309820c27704f0eb49",
+                )][..],
                 "3e0ebd0c440af5236d7ff8872343f85d",
             ),
             (
@@ -166,7 +187,10 @@ pub(super) fn models() -> &'static [Model] {
                 61,
                 true,
                 "e580a80d91f2ce73cd297741f216d82481cf9398ff5dc485a34aa3f82436d8c4",
-                "1045d669620d6fdc76a72c5268a12c87e0cfe961a1aa8c3d0cc0fb6033279f6d",
+                &[(
+                    R1,
+                    "1045d669620d6fdc76a72c5268a12c87e0cfe961a1aa8c3d0cc0fb6033279f6d",
+                )][..],
                 "3e0ebd0c440af5236d7ff8872343f85d",
             ),
             (
@@ -176,17 +200,26 @@ pub(super) fn models() -> &'static [Model] {
                 "genesis-thor-300_default",
                 87,
                 true,
-                "a19d000983bc4ba7081b297e5410da4aca68663eb78b7ced9b309edc3a7a213f",
-                "6a410713eb9388e70e98e7f1cd20e4ed622768c1c7859c8fbd7355668a8f5435",
+                "387c79a4676311454b77a1f4f9f06a9aa7814ef427b3692ad45016746149abaf",
+                &[
+                    (
+                        R1,
+                        "6a410713eb9388e70e98e7f1cd20e4ed622768c1c7859c8fbd7355668a8f5435",
+                    ),
+                    (
+                        R2,
+                        "a19d000983bc4ba7081b297e5410da4aca68663eb78b7ced9b309edc3a7a213f",
+                    ),
+                ][..],
                 "e57490acebcaabfcff84a0ff013955d9",
             ),
         ];
-        for (id, name, spec, file, leds, mono, hash, previous_hash, boot) in releases {
+        for (id, name, spec, file, leds, mono, hash, older, boot) in releases {
             rows.push(Model {
                 release: Some(Release {
                     file,
                     hash,
-                    previous_hash,
+                    older,
                     leds,
                     mono,
                 }),
@@ -197,9 +230,28 @@ pub(super) fn models() -> &'static [Model] {
         }
         rows.push(Model {
             revision: Some(0x2001),
+            release: Some(Release {
+                file: "apayado-k61_default",
+                hash: "3436ddb05608d00353c661fcdb26f0e5b8590d327a6afc2a4a27126600a1394c",
+                older: &[],
+                leds: 61,
+                mono: true,
+            }),
             oem: Some(K61_STOCK),
             boot: Some(K61_BOOT),
             ..profile("apayado-k61", "APAYADO K61", SH903)
+        });
+        rows.push(Model {
+            revision: Some(0x3061),
+            boot: Some("13df4ce2933f9654ffef80d6a3c27199"),
+            release: Some(Release {
+                file: "zero-x51_default",
+                hash: "1302d3ce687fb3a61f28933837a2d8650348f1a209f244d0985b946cc1c83252",
+                older: &[],
+                leds: 87,
+                mono: true,
+            }),
+            ..profile("zero-x51", "Zero X51", DEVICE_RE_K70_BYK800)
         });
         let featured = rows.len();
         for (&id, &spec) in DEVICES.entries() {
@@ -247,14 +299,16 @@ pub(super) fn models() -> &'static [Model] {
 mod tests {
     use super::*;
     #[test]
-    fn r2_is_offered_without_relabeling_r1_backups() {
-        assert_eq!(PROVIDERS[0].firmware_tag, "2.1.0-lamparray-r2");
+    fn r4_and_distinct_older_images_are_model_specific() {
+        assert_eq!(PROVIDERS[0].firmware_tag, "2.1.0-lamparray-r4");
         for model in models() {
             let Some(release) = model.release else {
                 continue;
             };
-            assert_ne!(release.hash, release.previous_hash);
-            for pin in [release.hash, release.previous_hash] {
+            for (tag, pin) in
+                std::iter::once((LAMPARRAY_TAG, release.hash)).chain(release.older.iter().copied())
+            {
+                assert_eq!(release.tag_for(pin), Some(tag));
                 assert_eq!(pin.len(), 64);
                 assert_eq!(models().iter().filter(|m| m.accepts(pin)).count(), 1);
             }
@@ -264,18 +318,18 @@ mod tests {
     #[test]
     fn fensoft_catalog_covers_profiles_layouts_and_stock() {
         let all = models();
-        assert_eq!(all.len(), 60);
+        assert_eq!(all.len(), 61);
         assert_eq!(
             all.iter()
                 .map(|m| m.id)
                 .collect::<std::collections::HashSet<_>>()
                 .len(),
-            60
+            61
         );
         for id in sinowisp::DEVICES.keys() {
             assert!(all.iter().any(|m| m.id == *id));
         }
-        assert_eq!(all.iter().filter(|m| m.release.is_some()).count(), 6);
+        assert_eq!(all.iter().filter(|m| m.release.is_some()).count(), 8);
         assert_eq!(all.iter().filter(|m| m.oem.is_some()).count(), 2);
         for id in ["dierya-dk68se", "apayado-k61", "genesis-thor-300"] {
             assert_eq!(all.iter().find(|m| m.id == id).unwrap().app(), 28672);

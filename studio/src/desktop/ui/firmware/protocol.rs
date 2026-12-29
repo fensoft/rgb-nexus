@@ -26,6 +26,20 @@ fn isp(d: &hidra::DeviceInfo) -> bool {
     d.vendor_id() == 0x0603 && matches!(d.product_id(), 0x1020 | 0x1021)
 }
 
+// R4 replaces the OEM bcdDevice with zero. Only the matching SMK
+// product may re-enter ISP without the board's stock revision.
+fn revision_matches(model: &Model, revision: u16, product: Option<&str>) -> bool {
+    let Some(stock) = model.revision else {
+        return true;
+    };
+    revision == stock
+        || (revision == 0
+            && matches!(
+                (model.id, product),
+                ("apayado-k61", Some("SMK APAYADO K61")) | ("zero-x51", Some("SMK Zero X51"))
+            ))
+}
+
 // Windows splits the two ISP collections; macOS can expose both on one path.
 // Fail closed if there is another matching report, even on an identical keyboard.
 fn handles(
@@ -39,7 +53,7 @@ fn handles(
         if normal && model.id != "zuoya-x51" && (d.usage_page(), d.usage()) == (0xff51, 1) {
             return Err("Le firmware détecté appartient à un autre modèle".into());
         }
-        if normal && model.revision.is_some_and(|rev| rev != d.release_number()) {
+        if normal && !revision_matches(model, d.release_number(), d.product_string()) {
             return Err("Révision USB incompatible".into());
         }
         if (!boot && isp(d)) || (boot && normal) {
@@ -184,6 +198,23 @@ fn program(device: &impl Flash, image: &Image, progress: Progress) -> Result<()>
     device.enable()
 }
 
+fn can_replace(model: &Model, current: &Image) -> bool {
+    if model.accepts(&current.hash) {
+        return true;
+    }
+    if model.oem.is_some() {
+        return false;
+    }
+    if model.id == "zero-x51" {
+        // Stock descriptor from R4 smk/tests/check_zero_x51.py. The
+        // RE-K70-BYK800 shares the USB ID and bootloader, not this profile.
+        return current.bytes.get(0xd91..0xd97) == Some(&[0x8a, 0x25, 0x1a, 0, 0x61, 0x30]);
+    }
+    let (vid, pid) = model.usb();
+    let usb = [vid.to_le_bytes(), pid.to_le_bytes()].concat();
+    current.bytes.windows(4).any(|w| w == usb)
+}
+
 fn cycle(
     model: &Model,
     device: &impl Flash,
@@ -222,15 +253,8 @@ fn cycle(
     let Some(image) = target else {
         return Ok(current.name.into());
     };
-    if !model.accepts(&current.hash) {
-        // An unknown stock build may be upgraded only on a matching board.
-        // X51 is shared with X77: require its exact OEM fingerprint. K61
-        // additionally requires the hardware revision checked in handles().
-        let (vid, pid) = model.usb();
-        let usb = [vid.to_le_bytes(), pid.to_le_bytes()].concat();
-        if model.id == "zuoya-x51" || !current.bytes.windows(4).any(|w| w == usb) {
-            return Err("Firmware installé non reconnu : sauvegardé sans écriture".into());
-        }
+    if !can_replace(model, &current) {
+        return Err("Firmware installé non reconnu : sauvegardé sans écriture".into());
     }
     if current.hash != image.hash {
         if let Err(failure) = program(device, image, progress) {
@@ -266,6 +290,21 @@ mod tests {
     }
     use std::cell::{Cell, RefCell};
 
+    #[test]
+    fn r4_revision_checks_distinguish_stock_and_installed_smk() {
+        for (id, rev, product) in [
+            ("apayado-k61", 0x2001, "SMK APAYADO K61"),
+            ("zero-x51", 0x3061, "SMK Zero X51"),
+        ] {
+            let model = catalog::models().iter().find(|m| m.id == id).unwrap();
+            assert!(revision_matches(model, rev, None));
+            assert!(revision_matches(model, 0, Some(product)));
+            assert!(!revision_matches(model, 0, None));
+            assert!(!revision_matches(model, 0, Some("Gaming KB")));
+            assert!(!revision_matches(model, rev + 1, Some(product)));
+        }
+    }
+
     #[derive(Default)]
     struct Fake {
         memory: RefCell<Vec<u8>>,
@@ -280,13 +319,15 @@ mod tests {
         }
         fn erase(&self) -> Result<()> {
             self.events.borrow_mut().push("erase");
-            self.memory.borrow_mut()[..APP].fill(0);
+            let mut mem = self.memory.borrow_mut();
+            let app = mem.len() - 4096;
+            mem[..app].fill(0);
             Ok(())
         }
         fn read(&self, n: usize, progress: &dyn Fn(usize, usize)) -> Result<Vec<u8>> {
             self.events.borrow_mut().push("read");
             let mut out = self.memory.borrow()[..n].to_vec();
-            if n == APP && self.fail_verify.get() {
+            if n + 4096 == self.memory.borrow().len() && self.fail_verify.get() {
                 out[987] ^= 1;
             }
             progress(n / 2048, n / 2048);
@@ -294,13 +335,56 @@ mod tests {
         }
         fn write(&self, data: &[u8], progress: &dyn Fn(usize, usize)) -> Result<()> {
             self.events.borrow_mut().push("write");
-            assert_eq!(data.len(), APP);
-            assert_eq!(data[1..3], data[APP - 4..APP - 2]);
             let mut mem = self.memory.borrow_mut();
-            mem[..APP].copy_from_slice(data);
-            mem[APP - 4..APP - 2].fill(0);
-            progress(30, 30);
+            let app = mem.len() - 4096;
+            assert_eq!(data.len(), app);
+            assert_eq!(data[1..3], data[app - 4..app - 2]);
+            mem[..app].copy_from_slice(data);
+            mem[app - 4..app - 2].fill(0);
+            progress(app / 2048, app / 2048);
             Ok(())
+        }
+    }
+
+    #[test]
+    fn r4_stock_checks_require_more_than_a_shared_usb_id() {
+        let find = |id| catalog::models().iter().find(|m| m.id == id).unwrap();
+        let zero = find("zero-x51");
+        let k61 = find("apayado-k61");
+        let mut current = Image {
+            bytes: vec![0; zero.app()],
+            hash: String::new(),
+            name: "mock",
+        };
+        current.bytes[0xd91..0xd97].copy_from_slice(&[0x8a, 0x25, 0x1a, 0, 0x61, 0x30]);
+        assert!(can_replace(zero, &current));
+        current.bytes[0xd95] = 0;
+        assert!(!can_replace(zero, &current));
+        current.bytes[0xd91..0xd97].copy_from_slice(&[0x8a, 0x25, 0x3b, 1, 1, 0x20]);
+        assert!(!can_replace(k61, &current));
+        current.hash = k61.oem.unwrap().into();
+        assert!(can_replace(k61, &current));
+    }
+
+    #[test]
+    #[ignore = "requires local R4 HEX files; simulated USB only"]
+    fn r4_programs_small_boards_without_touching_boot() {
+        let dir = std::path::PathBuf::from(std::env::var_os("FENSOFT_FIXTURES").unwrap());
+        for id in ["zero-x51", "apayado-k61"] {
+            let model = catalog::models().iter().find(|m| m.id == id).unwrap();
+            let file = format!("{}_lamparray.hex", model.release.unwrap().file);
+            let image = images::load(model, &dir.join(file)).unwrap();
+            let fake = Fake::default();
+            *fake.memory.borrow_mut() = vec![42; model.spec.total_flash_size()];
+            program(&fake, &image, &|_, _| {}).unwrap();
+            let mem = fake.memory.borrow();
+            assert_eq!(
+                images::decode(model, &mem[..model.app()], false)
+                    .unwrap()
+                    .hash,
+                image.hash
+            );
+            assert!(mem[model.app()..].iter().all(|b| *b == 42));
         }
     }
 

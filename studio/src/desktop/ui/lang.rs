@@ -225,6 +225,7 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("Débranche les autres claviers Sinowealth. Vérifie le modèle sur l’étiquette.","Disconnect other Sinowealth keyboards. Check the model on the label."),
  ("Tous les modèles","All models"),
  ("Sauvegarde seule","Backup only"),
+ ("   ·   Firmware expérimental","   ·   Experimental firmware"),
  ("Programmateur","Programmer"),
  ("Disponibilité","Availability"),
  ("Version disponible","Available version"),

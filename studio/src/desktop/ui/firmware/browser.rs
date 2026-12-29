@@ -230,7 +230,7 @@ fn firmware_filter_search_and_paging() {
     let mut b = Browser::default();
     assert_eq!(b.click(450, 178, 1100).unwrap().id, "zuoya-x51");
     b.turn(-1);
-    assert_eq!(b.page, 5);
+    assert_eq!(b.page, 6);
     for ch in "x77".chars() {
         b.input(ch);
     }
@@ -238,7 +238,20 @@ fn firmware_filter_search_and_paging() {
     assert_eq!(b.rows().len(), 2);
     b.click(1045, 95, 1100);
     b.click(267, 354, 1100);
-    assert_eq!(b.rows().len(), 6);
+    assert_eq!(b.rows().len(), 8);
+    for (id, pid, rev, leds) in [
+        ("apayado-k61", 0x013b, 0x2001, 61),
+        ("zero-x51", 0x001a, 0x3061, 87),
+    ] {
+        let m = b.rows().into_iter().find(|m| m.id == id).unwrap();
+        assert_eq!(m.usb(), (0x258a, pid));
+        assert_eq!(m.revision, Some(rev));
+        assert_eq!(m.app(), 28 * 1024);
+        assert!(m.boot.is_some());
+        let release = m.release.unwrap();
+        assert!(release.mono);
+        assert_eq!(release.leds, leds);
+    }
     b.click(265, 405, 1100);
     assert_eq!(b.rows().len(), 2);
     assert_eq!(b.click(800, 180, 1100).unwrap().id, "apayado-k61");
