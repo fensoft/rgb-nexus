@@ -103,6 +103,8 @@ static EventHandlerRef shortcutHandler;
 enum { ShortcutTokens = 2 * 21 }; // Two registrations per Rust SHORTCUT_COUNT slot.
 static EventHotKeyRef shortcuts[ShortcutTokens];
 static OSStatus shortcutPressed(EventHandlerCallRef next, EventRef event, void *context) {
+    (void)next;
+    (void)context;
     EventHotKeyID hotkey;
     if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
                           sizeof(hotkey), NULL, &hotkey) != noErr ||

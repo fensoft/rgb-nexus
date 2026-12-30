@@ -77,12 +77,14 @@ fn connect(cfg: &Value) -> Result<Box<dyn Transport>> {
     let mut s: Box<dyn Transport> = if cfg["tls"] == true {
         let roots =
             rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+        // Keep the same single provider as ureq and tungstenite. Adding a second
+        // one would make rustls's implicit provider selection ambiguous.
+        #[expect(deprecated, reason = "rustls 0.23 deprecates ring for lack of post-quantum support")]
+        let provider = rustls::crypto::ring::default_provider();
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
         let client = rustls::ClientConnection::new(Arc::new(config), host.to_owned().try_into()?)?;
         Box::new(rustls::StreamOwned::new(client, addr))
     } else {
