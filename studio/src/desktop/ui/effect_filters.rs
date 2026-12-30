@@ -78,7 +78,7 @@ fn toggle<T: PartialEq>(items: &mut Vec<T>, value: T) {
 const MENU_W: i32 = 470;
 const MENU_H: i32 = 258;
 const COL: i32 = 150;
-const ROW: i32 = 28;
+const ROW: i32 = 24;
 
 impl Layout {
     fn filters_xy(self) -> (i32, i32) {
@@ -293,13 +293,9 @@ impl App {
                 f.inputs.contains(&input),
                 false,
             );
-            option(
-                1,
-                i as i32,
-                market::SOURCES[i + 1],
-                f.sources.contains(&(i + 1)),
-                false,
-            );
+        }
+        for (i, source) in market::SOURCES.iter().skip(1).enumerate() {
+            option(1, i as i32, source, f.sources.contains(&(i + 1)), false);
         }
         for (i, (label, engine)) in [
             ("Tous", None),
@@ -352,14 +348,14 @@ impl App {
                 open: true,
                 ..Default::default()
             };
-        } else if (36..36 + 6 * ROW).contains(&y)
+        } else if (36..36 + (market::SOURCES.len() as i32 - 1) * ROW).contains(&y)
             && (12..12 + 3 * COL).contains(&x)
             && (x - 12) % COL < COL - 6
             && (y - 36) % ROW < ROW - 2
         {
             let row = ((y - 36) / ROW) as usize;
             match ((x - 12) / COL, row) {
-                (0, _) => toggle(&mut f.inputs, INPUTS[row]),
+                (0, _) if row < INPUTS.len() => toggle(&mut f.inputs, INPUTS[row]),
                 (1, _) => toggle(&mut f.sources, row + 1),
                 (2, 0) => f.native = None,
                 (2, 1) => f.native = Some(true),

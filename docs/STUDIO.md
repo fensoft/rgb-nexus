@@ -16,7 +16,7 @@ On Windows the shared profile, marketplace cache and output settings are in `%LO
 - **Layout:** search models or keyboard legends by name or code. Drag keys; Control-click (also Command-click on Mac) changes the selection. Snap, align rows or columns, or reset the current model. Other models retain their offsets.
 - **Inputs / Games:** Studio on Windows arbitrates game integrations ahead of WLED, then the desktop effect. WLED accepts DRGB on loopback UDP port 21324, 87 LEDs. With no signal the desktop resumes. The Windows SDKs and Acer, ASUS ROG and MSI laptop integrations are unavailable on Mac. Audio effects use Windows playback loopback; on macOS 14.2+ choose **Audio input → System audio → Apply** to capture playback directly with CoreAudio. Allow system audio recording if prompted. Studio offers this choice the first time you pick an audio effect. A microphone or routed virtual device can also be selected on any supported Mac. Capture stays off until configured, with no microphone fallback. Before a selection is saved, the optional `RGB_NEXUS_LOOPBACK_DEVICE` environment variable selects a unique, exact device name.
 - **Outputs:** select the group and Show all to see disabled or disconnected devices. The gear opens device settings, brightness, rate and canvas mapping. Region values are percentages. USB enablement requires detection. Device passwords and tokens stay in the local output configuration.
-- **Marketplace:** search by title or repository, filter by source, audio or installed status, inspect the source, install or retry, then select the installed effect in Effect. **Download all (N)** installs the N compatible, uninstalled matches across every page. Changing filters does not change a running batch. Cancel stops after the current effect; failures can be retried. Removing the active script returns to a native effect. Downloads are digest-checked and render-tested before installation.
+- **Marketplace:** search by title or repository, filter by source, audio or installed status, inspect the source, install or retry, then select the installed effect in Effect. **Download all (N)** installs only compatible, uninstalled matches across every page. Changing filters does not change a running batch. Cancel stops after the current effect; failures can be retried. Removing the active script returns to a native effect. Downloads are digest-checked and render-tested before installation. See [WASM plugin discovery](#wasm-plugin-discovery) for drop-in effects and optional GitHub sources.
 - **Settings:** language, profile import/export, About and Quit. Studio profile backups work across both platforms. Import asks before replacement. Backups exclude device connections, audio source and plugin files; a missing selected script falls back to a native effect.
 - **Automation:** profiles, application rules, schedules, idle settings, startup and shortcuts. Also available from Settings.
 - By default, closing or pressing Escape keeps lighting active. Reopen, pause, advance or quit from the tray or menu bar. Launch with `--tray` or `--marketplace` for direct entry.
@@ -138,6 +138,32 @@ The **Lightscript** filter includes several authors. Same-name effects with diff
 ![A script layer with independent controls](screenshots/layer-settings.png)
 
 **Local HTML.** Choose **Effect → Import HTML** to test a self-contained Lightscript (.html or .htm, up to 2,000,000 bytes). Import only scripts you trust. Studio runs inline JavaScript in its canvas compatibility runtime, not a browser; external files, network resources and arbitrary browser APIs are not supported. The library stores a local copy. Editing or removing the original does not change it. Import revised content to add a new version.
+
+### WASM plugin discovery
+
+Put each plugin in its own folder under `%LOCALAPPDATA%\RgbHub\plugins` on Windows or `~/Library/Application Support/RgbHub/plugins` on macOS. Studio scans at startup and every five seconds while visible. For example, put `effect.wasm` and `plugin.toml` in `plugins/Glow/`. Look under **Marketplace → WASM** or select the installed effect in the library. **Disable** writes a local `.disabled` marker without deleting your files. Removing a folder removes the listing. Saved profiles identify exact revisions by the SHA-256 of the manifest bytes; keep old versions in separate folders to retain them.
+
+To discover public WASM packages, add one `owner/repo` per line to `plugins/sources.txt`. WASM repositories are opt-in, separate from the automatic Lightscript search. Studio checks the default branch on startup while visible, on source changes and every 15 minutes. It looks for `plugin.toml` at the root and in subfolders (use letters, digits, dots, underscores or hyphens in folder names). Limit: 16 repositories, 64 manifests per repository. The last successful index is cached for offline browsing. Only **Install** or **Download all** fetches modules, from the indexed commit. Installed copies work offline even if you remove a source. Use trusted sources: a digest checks integrity, not authorship.
+
+Example manifest (replace the digest with the lowercase SHA-256 of the compiled module):
+
+```toml
+name = "Glow"
+author = "Example"
+version = "1.0"
+api = 1
+sha256 = "replace-with-64-lowercase-hex-digits"
+license = "MIT"
+preview = [0x2535CC, 0x55BBFF, 0x2535CC]
+
+[setting]
+label = "Blue"
+min = 0
+max = 255
+default = 180
+```
+
+API 1 is for visual effects. Export `pixel(x: i32, y: i32, time_ms: i32, value: i32) -> i32` returning `0xRRGGBB` for one LED in the 320 × 200 canvas. The optional integer setting supplies `value` (otherwise zero); preview colors are optional. No host imports, WASI, filesystem, network or external dependencies. A nonempty `dependencies` list or unknown API is unsupported. Each instance has up to 8 MiB of linear memory and a per-frame instruction budget. Maximum sizes: 16 KiB manifest and 2,000,000 bytes of WASM. Scanning does not run the module.
 
 Profile backups include the script identifier and layer settings, not the script code or original file path. On a new computer, install the matching effect or import the same HTML. A missing or failed script is marked in the stack and contributes no color, leaving other layers visible. Hiding a layer or setting opacity to zero releases its script instance.
 

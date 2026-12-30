@@ -2132,6 +2132,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 }
             }
             let pending = s.app.market.pending.is_some();
+            if visible && s.app.market.poll_plugins() {
+                s.app.library_changed();
+            }
             let imported = s.app.poll_import();
             if pending {
                 if s.app.market.poll().is_some() {

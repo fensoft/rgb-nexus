@@ -177,6 +177,8 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  ("Tout télécharger","Download all"),("Téléchargement","Downloading"),("Annulation…","Cancelling…"),("Annulé","Cancelled"),("Terminé","Finished"),("échecs","failed"),
  ("Pixelblaze · API non prise en charge","Pixelblaze · Unsupported runtime"),("Adaptation non disponible","No local adaptation"),("Non compatible","Unsupported"),("Capture d’écran SignalRGB requise","Requires SignalRGB screen capture"),("Module externe manquant : /src/main.ts","Missing external module: /src/main.ts"),("API SignalRGB Vision requise","Requires SignalRGB Vision API"),("Télémétrie iRacing requise","Requires iRacing telemetry"),
  ("iRacing · Windows requis","iRacing · Windows required"),
+ ("Dossier des plugins WASM","WASM plugin folder"),
+ ("WASM · API non prise en charge","WASM · Unsupported API or dependency"),("WASM · module invalide","WASM · Missing or invalid module"),
  ("Accéléromètre Pixelblaze requis","Requires a Pixelblaze accelerometer"),
  ("Séquenceur audio Pixelblaze non pris en charge","Unsupported Pixelblaze audio sequencer"),
  ("Test de performances sans rendu LED","Performance test without LED output"),

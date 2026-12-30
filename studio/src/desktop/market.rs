@@ -1,6 +1,7 @@
 pub(super) use super::native::{Category, Trigger};
 use super::store::imports;
 mod homonyms;
+pub(super) mod plugins;
 use std::{
     fs,
     path::PathBuf,
@@ -13,7 +14,7 @@ use std::{
 pub(super) fn cache() -> PathBuf {
     rgb_hub::keyboards::settings_path().with_file_name("market")
 }
-pub const SOURCES: [&str; 7] = [
+pub const SOURCES: [&str; 8] = [
     "Tous",
     "Lightscript",
     "Pixelblaze",
@@ -21,8 +22,10 @@ pub const SOURCES: [&str; 7] = [
     "LedFx",
     "OpenRGB",
     "FastLED",
+    "WASM",
 ];
 pub struct Listing {
+    pub(super) plugin: Option<plugins::Plugin>,
     aliases: Vec<Listing>,
     pub origins: Vec<usize>,
     pub source: usize,
@@ -43,6 +46,7 @@ pub struct Listing {
     pub(super) search: String,
 }
 pub struct Market {
+    discovery: plugins::Discovery,
     pub rows: Vec<Listing>,
     pub page: usize,
     pub filter: usize,
@@ -67,12 +71,27 @@ pub struct Downloads {
     events: mpsc::Receiver<DownloadEvent>,
 }
 
+enum Download {
+    Catalog,
+    Bundled,
+    Plugin(Box<plugins::Plugin>),
+}
 enum DownloadEvent {
     Started(String),
     Finished(Result<(), String>),
 }
 pub const PAGE: usize = 7;
 impl Listing {
+    fn job(&self) -> (String, Download) {
+        let job = if let Some(plugin) = &self.plugin {
+            Download::Plugin(Box::new(plugin.clone()))
+        } else if self.bundled.is_some() {
+            Download::Bundled
+        } else {
+            Download::Catalog
+        };
+        (self.key.clone(), job)
+    }
     pub fn display_title(&self) -> &str {
         self.variant_name
             .as_ref()
@@ -87,6 +106,7 @@ impl Listing {
         let source = 1; // Lightscript
         let (category, triggers) = super::native::classify(&script.html);
         Self {
+            plugin: None,
             aliases: vec![],
             origins: vec![source],
             source,
@@ -203,6 +223,12 @@ impl Listing {
     }
 
     fn refresh(&mut self) {
+        if let Some(plugin) = &mut self.plugin {
+            plugin.refresh();
+            self.local = plugin.installed().then(|| plugin.id());
+            self.unavailable = plugin.unsupported();
+            return;
+        }
         if self.native {
             self.local = Some(format!("market:{}", self.key));
             self.preview = super::builtin::by_key(&self.key).map(|card| card.preview);
@@ -276,6 +302,16 @@ impl Market {
         if self.rows[index].native {
             return None;
         }
+        if let Some(plugin) = &self.rows[index].plugin {
+            if plugin.uninstall().is_err() {
+                self.rows[index].reason = "Désinstallation impossible".into();
+                return None;
+            }
+            self.rows[index].refresh();
+            self.discovery.invalidate();
+            self.turn(0);
+            return Some(name);
+        }
         if name.starts_with("user:") {
             if imports::remove(&name).is_err() {
                 self.rows[index].reason = "Désinstallation impossible".into();
@@ -325,7 +361,7 @@ impl Market {
         }
         if let Some(row) = self.rows.iter().find(|r| r.key == key && r.downloadable()) {
             self.batch = None;
-            self.start_downloads(vec![(key, row.bundled.is_some())]);
+            self.start_downloads(vec![row.job()]);
         }
     }
 
@@ -338,7 +374,7 @@ impl Market {
             .matches()
             .into_iter()
             .filter(|r| r.downloadable())
-            .map(|r| (r.key.clone(), r.bundled.is_some()))
+            .map(Listing::job)
             .collect();
         if jobs.is_empty() {
             return;
@@ -359,7 +395,8 @@ impl Market {
 
     // One worker limits peak memory to one script renderer and keeps making
     // progress even when the window is hidden.
-    fn start_downloads(&mut self, jobs: Vec<(String, bool)>) {
+    fn start_downloads(&mut self, jobs: Vec<(String, Download)>) {
+        self.discovery.invalidate();
         let (send, events) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
         self.pending = Some(Downloads {
@@ -368,7 +405,7 @@ impl Market {
             events,
         });
         thread::spawn(move || {
-            for (key, bundled) in jobs {
+            for (key, job) in jobs {
                 if stop.load(Ordering::Relaxed)
                     || send.send(DownloadEvent::Started(key.clone())).is_err()
                 {
@@ -376,11 +413,11 @@ impl Market {
                 }
                 // Finish any in-flight verified write before cancelling.
                 let result = std::panic::catch_unwind(|| {
-                    if bundled {
-                        fs::remove_file(cache().join(format!("{key}.disabled")))
-                            .map_err(|e| e.to_string())
-                    } else {
-                        super::store::install(&key)
+                    match job {
+                        Download::Plugin(plugin) => plugin.install(),
+                        Download::Bundled => fs::remove_file(cache().join(format!("{key}.disabled")))
+                            .map_err(|e| e.to_string()),
+                        Download::Catalog => super::store::install(&key),
                     }
                 })
                 .unwrap_or_else(|_| Err("Installation failed".into()));
@@ -466,6 +503,7 @@ impl Market {
                 _ => None,
             };
             let mut row = Listing {
+                plugin: None,
                 aliases: vec![],
                 origins: vec![source],
                 source,
@@ -514,7 +552,9 @@ impl Market {
         }
         homonyms::consolidate(&mut rows, profile);
         rows.extend(imports::installed().map(Listing::imported));
+        rows.extend(plugins::listings());
         Self {
+            discovery: Default::default(),
             rows,
             page: 0,
             filter: 0,
@@ -746,7 +786,7 @@ mod tests {
         assert_eq!(
             m.rows
                 .iter()
-                .filter(|r| r.source >= 3 && r.unavailable.is_none())
+                .filter(|r| (3..plugins::SOURCE).contains(&r.source) && r.unavailable.is_none())
                 .count(),
             243
         );
@@ -757,6 +797,8 @@ mod tests {
         let total = m.rows.len();
         assert!(total > 100);
         assert!(m.rows.iter().all(|r| r.url.starts_with("https://")
+            || r.plugin.is_some()
+            || r.unavailable.is_some()
             || r.bundled.is_some()
             || r.key.starts_with("user:")));
         m.filter = 1;
@@ -769,7 +811,7 @@ mod tests {
         m.filter = 3;
         assert!(m.matches().iter().all(|r| r.local.is_some()));
         m.filter = 0;
-        for source in 2..SOURCES.len() {
+        for source in 2..plugins::SOURCE {
             m.source = source;
             let matches = m.matches();
             assert!(matches.len() >= 25);
@@ -930,7 +972,7 @@ fn ports_have_native_cards_and_remaining_blockers_are_not_downloads() {
     let mut builtin_count = 0;
     let mut blocked_count = 0;
     for row in &market.rows {
-        if row.key.starts_with("user:") {
+        if row.key.starts_with("user:") || row.plugin.is_some() {
             continue;
         }
         let item = super::store::catalog()

@@ -22,6 +22,7 @@ pub(super) struct Script {
     eligibility: Option<Result<&'static str, &'static str>>,
     source: Option<(u64, Result<Arc<str>, String>)>,
     renderer: Option<(Arc<Value>, native::Renderer)>,
+    wasm: Option<(u64, Arc<Value>, market::plugins::Instance)>,
     light: Option<(Arc<Value>, lights::Instance)>,
     media: Option<(Arc<Value>, media_effects::Instance)>,
     screen: Option<(Arc<Value>, screen_effects::Instance)>,
@@ -174,6 +175,26 @@ impl Script {
     ) -> Result<models::Preview, String> {
         let was_replaying = self.replaying;
         self.replaying = false;
+        if id.starts_with("wasm:") {
+            self.cache = loops::Cache::direct("WASM");
+            if self.wasm.as_ref().is_none_or(|(rev, params, _)| {
+                *rev != c.revision || !Arc::ptr_eq(params, &c.values)
+            }) {
+                self.wasm = Some((
+                    c.revision,
+                    c.values.clone(),
+                    market::plugins::Instance::load(id, &c.values)?,
+                ));
+            }
+            let fx = &mut self.wasm.as_mut().unwrap().2;
+            if let Some(l) = &c.layout {
+                return fx.frame(self.t, &l.points);
+            }
+            let points = models::centers(&layout(), &Profile::default());
+            return Ok(models::expand(
+                fx.frame(self.t, &points[..87])?.try_into().unwrap(),
+            ));
+        }
         let revised = self
             .source
             .as_ref()
@@ -469,7 +490,10 @@ pub(super) fn run(
         let result = script.frame(id, load, &c);
         if result.is_err() {
             script.job = None;
-            if builtin::by_id(id).is_some() {
+            if id.starts_with("wasm:") {
+                script.wasm = None;
+                script.cache = loops::Cache::direct("WASM");
+            } else if builtin::by_id(id).is_some() {
                 script.cache = loops::Cache::default();
                 script.cache.status.phase = loops::Phase::Native;
             } else {

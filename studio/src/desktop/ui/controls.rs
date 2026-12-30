@@ -200,6 +200,8 @@ impl App {
             if let builtin::Renderer::Canvas(info) = card.renderer {
                 lights::filter_controls(info, &mut self.fields);
             }
+        } else if let Some(plugin) = self.market.rows.iter().find(|r| r.installed_as(&script)).and_then(|r| r.plugin.as_ref()) {
+            self.fields = plugin.fields();
         } else if let Ok(html) = store::load_installed(&script) {
             self.fields = compiled::for_source(&html).map_or_else(
                 || native::metadata(&html, &Value::Null).0,

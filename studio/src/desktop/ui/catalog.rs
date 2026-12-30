@@ -2,6 +2,7 @@ use super::super::market::{Market, PAGE};
 use super::*;
 const DOWNLOAD_X: i32 = 640;
 const DOWNLOAD_WIDTH: i32 = 210;
+const SOURCE_WIDTH: i32 = 868 / market::SOURCES.len() as i32;
 
 // Keep installed at filter 3 for existing callers.
 const FILTERS: [(usize, &str, i32, i32); 5] = [
@@ -45,7 +46,13 @@ impl Market {
             c.button(x, 81, w, label, self.filter == i);
         }
         for (i, name) in market::SOURCES.iter().enumerate() {
-            c.button(215 + i as i32 * 124, 129, 117, name, self.source == i);
+            c.button(
+                215 + i as i32 * SOURCE_WIDTH,
+                129,
+                SOURCE_WIDTH - 6,
+                name,
+                self.source == i,
+            );
         }
         if hits.is_empty() {
             c.label(
@@ -56,6 +63,17 @@ impl Market {
                 WHITE,
                 "Aucun résultat. Essaie un autre nom ou change de filtre.",
             );
+            if self.source == 0 || self.source == market::plugins::SOURCE {
+                c.label(217, 267, 840, 15, DIM, "Dossier des plugins WASM");
+                c.label(
+                    217,
+                    298,
+                    840,
+                    15,
+                    WHITE,
+                    &market::plugins::root().display().to_string(),
+                );
+            }
         }
         for (i, r) in hits.iter().skip(self.page * PAGE).take(PAGE).enumerate() {
             let y = 176 + i as i32 * 61;
@@ -101,10 +119,21 @@ impl Market {
             if !r.url.is_empty() {
                 c.button(778, y + 10, 124, "Source  ↗", false);
             }
+            let drop_in = r.plugin.as_ref().is_some_and(|p| p.drop_in());
             if r.missing_api().is_some() {
                 c.text(916, y + 10, 145, 36, 14, DIM, "Non compatible", true);
             } else if r.local.is_some() {
-                c.button(916, y + 10, 145, "Désinstaller", true);
+                c.button(
+                    916,
+                    y + 10,
+                    145,
+                    if drop_in {
+                        "Désactiver"
+                    } else {
+                        "Désinstaller"
+                    },
+                    true,
+                );
             } else {
                 let busy = self
                     .pending
@@ -120,6 +149,8 @@ impl Market {
                     145,
                     if busy {
                         "Test en cours…"
+                    } else if drop_in {
+                        "Activer"
                     } else if r.reason.is_empty() {
                         "Installer"
                     } else {
@@ -214,8 +245,10 @@ impl Market {
             self.filter = filter;
             self.page = 0;
         }
-        if (129..165).contains(&y) && (215..1083).contains(&x) {
-            self.source = ((x - 215) / 124) as usize;
+        if (129..165).contains(&y)
+            && (215..215 + SOURCE_WIDTH * market::SOURCES.len() as i32).contains(&x)
+        {
+            self.source = ((x - 215) / SOURCE_WIDTH) as usize;
             self.page = 0;
         }
         if (614..650).contains(&y) {
