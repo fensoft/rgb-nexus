@@ -4,6 +4,8 @@ use super::*;
 pub(super) enum Edit {
     #[default]
     None,
+    #[cfg(target_os = "macos")]
+    InputGuide,
     Output(&'static str, Vec<output_form::Field>),
     Restore(Box<Profile>),
     #[cfg(target_os = "macos")]
@@ -39,6 +41,33 @@ fn show(ui: &Studio, title: &str, msg: &str, action: &str, rows: Vec<FieldRow>) 
 }
 
 impl Edit {
+    #[cfg(target_os = "macos")]
+    pub(super) fn input_guide(
+        &mut self,
+        ui: &Studio,
+        pending: &mut bool,
+        open_failed: impl FnOnce() -> bool,
+        granted: impl FnOnce() -> bool,
+    ) {
+        if !*pending || !ui.get_dialog().is_empty() || !ui.window().is_visible() || !open_failed() {
+            return;
+        }
+        *pending = false;
+        if granted() {
+            return;
+        }
+        *self = Self::InputGuide;
+        ui.set_dismiss_label(tr("Plus tard").into());
+        let steps = [
+            tr("macOS bloque le contrôle RGB de certains claviers et souris sans cette autorisation."),
+            "",
+            tr("1. Ouvre Réglages Système → Confidentialité et sécurité → Surveillance de l’entrée."),
+            tr("2. Active RGB Nexus Studio (ou nexus-studio). Si nécessaire, ajoute-le avec le bouton +."),
+            tr("3. Quitte complètement Studio depuis la barre des menus, puis relance-le."),
+        ];
+        show(ui, tr("Autoriser le contrôle RGB sur Mac"), &steps.join("\n"), tr("Réglages"), vec![]);
+    }
+
     pub(super) fn change(&mut self, ui: &Studio, i: usize, text: String) {
         match self {
             Self::Output(_, values) => {
@@ -64,6 +93,12 @@ impl Edit {
 
     pub(super) fn accept(&self, app: &mut App, ui: &Studio) -> Result<(), String> {
         match self {
+            #[cfg(target_os = "macos")]
+            Self::InputGuide => {
+                if !platform::open_input_settings() {
+                    return Err(tr("Ouvre les Réglages Système manuellement.").into());
+                }
+            }
             Self::Output(id, values) => output_form::save(
                 id,
                 &values.iter().map(|f| f.value.clone()).collect::<Vec<_>>(),

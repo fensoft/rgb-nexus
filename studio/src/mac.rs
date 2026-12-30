@@ -25,6 +25,7 @@ extern "C" {
     fn studio_focus();
     fn studio_cleanup();
     fn studio_open_url(url: *const c_char);
+    fn studio_input_settings() -> bool;
     fn studio_choose_backup(save: bool, kind: u8, path: *mut *mut c_char) -> i32;
     fn studio_free_path(path: *mut c_char);
 }
@@ -69,14 +70,22 @@ pub fn set_login(enabled: bool, hidden: bool) -> Result<(), String> {
     }
 }
 
+pub fn has_keyboard_access() -> bool {
+    unsafe { CGPreflightListenEventAccess() }
+}
+
 pub fn request_keyboard_access() -> bool {
-    unsafe { CGPreflightListenEventAccess() || CGRequestListenEventAccess() }
+    has_keyboard_access() || unsafe { CGRequestListenEventAccess() }
+}
+
+pub fn open_input_settings() -> bool {
+    request_keyboard_access() || unsafe { studio_input_settings() }
 }
 
 /// Sample HID switch positions only. No global event tap, text translation,
 /// or recording. Recheck access after System Settings changes.
 pub fn lighting_positions() -> Option<u128> {
-    if !unsafe { CGPreflightListenEventAccess() } {
+    if !has_keyboard_access() {
         return None;
     }
     const SLOTS: [u16; 105] = [

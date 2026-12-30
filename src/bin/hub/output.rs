@@ -26,6 +26,16 @@ pub fn send(frame: &rgb_hub::Frame) -> bool {
 pub fn status() -> Value {
     state().status()
 }
+
+// Coalesce simultaneous open failures. Only Studio can check TCC on the UI thread.
+#[cfg(target_os = "macos")]
+pub(super) static HID_OPEN_FAILED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+pub fn take_hid_open_failure() -> bool {
+    HID_OPEN_FAILED.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
 pub fn send_batch(batch: Batch) -> bool {
     let mut hub = state();
     hub.submit(batch);

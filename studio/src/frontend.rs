@@ -952,6 +952,7 @@ fn connect(ui: &Studio, session: &Rc<RefCell<Session>>) {
                 }
             }
             s.edit = Edit::None;
+            ui.set_dismiss_label(Default::default());
             ui.set_dialog(Default::default());
             ui.set_color_mode(false);
             ui.set_fields(Default::default());
@@ -1113,6 +1114,20 @@ fn self_test() -> Result<(), slint::PlatformError> {
     let session = Rc::new(RefCell::new(Session::new(&ui, App::with_state(state))));
     connect(&ui, &session);
     ui.show()?;
+    #[cfg(target_os = "macos")]
+    {
+        let mut pending = true;
+        session.borrow_mut().edit.input_guide(&ui, &mut pending, || false, || panic!("no HID use"));
+        assert!(pending && ui.get_dialog().is_empty());
+        session.borrow_mut().edit.input_guide(&ui, &mut pending, || true, || true);
+        assert!(ui.get_dialog().is_empty() && !pending);
+        pending = true;
+        session.borrow_mut().edit.input_guide(&ui, &mut pending, || true, || false);
+        assert!(!ui.get_dialog().is_empty() && !ui.get_dismiss_label().is_empty());
+        ui.invoke_respond(false);
+        session.borrow_mut().edit.input_guide(&ui, &mut pending, || true, || false);
+        assert!(ui.get_dialog().is_empty() && ui.get_dismiss_label().is_empty());
+    }
     for tab in (0..3).chain([57, 58]).chain(3..45).chain([48, 49, 52, 53, 50, 51, 56, 54, 55]).chain(45..48) {
         if tab == 57 {
             ui.invoke_pointer(1, 505, 35, false);
@@ -1932,6 +1947,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
     let smoke = std::env::args_os().any(|a| a == "--smoke-window");
     #[cfg(target_os = "macos")]
+    let mut input_guide_pending = !smoke;
+    #[cfg(target_os = "macos")]
     let ui = Studio::new()?;
     if !platform::install() {
         return Ok(());
@@ -2013,6 +2030,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 let _ = window.reveal(&session);
             }
             let mut s = session.borrow_mut();
+            #[cfg(target_os = "macos")]
+            if let Some(ui) = &window.ui {
+                s.edit.input_guide(
+                    ui,
+                    &mut input_guide_pending,
+                    rgb_hub::output::take_hid_open_failure,
+                    platform::has_keyboard_access,
+                );
+            }
             let dialog = window.ui.as_ref().is_some_and(|ui| !ui.get_dialog().is_empty());
             s.app.firmware.poll();
             let busy = dialog || s.app.drag >= 0 || s.app.importing.is_some() || s.app.firmware.running();

@@ -46,6 +46,13 @@ fn packs() -> &'static HashMap<&'static str, Pack> {
  for line in lines{let mut fields=line.split('|');let id=fields.next().unwrap();all.insert(id,keys.iter().copied().zip(fields).collect::<Pack>());}
  for pack in all.values_mut(){pack.insert("Entrées / Jeux",pack["Jeux"]);}
  all.get_mut("en").unwrap().extend([
+ ("Plus tard","Later"),
+ ("Autoriser le contrôle RGB sur Mac","Allow RGB control on Mac"),
+ ("macOS bloque le contrôle RGB de certains claviers et souris sans cette autorisation.","macOS requires this permission to control lighting on some keyboards and mice."),
+ ("1. Ouvre Réglages Système → Confidentialité et sécurité → Surveillance de l’entrée.","1. Open System Settings → Privacy & Security → Input Monitoring."),
+ ("2. Active RGB Nexus Studio (ou nexus-studio). Si nécessaire, ajoute-le avec le bouton +.","2. Enable RGB Nexus Studio (or nexus-studio). If it’s missing, add it with the + button."),
+ ("3. Quitte complètement Studio depuis la barre des menus, puis relance-le.","3. Quit Studio from the menu bar, then reopen it."),
+ ("Ouvre les Réglages Système manuellement.","Open System Settings manually."),
  ("Catalogue RGB","RGB catalog"),("‹  Retour aux entrées","‹  Back to inputs"),
  ("Jeu ou API RGB","Game or RGB API"),("Compatibilité du jeu","Game compatibility"),
  ("Documenté","Documented"),("Historique","Historical"),("Mod requis","Mod required"),

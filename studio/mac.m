@@ -300,6 +300,13 @@ void studio_cleanup(void) {
     }
 }
 
+bool studio_input_settings(void) {
+    @autoreleasepool {
+        NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"];
+        return [NSWorkspace.sharedWorkspace openURL:url];
+    }
+}
+
 void studio_open_url(const char *text) {
     @autoreleasepool {
         NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:text]];

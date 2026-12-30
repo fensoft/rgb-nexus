@@ -30,6 +30,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 <key>CFBundleVersion</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>$MACOSX_DEPLOYMENT_TARGET</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to local lighting devices such as WLED to synchronize RGB effects.</string>
 <key>NSAudioCaptureUsageDescription</key><string>Use system playback to animate lighting when you select System audio.</string>
 <key>NSMicrophoneUsageDescription</key><string>Use the audio device you selected to animate lighting in time with sound.</string>
 </dict></plist>

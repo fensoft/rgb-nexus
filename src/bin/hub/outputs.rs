@@ -1172,6 +1172,14 @@ impl Drop for UsbLease {
     }
 }
 
+fn open_hid(open: impl FnOnce() -> hidapi::HidResult<HidDevice>) -> hidapi::HidResult<HidDevice> {
+    let result = with_hid_setup(open);
+    #[cfg(target_os = "macos")]
+    if result.is_err() {
+        output::HID_OPEN_FAILED.store(true, Ordering::Relaxed);
+    }
+    result
+}
 
 struct Worker {
     usb: (u16,u16),
@@ -1195,7 +1203,7 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
             let mut selected = None;
             for &kind in &allowed {
                 id = kind.id();
-                let handle = with_hid_setup(|| api.open_path(&path))?;
+                let handle = open_hid(|| api.open_path(&path))?;
                 let mut dev = match Device::open(handle, kind) {
                     Ok(v) => v,
                     Err(e) if kind == *allowed.last().unwrap() => return Err(e),
@@ -1219,7 +1227,7 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
                     if matches.next().is_some() {
                         return Err("ambiguous Logitech control interface".into());
                     }
-                    dev.commit = Some(with_hid_setup(|| info.open_device(&api))?);
+                    dev.commit = Some(open_hid(|| info.open_device(&api))?);
                 }
                 selected = Some(dev);
                 break;

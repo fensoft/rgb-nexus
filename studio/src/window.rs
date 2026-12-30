@@ -189,6 +189,7 @@ slint::slint! {
         }
         in property <string> dialog;
         in property <string> message;
+        in property <string> dismiss-label;
         in property <string> problem;
         in property <string> action;
         in property <[FieldRow]> fields;
@@ -207,9 +208,9 @@ slint::slint! {
                 height: min(root.height - 16px, root.fields.length > 1 ? 600px : root.color-mode ? 342px : 265px);
                 Text { x: 24px; y: 17px; width: parent.width - 48px; height: 32px;
                     font-size: 21px; font-weight: 600; color: #f2f5fc; text: root.dialog; overflow: elide; }
-                Text { x: 24px; y: 54px; width: parent.width - 48px; height: 44px;
+                Text { x: 24px; y: 54px; width: parent.width - 48px; height: root.dismiss-label != "" ? 120px : 44px;
                     font-size: 14px; color: #b7c5d6; wrap: word-wrap; text: root.message; }
-                if !root.color-mode: Flickable {
+                if !root.color-mode && root.dismiss-label == "": Flickable {
                     x: 24px; y: 100px; width: parent.width - 48px; height: parent.height - 185px;
                     viewport-width: self.width;
                     viewport-height: max(self.height, root.preview.length > 0 ? 410px : 55px);
@@ -265,7 +266,7 @@ slint::slint! {
                 Text { x: 24px; y: parent.height - 90px; width: parent.width - 48px; height: 32px;
                     color: #ff9868; text: root.problem; font-size: 14px; wrap: word-wrap; }
                 Button { x: parent.width - 284px; y: parent.height - 50px; height: 34px; width: 120px;
-                    text: root.action == "" ? "Close" : "Cancel"; clicked => { root.respond(false); } }
+                    text: root.dismiss-label != "" ? root.dismiss-label : root.action == "" ? "Close" : "Cancel"; clicked => { root.respond(false); } }
                 if root.action != "": Button { x: parent.width - 150px; y: parent.height - 50px; height: 34px; width: 126px;
                     text: root.action; primary: true; clicked => { root.respond(true); } }
             }
