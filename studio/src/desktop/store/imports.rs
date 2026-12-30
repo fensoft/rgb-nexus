@@ -29,7 +29,7 @@ fn identifier(html: &str) -> String {
     format!("user:{:x}", Sha256::digest(html.as_bytes()))
 }
 
-pub(super) fn read(id: &str) -> Result<Script, String> {
+pub(in crate::desktop) fn read(id: &str) -> Result<Script, String> {
     // A JSON string can expand each source byte to a six-byte escape.
     let raw = read_limited(&file(id)?, SCRIPT_LIMIT * 6 + 4096)?;
     let mut data: Value = serde_json::from_slice(&raw).map_err(|_| INVALID)?;
@@ -74,7 +74,7 @@ pub fn remove(id: &str) -> Result<(), String> {
     fs::remove_file(file(id)?).map_err(|e| e.to_string())
 }
 
-fn title(html: &str, path: &Path) -> String {
+pub(in crate::desktop) fn title(html: &str, path: &Path) -> String {
     static TITLE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?is)<title\b[^>]*>([^<]*)</title\s*>").unwrap());
     let name = TITLE
@@ -110,6 +110,11 @@ pub fn import(path: &Path) -> Result<Script, String> {
         return Err(INVALID.into());
     }
     let html = String::from_utf8(read_limited(path, SCRIPT_LIMIT)?).map_err(|_| INVALID)?;
+    save(html, path)
+}
+
+pub(in crate::desktop) fn save(html: String, path: &Path) -> Result<Script, String> {
+    if html.len() > SCRIPT_LIMIT { return Err(INVALID.into()); }
     let id = identifier(&html);
     if let Ok(existing) = read(&id) {
         return Ok(existing);

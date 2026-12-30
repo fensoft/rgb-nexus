@@ -2132,6 +2132,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 }
             }
             let pending = s.app.market.pending.is_some();
+            let marketplace_open = visible && s.app.tab == 4;
+            if s.app.market.poll_lightscripts(marketplace_open) {
+                s.app.library_changed();
+            }
             if visible && s.app.market.poll_plugins() {
                 s.app.library_changed();
             }

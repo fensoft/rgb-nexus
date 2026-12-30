@@ -18,29 +18,30 @@ impl Market {
         c.rect(
             215,
             79,
-            340,
+            228,
             40,
             12,
             if self.editing { MINT } else { 0x353c47 },
         );
-        c.rect(216, 80, 338, 38, 12, PANEL);
+        c.rect(216, 80, 226, 38, 12, PANEL);
+        c.button(450, 81, 105, self.lightscripts.label(), false);
         let query = if self.editing {
             format!("{}│", self.query)
         } else if self.query.is_empty() {
-            "Rechercher un effet ou un dépôt".into()
+            "Rechercher".into()
         } else {
             self.query.clone()
         };
         c.label(
             228,
             83,
-            283,
+            180,
             15,
             if self.editing { WHITE } else { DIM },
             &query,
         );
         if !self.query.is_empty() {
-            c.label(526, 83, 28, 17, WHITE, "×");
+            c.label(415, 83, 28, 17, WHITE, "×");
         }
         for (i, label, x, w) in FILTERS {
             c.button(x, 81, w, label, self.filter == i);
@@ -194,6 +195,8 @@ impl Market {
             )
         } else if running {
             tr("Vérification et test hors ligne en cours…").to_string()
+        } else if let Some((label, n)) = self.lightscripts.status().filter(|_| self.source <= 1) {
+            format!("{} · {n}", tr(label))
         } else {
             format!(
                 "{} {}   /   {}     ·     {} {}",
@@ -206,7 +209,20 @@ impl Market {
                 tr("installés")
             )
         };
-        c.label(216, 617, DOWNLOAD_X - 230, 14, DIM, &status);
+        c.label(216, 617, 246, 14, DIM, &status);
+        c.rect(
+            471,
+            623,
+            18,
+            18,
+            4,
+            if self.show_unsupported { MINT } else { DIM },
+        );
+        c.rect(473, 625, 14, 14, 3, PANEL);
+        if self.show_unsupported {
+            c.rect(476, 628, 8, 8, 2, MINT);
+        }
+        c.label(496, 616, 140, 14, WHITE, "Non compatible");
         c.button(870, 614, 46, "‹", false);
         c.button(1030, 614, 46, "›", false);
         c.text(
@@ -233,8 +249,12 @@ impl Market {
         if self.pending.is_none() {
             self.batch = None;
         }
-        self.editing = (215..555).contains(&x) && (79..120).contains(&y);
-        if self.editing && x >= 516 {
+        self.editing = (215..443).contains(&x) && (79..120).contains(&y);
+        if (450..555).contains(&x) && (81..117).contains(&y) {
+            self.lightscripts.start();
+            return None;
+        }
+        if self.editing && x >= 409 {
             self.query.clear();
             self.page = 0;
         }
@@ -243,6 +263,10 @@ impl Market {
             .find(|&(_, _, left, w)| (81..117).contains(&y) && (left..left + w).contains(&x))
         {
             self.filter = filter;
+            self.page = 0;
+        }
+        if (614..650).contains(&y) && (466..636).contains(&x) {
+            self.show_unsupported = !self.show_unsupported;
             self.page = 0;
         }
         if (129..165).contains(&y)
@@ -278,6 +302,22 @@ impl Market {
         }
         None
     }
+}
+
+#[test]
+fn unsupported_checkbox_controls_results_and_resets_paging() {
+    let mut m = Market::new();
+    m.query = "Akemi".into();
+    assert!(m.matches().is_empty());
+    m.page = 3;
+    m.click(525, 630);
+    assert_eq!(m.page, 0);
+    assert!(m
+        .matches()
+        .iter()
+        .any(|r| r.title == "Akemi" && !r.downloadable()));
+    m.click(525, 630);
+    assert!(m.matches().is_empty());
 }
 
 #[test]

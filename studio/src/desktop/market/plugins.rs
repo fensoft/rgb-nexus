@@ -197,6 +197,7 @@ impl Plugin {
             })
         });
         Listing {
+            live: None,
             aliases: vec![],
             origins: vec![SOURCE],
             source: SOURCE,

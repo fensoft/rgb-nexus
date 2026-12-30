@@ -1,6 +1,7 @@
 pub(super) use super::native::{Category, Trigger};
 use super::store::imports;
 mod homonyms;
+mod live;
 pub(super) mod plugins;
 use std::{
     fs,
@@ -25,6 +26,7 @@ pub const SOURCES: [&str; 8] = [
     "WASM",
 ];
 pub struct Listing {
+    live: Option<live::Entry>,
     pub(super) plugin: Option<plugins::Plugin>,
     aliases: Vec<Listing>,
     pub origins: Vec<usize>,
@@ -46,7 +48,10 @@ pub struct Listing {
     pub(super) search: String,
 }
 pub struct Market {
+    native_modules: bool,
+    pub(super) lightscripts: live::Search,
     discovery: plugins::Discovery,
+    pub show_unsupported: bool,
     pub rows: Vec<Listing>,
     pub page: usize,
     pub filter: usize,
@@ -75,6 +80,7 @@ enum Download {
     Catalog,
     Bundled,
     Plugin(Box<plugins::Plugin>),
+    Live(live::Entry),
 }
 enum DownloadEvent {
     Started(String),
@@ -83,7 +89,9 @@ enum DownloadEvent {
 pub const PAGE: usize = 7;
 impl Listing {
     fn job(&self) -> (String, Download) {
-        let job = if let Some(plugin) = &self.plugin {
+        let job = if let Some(entry) = &self.live {
+            Download::Live(entry.clone())
+        } else if let Some(plugin) = &self.plugin {
             Download::Plugin(Box::new(plugin.clone()))
         } else if self.bundled.is_some() {
             Download::Bundled
@@ -106,6 +114,7 @@ impl Listing {
         let source = 1; // Lightscript
         let (category, triggers) = super::native::classify(&script.html);
         Self {
+            live: None,
             plugin: None,
             aliases: vec![],
             origins: vec![source],
@@ -223,6 +232,12 @@ impl Listing {
     }
 
     fn refresh(&mut self) {
+        if self.live.is_some() {
+            let script = imports::read(&self.key).ok();
+            self.preview = script.as_ref().map(|s| s.preview);
+            self.local = script.map(|s| s.id);
+            return;
+        }
         if let Some(plugin) = &mut self.plugin {
             plugin.refresh();
             self.local = plugin.installed().then(|| plugin.id());
@@ -317,7 +332,11 @@ impl Market {
                 self.rows[index].reason = "Désinstallation impossible".into();
                 return None;
             }
-            self.rows.remove(index);
+            if self.rows[index].live.is_some() {
+                self.rows[index].refresh();
+            } else {
+                self.rows.remove(index);
+            }
             self.turn(0);
             return Some(name);
         }
@@ -415,6 +434,7 @@ impl Market {
                 let result = std::panic::catch_unwind(|| {
                     match job {
                         Download::Plugin(plugin) => plugin.install(),
+                        Download::Live(entry) => entry.install(),
                         Download::Bundled => fs::remove_file(cache().join(format!("{key}.disabled")))
                             .map_err(|e| e.to_string()),
                         Download::Catalog => super::store::install(&key),
@@ -471,13 +491,15 @@ impl Market {
         Self::for_profile(&super::Profile::parse("{}"))
     }
     pub fn for_profile(profile: &super::Profile) -> Self {
-        Self::catalog(profile, |key| super::builtin::by_key(key).is_some())
+        let mut market = Self::catalog(profile, true);
+        market.merge_live(live::cached());
+        market
     }
     #[cfg(test)]
     pub(crate) fn without_native_modules() -> Self {
-        Self::catalog(&super::Profile::default(), |_| false)
+        Self::catalog(&super::Profile::default(), false)
     }
-    fn catalog(profile: &super::Profile, is_native: impl Fn(&str) -> bool) -> Self {
+    fn catalog(profile: &super::Profile, native_modules: bool) -> Self {
         let mut seen = std::collections::HashSet::new();
         let mut rows: Vec<Listing> = Vec::new();
         let mut groups = std::collections::HashMap::<(&str, Category, bool), usize>::new();
@@ -503,11 +525,12 @@ impl Market {
                 _ => None,
             };
             let mut row = Listing {
+                live: None,
                 plugin: None,
                 aliases: vec![],
                 origins: vec![source],
                 source,
-                native: is_native(key),
+                native: native_modules && super::builtin::by_key(key).is_some(),
                 triggers: trigger.into_iter().collect(),
                 unavailable: if r["unsupported"] == true {
                     Some(
@@ -554,7 +577,10 @@ impl Market {
         rows.extend(imports::installed().map(Listing::imported));
         rows.extend(plugins::listings());
         Self {
+            native_modules,
+            lightscripts: Default::default(),
             discovery: Default::default(),
+            show_unsupported: false,
             rows,
             page: 0,
             filter: 0,
@@ -578,7 +604,11 @@ impl Market {
         row.variant(self.source)
     }
     pub fn marketplace_rows(&self) -> impl Iterator<Item = &Listing> {
-        self.rows.iter().filter(|row| !row.native)
+        self.rows.iter().filter(|row| {
+            !row.native
+                && !(self.native_modules && live::has_port(&row.key))
+                && (self.show_unsupported || row.missing_api().is_none())
+        })
     }
     pub fn matches(&self) -> Vec<&Listing> {
         let q = self.query.to_lowercase();
@@ -794,6 +824,7 @@ mod tests {
     #[test]
     fn filters() {
         let mut m = Market::without_native_modules();
+        m.show_unsupported = true;
         let total = m.rows.len();
         assert!(total > 100);
         assert!(m.rows.iter().all(|r| r.url.starts_with("https://")
@@ -869,7 +900,8 @@ fn reviewed_lightscript_duplicates_keep_legacy_ids() {
     let old = "market:9d49774cc94ddad106f39cfb64cd570bfbba51b77711f82da4f6737a5f62b660";
     p.script = old.into();
     p.extra_favs.push(old.into());
-    let m = Market::for_profile(&p);
+    // Live GitHub results can share a title with these reviewed catalog entries.
+    let m = Market::catalog(&p, true);
     for title in ["ORGB: Mosaic", "Pixel Fill", "Solar System", "Solid Color"] {
         let rows: Vec<_> = m
             .rows
@@ -904,12 +936,30 @@ fn reviewed_lightscript_duplicates_keep_legacy_ids() {
 }
 
 #[test]
+fn lightscript_conversions_link_to_the_registered_rust_source() {
+    let rows = super::store::catalog();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    for row in rows.iter().filter(|r| r["path"].as_str().is_some_and(|s| s.to_lowercase().ends_with(".html") || s.to_lowercase().ends_with(".htm"))) {
+        let key = row["sha256"].as_str().unwrap();
+        let expected = super::lights::for_key(key).is_some() || row["local"] == "AudioSpectrum.html"
+            || super::screen_effects::registered().any(|(k,_)| k == key)
+            || row["repo"] == "UniqueMax2005/iracing-shift-rgb";
+        let path = row["converted"].as_str();
+        assert_eq!(path.is_some(), expected, "{}", row["title"]);
+        if let Some(path) = path {
+            assert!(path.ends_with(".rs") && fs::read_to_string(root.join(path)).unwrap().contains(key), "{path}: {key}");
+        }
+    }
+}
+
+#[test]
 fn rust_revisions_are_library_only_even_for_aliases() {
     let mut m = Market::new();
+    m.show_unsupported = true;
     let available = m.matches();
-    assert!(available.iter().all(|r| !r.native));
+    assert!(available.iter().all(|r| !r.native && !live::has_port(&r.key)));
     assert_eq!(
-        available.len() + m.rows.iter().filter(|r| r.native).count(),
+        available.len() + m.rows.iter().filter(|r| r.native || live::has_port(&r.key)).count(),
         m.rows.len()
     );
     assert!(m.rows.iter().any(|r| r.title == "Random Pack" && r.native));
