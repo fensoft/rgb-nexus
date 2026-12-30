@@ -2,6 +2,7 @@
 use super::*;
 use hidapi::{HidApi, HidDevice};
 use rgb_hub::keyboards::enabled;
+use rgb_hub::with_hid_setup;
 use rgb_hub::scene;
 #[path = "topology.rs"]
 mod topology;
@@ -1171,6 +1172,7 @@ impl Drop for UsbLease {
     }
 }
 
+
 struct Worker {
     usb: (u16,u16),
     stop: Arc<AtomicBool>,
@@ -1193,7 +1195,8 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
             let mut selected = None;
             for &kind in &allowed {
                 id = kind.id();
-                let mut dev = match Device::open(api.open_path(&path)?, kind) {
+                let handle = with_hid_setup(|| api.open_path(&path))?;
+                let mut dev = match Device::open(handle, kind) {
                     Ok(v) => v,
                     Err(e) if kind == *allowed.last().unwrap() => return Err(e),
                     Err(_) => continue,
@@ -1216,7 +1219,7 @@ fn worker(api: Arc<HidApi>, path: CString, choices: Vec<Protocol>, usb:(u16,u16)
                     if matches.next().is_some() {
                         return Err("ambiguous Logitech control interface".into());
                     }
-                    dev.commit = Some(info.open_device(&api)?);
+                    dev.commit = Some(with_hid_setup(|| info.open_device(&api))?);
                 }
                 selected = Some(dev);
                 break;
@@ -1380,12 +1383,10 @@ pub fn run() {
             let api = if let Some(api) = cached {
                 api
             } else {
-                let Ok(api) = HidApi::new() else {
+                let Ok(api) = rgb_hub::scan_hid() else {
                     wait(1500);
                     continue;
                 };
-                #[cfg(target_os = "macos")]
-                api.set_open_exclusive(false);
                 // Share the scanner snapshot instead of rescanning USB for each retry.
                 let api = Arc::new(api);
                 #[cfg(target_os = "macos")]

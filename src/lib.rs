@@ -3,6 +3,18 @@ extern crate self as rgb_hub;
 pub mod compositor;
 pub mod diagnostics;
 mod effects;
+mod hid_setup;
+pub use hid_setup::with_hid_setup;
+
+pub fn scan_hid() -> hidapi::HidResult<hidapi::HidApi> {
+    with_hid_setup(|| {
+        let api = hidapi::HidApi::new()?;
+        #[cfg(target_os = "macos")]
+        api.set_open_exclusive(false);
+        Ok(api)
+    })
+}
+
 pub mod keyboards;
 #[cfg(any(windows, target_os = "macos"))]
 #[path = "bin/hub/mod.rs"]

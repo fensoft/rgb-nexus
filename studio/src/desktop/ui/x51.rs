@@ -10,17 +10,15 @@ fn decode(report: &[u8], last: &mut Option<u8>) -> Option<u8> {
 }
 
 fn open() -> Vec<hidapi::HidDevice> {
-    let Ok(api) = hidapi::HidApi::new() else {
+    let Ok(api) = rgb_hub::scan_hid() else {
         return vec![];
     };
-    #[cfg(target_os = "macos")]
-    api.set_open_exclusive(false);
     api.device_list()
         .filter(|d| {
             (d.vendor_id(), d.product_id(), d.usage_page(), d.usage())
                 == (0x258a, 0x0016, 0xff51, 1)
         })
-        .filter_map(|d| d.open_device(&api).ok())
+        .filter_map(|d| rgb_hub::with_hid_setup(|| d.open_device(&api)).ok())
         .collect()
 }
 
