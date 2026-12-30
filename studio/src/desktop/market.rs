@@ -870,7 +870,8 @@ fn rust_revisions_are_library_only_even_for_aliases() {
         available.len() + m.rows.iter().filter(|r| r.native).count(),
         m.rows.len()
     );
-    assert!(available.iter().any(|r| r.title == "Random Pack"));
+    assert!(m.rows.iter().any(|r| r.title == "Random Pack" && r.native));
+    assert!(!available.iter().any(|r| r.title == "Random Pack"));
     let row = m
         .rows
         .iter()

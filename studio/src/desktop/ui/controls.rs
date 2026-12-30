@@ -197,6 +197,9 @@ impl App {
         self.field_page = 0;
         if let Some(card) = builtin::by_id(&script) {
             self.fields.clone_from(&card.fields);
+            if let builtin::Renderer::Canvas(info) = card.renderer {
+                lights::filter_controls(info, &mut self.fields);
+            }
         } else if let Ok(html) = store::load_installed(&script) {
             self.fields = compiled::for_source(&html).map_or_else(
                 || native::metadata(&html, &Value::Null).0,

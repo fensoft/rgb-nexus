@@ -51,6 +51,17 @@ static ROWS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     ] {
         a.extend(serde_json::from_str::<Vec<Value>>(src).unwrap());
     }
+    // Existing catalog rows enrich registered effects with upstream URLs,
+    // aliases and licenses. A new Rust module doesn't need a catalog edit.
+    let known: std::collections::HashSet<_> = a.iter()
+        .filter_map(|row| row["sha256"].as_str().map(str::to_owned)).collect();
+    for (key, renderer) in builtin::renderers() {
+        if known.contains(key) { continue; }
+        if let builtin::Renderer::Compiled(info) = renderer {
+            a.push(json!({"title":info.name,"repo":info.source,"sha256":key,
+                "audio":info.audio,"nativePort":true,"registryOnly":true}));
+        }
+    }
     a
 });
 pub(super) fn catalog() -> &'static [Value] {
@@ -309,6 +320,7 @@ fn export_native_library() {
         }
         let id = format!("market:{key}");
         let row = lookup(&id).unwrap();
+        if row["registryOnly"] == true { continue; }
         if row["nativePort"] == true || row["pixelCompat"] == true {
             if row["pixelCompat"] == true {
                 let html = load(&id).unwrap();
@@ -358,7 +370,11 @@ fn export_native_library() {
             load(&id).unwrap()
         };
         assert!(compiled::for_source(&html).is_some() || lights::for_source(&html).is_some());
-        let preview = native::probe(&html).unwrap();
+        let preview = if lights::ADAPTATIONS.iter().any(|info| info.key == key) {
+            lights::tests::adaptation_preview(&html)
+        } else {
+            native::probe(&html).unwrap()
+        };
         let mut entry = json!({"preview":base64::engine::general_purpose::STANDARD.encode(preview.as_flattened())});
         if matches!(renderer, builtin::Renderer::Canvas(_)) {
             entry["fields"] = json!(native::metadata(&html, &Value::Null).0);

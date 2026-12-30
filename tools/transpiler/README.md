@@ -104,6 +104,8 @@ The compiler targets the catalog's numeric subset, not arbitrary JavaScript. Arr
 
 ## Lightscripts: native Canvas modules
 
+The generator covers translated modules only. Studio also has [handwritten LED adaptations](../../docs/DIAGNOSTICS.md#native-led-adaptations) for exact revisions where the browser host was missing features or a direct LED implementation is more appropriate. They are registered separately from the generated manifest. A missing lowering in the generator's audit does not imply a QuickJS fallback at runtime.
+
 From the repository root with locally installed Marketplace sources:
 
 ```sh

@@ -1024,6 +1024,31 @@ fn remap_drops_a_tap_addressed_to_the_previous_layout() {
 }
 
 #[test]
+fn native_led_adaptations_work_without_downloads_or_quickjs() {
+    let sites = layout();
+    for prefix in [
+        "19c69c74", "190e5eb4", "5d8173f3", "82811c34", "f8d219df", "a998da08", "da3f5c18",
+        "ffb85c34", "6ca23090", "424afac4",
+    ] {
+        let row = store::catalog()
+            .iter()
+            .find(|r| r["sha256"].as_str().unwrap().starts_with(prefix))
+            .unwrap();
+        let id = format!("market:{}", row["sha256"].as_str().unwrap());
+        let card = builtin::by_id(&id).unwrap_or_else(|| panic!("missing {}", row["title"]));
+        assert!(card.preview.as_flattened().iter().any(|&v| v != 0), "{id}");
+        let mut c = Control::default();
+        c.configure(&Value::Null, Some(&sites), true, 100, 0);
+        let mut script = worker::Script::default();
+        let frame = script
+            .frame(&id, |_| panic!("unexpected source read"), &c)
+            .unwrap();
+        assert_eq!(frame.len(), 1);
+        assert!(script.is_native_only(), "{id}");
+    }
+}
+
+#[test]
 fn builtins_render_without_loading_any_marketplace_files() {
     fn no_file(_: &str) -> Result<String, String> {
         panic!("attempted to load a built-in from disk")

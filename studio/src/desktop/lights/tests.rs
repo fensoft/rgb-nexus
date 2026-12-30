@@ -1,6 +1,93 @@
 use super::*;
 
 #[test]
+fn offline_adaptations_animate_and_accept_visible_choices() {
+    let points = models::centers(&layout(), &Profile::default());
+    for &info in ADAPTATIONS {
+        let card = crate::desktop::builtin::by_key(info.key).unwrap();
+        let mut controls = card.fields.clone();
+        filter_controls(info, &mut controls);
+        for field in &controls {
+            let Some(options) = field["values"].as_str() else {
+                continue;
+            };
+            let property = field["property"].as_str().unwrap();
+            for value in options.split(',').map(str::trim) {
+                let values = json!({(property): value});
+                assert!(
+                    Instance::from_fields(info, &card.fields, &values).is_some(),
+                    "{}: {property} = {value}",
+                    info.title
+                );
+            }
+        }
+        let mut fx = Instance::from_fields(info, &card.fields, &Value::Null).unwrap();
+        fx.seed.set(SEED);
+        let mut tick = |i: usize| {
+            let t = i as f64 * 1000. / 30.;
+            let audio = if info.audio && i % 10 == 8 {
+                json!({"freq": vec![255; 200], "level":-3, "density":0.9})
+            } else {
+                Value::Null
+            };
+            fx.tick(t, &audio, None, &points, EPOCH as f64 + t, 720.)
+        };
+        let first = tick(0);
+        assert!(
+            (1..120).any(|i| tick(i) != first),
+            "{} stayed static",
+            info.title
+        );
+    }
+}
+
+#[test]
+fn palette_knife_repeats_and_respects_the_seed() {
+    let info = &palette_knife::INFO;
+    let card = crate::desktop::builtin::by_key(info.key).unwrap();
+    let points = models::centers(&layout(), &Profile::default());
+    let sample = |seed, t| {
+        Instance::from_fields(info, &card.fields, &json!({"seed": seed}))
+            .unwrap()
+            .frame(t, &Value::Null, None, &points, false)
+    };
+    assert_eq!(sample(9, 0.), sample(9, 24000.));
+    assert_ne!(sample(9, 0.), sample(10, 0.));
+    assert_ne!(sample(9, 6000.), sample(9, 0.));
+}
+
+pub(in crate::desktop) fn adaptation_preview(html: &str) -> rgb_hub::Frame {
+    let info = for_source(html).unwrap();
+    let mut fx = Instance::new(html, &Value::Null)
+        .unwrap_or_else(|| panic!("{} rejected defaults", info.title));
+    fx.seed.set(SEED);
+    let points = models::centers(&layout(), &Profile::default());
+    let mut peak = 0;
+    let mut preview = [[0; 3]; 87];
+    for frame in 0..96 {
+        let t = frame as f64 * 1000. / 30.;
+        let audio = if info.audio {
+            json!({"freq":(0..200).map(|k|(k+frame*17)%256).collect::<Vec<_>>(),
+                   "level":-8,"density":0.55})
+        } else {
+            Value::Null
+        };
+        let colors = fx.tick(t, &audio, None, &points, EPOCH as f64 + t, 720.);
+        let score = colors
+            .as_flattened()
+            .iter()
+            .map(|&v| v as usize)
+            .sum::<usize>();
+        if score > peak {
+            peak = score;
+            preview.copy_from_slice(&colors[..87]);
+        }
+    }
+    assert!(peak > 0, "{} produced a black preview", info.title);
+    preview
+}
+
+#[test]
 fn bundled_spectrum_matches_canvas() {
     let src = include_str!("../../../../assets/AudioSpectrum.html");
     let mut points = models::centers(&layout(), &Profile::default());

@@ -8,11 +8,19 @@ use std::{
     hash::{BuildHasher, RandomState},
     time::{SystemTime, UNIX_EPOCH},
 };
+mod consoles;
 mod drawing;
+mod palette_knife;
+mod pixel_fill;
+mod random_pack;
+mod reactor;
+mod scenes;
+mod shader_waves;
 mod spectrum;
+mod weather;
 use drawing::*;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 pub(super) struct Info {
     pub key: &'static str,
@@ -35,11 +43,64 @@ macro_rules! light_kernel {
     };
 }
 include!(concat!(env!("OUT_DIR"), "/lights.rs"));
-pub(super) fn registered() -> &'static [&'static Info] {
-    REGISTRY
+// Handwritten LED adaptations are not generator products. The gallery exporter
+// renders their own previews, including effects that need WebGL in a browser.
+pub(super) const ADAPTATIONS: &[&Info] = &[
+    &consoles::INFO,
+    &palette_knife::INFO,
+    &pixel_fill::ORIGINAL,
+    &pixel_fill::MIRROR,
+    &random_pack::INFO,
+    &reactor::INFO,
+    &scenes::NATURE,
+    &scenes::SYNTH,
+    &shader_waves::INFO,
+    &weather::INFO,
+];
+pub(super) fn registered() -> impl Iterator<Item = &'static Info> {
+    REGISTRY.iter().chain(ADAPTATIONS).copied()
 }
 pub(super) fn for_key(key: &str) -> Option<&'static Info> {
-    registered().iter().copied().find(|i| i.key == key)
+    registered().find(|i| i.key == key)
+}
+
+// Keep the full schema for saved profiles and source fallback, but don't
+// offer controls that would require an uninstalled script or a remote image.
+pub(super) fn filter_controls(info: &Info, fields: &mut Vec<Value>) {
+    if info.key == weather::INFO.key {
+        fields.retain(|f| f["property"] != "usePicture" && f["property"] != "audioSource");
+    } else if info.key == reactor::INFO.key {
+        fields.retain_mut(|f| {
+            let Some((_, name)) = f["property"].as_str().and_then(|s| s.split_once('_')) else {
+                return true;
+            };
+            let options = match name {
+                "shape" => "rectangle,circle,polygon,star",
+                "gradType" => "solid,linear,radial,rainbow,rainbow-radial,none",
+                "audioTarget" => "Flash,Rotation,Size,none",
+                // Loop is only meaningful for linear gradients in this renderer.
+                "animationMode" => return false,
+                "strokeColor_1" | "strokeWidth" | "strokeCycleColors" | "strokeCycleSpeed" => {
+                    return true
+                }
+                "audioSmoothing"
+                | "numberOfColumns"
+                | "numberOfRows"
+                | "phaseOffset"
+                | "enableSensorReactivity"
+                | "userSensor" => return false,
+                k if k.starts_with("sensor")
+                    || k.starts_with("timePlot")
+                    || k.starts_with("stroke") =>
+                {
+                    return false
+                }
+                _ => return true,
+            };
+            f["values"] = Value::from(options);
+            true
+        });
+    }
 }
 pub(super) fn for_source(src: &str) -> Option<&'static Info> {
     let hash = format!("{:x}", Sha256::digest(src));

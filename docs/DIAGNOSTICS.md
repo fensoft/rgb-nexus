@@ -64,6 +64,25 @@ cargo test --locked --release -p nexus-studio --bin nexus-studio benchmark_bundl
 
 Both renderers receive the same changing 200-bin input and keyboard coordinates for 10 warm-up and 300 timed frames. This reports microseconds per frame, excluding audio capture, FFT and device output. For whole-process cycles and RAM use `-Effects audio` above, keeping playback conditions the same between runs. A silent run measures idle cost, not active playback.
 
+### Native LED adaptations
+
+The [handwritten registry](../studio/src/desktop/lights.rs) supplements the generated Lightscript modules. Its ten Marketplace revisions use their existing SHA-256 IDs and ship with controls and LED previews in [native.json](../assets/catalogs/native.json). No download or QuickJS runtime is needed to play their default configurations. These are LED adaptations, not pixel-identical replacements for browser scenes:
+
+| Effect | Native behavior |
+|---|---|
+| Shader Waves | Evaluates the WebGL fragment equations at LED centers instead of showing the canvas host's error color. |
+| Pixel Fill (both revisions) | Initializes the selected fill order without a browser change callback. Supports random, snake and both spirals. |
+| Palette Knife | Evaluates the seeded paintings at mapped sites, scaling the 80 × 50 artwork across the whole layout. |
+| Nature Studio and SynthWave Studio | Procedural light fields approximate the scenes, with palette, audio and tap controls. |
+| Console Wars | Geometric buttons and palette halos instead of embedded logo artwork. |
+| Random Pack | Eight scenes with transitions, tap responses and a local sleep schedule. The default 01:00–11:00 interval is intentionally dark. |
+| PandaFlow Weather BETA | Local particles and presets; no remote splash or picture loading. Audio uses the selected Studio input. |
+| Sound 3 colour reactor | Three audio-reactive geometric objects. Browser editor widgets, hardware sensor overlays and some gradient modes aren't native. |
+
+QuickJS remains available for imports and unsupported saved configurations when the original source is installed. Butterchurn SRGB requires an external module missing from its catalog file; Complementary Colors requires SignalRGB Vision. Pac-Man remains a script. Pixelblaze entries marked unsupported still require their missing inputs or sequencing APIs.
+
+The offline tests use the embedded cards. To regenerate previews, set `RGB_EFFECT_FIXTURES` to a directory of original `<sha256>.html` files, set `RGB_EXPORT_LIBRARY=fixtures`, and run `cargo test --locked -p nexus-studio --bin nexus-studio export_native_library -- --ignored --nocapture`. Studio verifies source bytes before extracting the controls and uses the native renderer with a fixed seed, noon clock and synthetic audio for these previews.
+
 ## Native Rust pack rendering
 
 The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Built-ins resolve offline by catalog ID. External HTML must match the verified revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).
