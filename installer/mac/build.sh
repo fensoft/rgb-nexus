@@ -5,8 +5,8 @@ export MACOSX_DEPLOYMENT_TARGET=12.0
 name="RGB Nexus Studio"
 identifier=info.fensoft.rgbhub.studio
 manifest=studio/Cargo.toml
-if [[ $# != 0 ]]; then
-    echo "Usage: $0" >&2
+if [[ $# != 0 && ( $# != 1 || $1 != --local-app ) ]]; then
+    echo "Usage: $0 [--local-app]" >&2
     exit 2
 fi
 version=$(awk -F'"' '/^version *=/{print $2;exit}' "$manifest")
@@ -47,6 +47,17 @@ for size in 16 32 128 256 512; do
     done
 done
 iconutil -c icns "$work/Icon.iconset" -o "$res/Icon.icns"
+if [[ ${1:-} == --local-app ]]; then
+    cargo build --locked --release --bin nexus-studio --target-dir target
+    cp target/release/nexus-studio "$bin"
+    codesign --force --sign - "$app"
+    codesign --verify --strict "$app"
+    (cd / && "$bin" --self-test)
+    dest="$PWD/dist/$name.app"
+    if [[ -e "$dest" ]]; then mv "$dest" "$work/previous.app"; fi
+    mv "$app" "$dest"
+    exit 0
+fi
 for arch in arm64 x86_64; do
     target="$arch-apple-darwin"
     if [[ $arch == arm64 ]]; then target=aarch64-apple-darwin; fi
