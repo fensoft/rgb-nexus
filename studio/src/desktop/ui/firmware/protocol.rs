@@ -142,7 +142,10 @@ fn validate(model: &Model, a: &[u8], b: &[u8]) -> Result<Image> {
         } else {
             images::digest(boot)
         };
-        if expected != actual {
+        // Observed on a ZUOYA X51 running the pinned LampArray R4 application.
+        // Do not extend this exception to the shared CIY X77 programmer profile.
+        const ZUOYA_BOOT: &str = "2a19bbfd8559c16dc4d673b76c286de4a67c9fbade84f79063e773e3d8c04273";
+        if expected != actual && !(model.id == "zuoya-x51" && actual == ZUOYA_BOOT) {
             return Err("Bootloader non reconnu : écriture refusée".into());
         }
     }
@@ -245,14 +248,17 @@ fn cycle(
     // Keep an exact dump even for an unknown build. A full dump is never a
     // valid programming input. Only a pinned application may be restored.
     images::store(&dir.join("backups"), &a)?;
-    if model.boot.is_none() {
+    let Some(image) = target else {
+        if model.boot.is_some() {
+            if let Ok(current) = images::decode(model, &a[..model.app()], false) {
+                images::store(dir, &current.bytes)?;
+                return Ok(current.name.into());
+            }
+        }
         return Ok(format!("{} · {} KiB", model.name, full / 1024));
-    }
+    };
     let current = validate(model, &a, &b)?;
     images::store(dir, &current.bytes)?;
-    let Some(image) = target else {
-        return Ok(current.name.into());
-    };
     if !can_replace(model, &current) {
         return Err("Firmware installé non reconnu : sauvegardé sans écriture".into());
     }
@@ -507,8 +513,34 @@ mod tests {
     }
 
     #[test]
+    fn x51_backup_does_not_require_a_known_bootloader() {
+        let fake = Fake::default();
+        *fake.memory.borrow_mut() = vec![0; FULL];
+        let dir = std::env::temp_dir().join(format!("x51-backup-{}", std::process::id()));
+        cycle(x51(), &fake, &dir, None, &|_, _| {}, &|_| panic!()).unwrap();
+        assert_eq!(fake.events.take(), ["enable", "read", "read"]);
+        let dump = dir
+            .join("backups")
+            .join(format!("{}.bin", images::digest(&fake.memory.borrow())));
+        assert_eq!(std::fs::read(&dump).unwrap(), vec![0; FULL]);
+        std::fs::remove_file(dump).unwrap();
+        std::fs::remove_dir(dir.join("backups")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "requires local ZUOYA X51 R4 dump; no USB"]
+    fn x51_r4_dump() {
+        let full = std::fs::read(std::env::var_os("X51_R4_DUMP").unwrap()).unwrap();
+        let current = validate(x51(), &full, &full).unwrap();
+        assert_eq!(current.hash, x51().release.unwrap().hash);
+        assert!(can_replace(x51(), &current));
+    }
+
+    #[test]
     fn x51_requires_two_matching_reads_and_known_bootloader() {
         let mut a = vec![0; FULL];
+        a[..3].copy_from_slice(&[2, 0, 230]);
         let mut b = a.clone();
         b[30] = 9;
         assert!(validate(x51(), &a, &b).is_err());
