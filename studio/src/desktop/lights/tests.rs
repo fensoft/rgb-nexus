@@ -1,5 +1,108 @@
 use super::*;
 
+#[test]
+fn bundled_spectrum_matches_canvas() {
+    let src = include_str!("../../../../assets/AudioSpectrum.html");
+    let mut points = models::centers(&layout(), &Profile::default());
+    points
+        .extend((0..320).flat_map(|x| [0, 1, 49, 96, 97, 99, 100, 102, 150, 199].map(|y| [x, y])));
+    points.extend((0..200).flat_map(|y| [2, 7, 63, 160, 212, 312].map(|x| [x, y])));
+    assert!(Instance::new(&format!("{src} "), &Value::Null).is_none());
+    for params in [
+        json!({}),
+        json!({"bassColor":"#117744","trebleColor":"#ffeecc","decay":50,"sensitivity":80}),
+    ] {
+        let mut fx = Instance::new(src, &params).expect("native spectrum");
+        let js = native::Renderer::load_at(src, &params, Some(&points)).unwrap();
+        for (frame, time) in [0., 33., 66., 99., 200., 500., 5000., 5100., 5200.]
+            .into_iter()
+            .enumerate()
+        {
+            let bins: Vec<_> = (0..200)
+                .map(|i| match frame {
+                    1 | 8 => (i * 13 + frame * 17) % 256,
+                    2 => i,
+                    _ => 0,
+                })
+                .collect();
+            let audio = json!({"freq":bins});
+            let expected = js.tick_at(time, &audio, None, &points).unwrap();
+            let actual = fx.frame(time, &audio, None, &points, false);
+            assert!(fx.needs_audio());
+            let compare =
+                |actual: models::Preview, expected: models::Preview, sites: &models::Points| {
+                    assert_eq!(actual.len(), sites.len());
+                    let worst = actual
+                        .iter()
+                        .zip(expected)
+                        .zip(sites)
+                        .map(|((a, b), p)| {
+                            let delta = a.iter().zip(b).map(|(x, y)| x.abs_diff(y)).max().unwrap();
+                            (delta, p, a, b)
+                        })
+                        .max()
+                        .unwrap();
+                    assert!(worst.0 <= 1, "frame {frame}: {worst:?}");
+                };
+            compare(actual, expected, &points);
+            let moved = vec![[73, 82], [73, 82], [252, 29]];
+            compare(
+                fx.frame(time, &Value::Null, None, &moved, true),
+                js.resample(&moved),
+                &moved,
+            );
+        }
+    }
+}
+
+#[test]
+fn spectrum_skips_silent_repaints_but_tracks_layout_changes() {
+    let src = include_str!("../../../../assets/AudioSpectrum.html");
+    let mut fx = Instance::new(src, &Value::Null).unwrap();
+    let sites = vec![[7, 100]];
+    let quiet = fx.frame(0., &Value::Null, None, &sites, false);
+    // A sentinel lets us distinguish reusing the surface from repainting it.
+    fx.canvas.put(7., 100., [1, 2, 3]);
+    assert_eq!(
+        fx.frame(33., &Value::Null, None, &sites, false),
+        [[1, 2, 3]]
+    );
+    let moved = vec![[201, 101]];
+    assert_ne!(fx.frame(66., &Value::Null, None, &moved, false), [[0; 3]]);
+    assert_eq!(fx.frame(99., &Value::Null, None, &sites, false), quiet);
+    let loud = json!({"freq":vec![255;200]});
+    assert_ne!(fx.frame(132., &loud, None, &sites, false), quiet);
+    assert_eq!(fx.frame(5000., &Value::Null, None, &sites, false), quiet);
+}
+
+#[test]
+#[ignore = "release renderer timing, no live capture"]
+fn benchmark_bundled_spectrum() {
+    let src = include_str!("../../../../assets/AudioSpectrum.html");
+    let sites = models::centers(&layout(), &Profile::default());
+    let audio: Vec<_> = (0..310)
+        .map(|i| json!({"freq":(0..200).map(|j| (j + i * 7) % 211).collect::<Vec<_>>()}))
+        .collect();
+    let mut fx = Instance::new(src, &Value::Null).unwrap();
+    let js = native::Renderer::load_at(src, &Value::Null, Some(&sites)).unwrap();
+    let measure = |mut render: Box<dyn FnMut(f64, &Value) -> models::Preview + '_>| {
+        let mut start = Instant::now();
+        for (i, bins) in audio.iter().enumerate() {
+            if i == 10 {
+                start = Instant::now();
+            }
+            std::hint::black_box(render(i as f64 * 1000. / 30., bins));
+        }
+        start.elapsed().as_secs_f64() * 1e6 / 300.
+    };
+    let canvas = measure(Box::new(|t, a| js.tick_at(t, a, None, &sites).unwrap()));
+    let rust = measure(Box::new(|t, a| fx.frame(t, a, None, &sites, false)));
+    eprintln!(
+        "{} sites: QuickJS {canvas:.2} us/frame, Rust {rust:.2} us/frame",
+        sites.len()
+    );
+}
+
 // Keep the clock, sample positions and random sequence identical. Matching
 // one thumbnail (or two black frames) is not evidence of equivalence.
 #[test]

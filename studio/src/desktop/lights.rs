@@ -9,6 +9,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 mod drawing;
+mod spectrum;
 use drawing::*;
 #[cfg(test)]
 mod tests;
@@ -41,10 +42,12 @@ pub(super) fn for_key(key: &str) -> Option<&'static Info> {
     registered().iter().copied().find(|i| i.key == key)
 }
 pub(super) fn for_source(src: &str) -> Option<&'static Info> {
-    if REGISTRY.is_empty() {
-        return None;
-    }
     let hash = format!("{:x}", Sha256::digest(src));
+    // This local script has no Marketplace card. Keep normal installation
+    // checks and only accelerate its exact verified revision.
+    if hash == spectrum::INFO.key {
+        return Some(&spectrum::INFO);
+    }
     for_key(&hash)
 }
 trait Snapshot {

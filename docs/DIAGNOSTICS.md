@@ -52,6 +52,18 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ./tools/benchmark-
 
 Each effect runs in a fresh process with the preview hidden and simulated output. Leave off `-Concurrent` for sequential comparisons. After a four-second startup allowance, the runner samples once per second, including both endpoints. `cycles` is the change in Windows `QueryProcessCycleTime` across all threads; `cyclesPerSecond` divides by the measured interval. These are whole-process counts, not instructions or isolated pixel costs. `studioMiB` and `peakSampleMiB` are the mean and maximum sampled resident working set, including shared pages, not lifetime peak or heap allocations. Check `sentFPS` and `writeFPS` alongside cycles: identical output can suppress writes, especially with silent audio.
 
+### Bundled AudioSpectrum
+
+Studio samples the verified [AudioSpectrum](../assets/AudioSpectrum.html) revision directly at LED coordinates in Rust. It keeps reading the spectrum but skips repainting unchanged sites after the bars decay to silence. A different source revision or unsupported controls fall back to QuickJS.
+
+To compare the two renderers independently of the playback device, run:
+
+```sh
+cargo test --locked --release -p nexus-studio --bin nexus-studio benchmark_bundled_spectrum -- --ignored --nocapture
+```
+
+Both renderers receive the same changing 200-bin input and keyboard coordinates for 10 warm-up and 300 timed frames. This reports microseconds per frame, excluding audio capture, FFT and device output. For whole-process cycles and RAM use `-Effects audio` above, keeping playback conditions the same between runs. A silent run measures idle cost, not active playback.
+
 ## Native Rust pack rendering
 
 The purple rocket reports Rust render FPS, with no QuickJS VM, precomputation or loop recording for the active instance. Built-ins resolve offline by catalog ID. External HTML must match the verified revision. The **category** is separate from the renderer: a native Audio effect still reacts to the live spectrum. See the [transpiler guide](../tools/transpiler/README.md).
